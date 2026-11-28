@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\DB;
  * - 未承認は「判定中」、承認で「確定」、否認で「否認」としてポイント台帳に反映する
  * - 会員・案件・成果地点が見つからない、またはポイント数が案件APIで取得済みの値と合わない通知は
  *   「保留」にしてポイントを確定しない（判定中のまま。管理者が確認して扱いを決める）
+ * - オファーウォール経由（media_session_1=ow）の成果は率が違うので案件APIの額と比べず、1件の上限だけで保留を決める
  *
  * 応答コード（ASP に返す本文）: 0 = ポイント未付与 / 1 = ポイント付与 / 2 = 未付与（退会ユーザー）
  */
@@ -77,11 +78,8 @@ class PostbackHandler
 
         $user = User::firstWhere('uid', (string) $params['user_id']);
         $points = max(0, (int) floor((float) ($params['incentive_amount'] ?? 0)));
-        [$holdReason, $expectedPoints] = $user
-            ? $this->checkAgainstCampaign($params, $points)
-            : ['unknown_user', null];
 
-        return DB::transaction(function () use ($params, $cvId, $newStatus, $user, $points, $holdReason, $expectedPoints) {
+        return DB::transaction(function () use ($params, $cvId, $newStatus, $user, $points) {
             $conversion = Conversion::query()
                 ->where('provider', 'gf_rewards')
                 ->where('cv_id', $cvId)
@@ -102,6 +100,14 @@ class PostbackHandler
 
             $conversion ??= new Conversion(['provider' => 'gf_rewards', 'cv_id' => $cvId]);
 
+            // 入口は最初の通知で決める（あとの通知で値が変わっても、最初の判定を保つ）
+            $entry = $conversion->exists ? $conversion->entry : self::entryOf($params);
+            [$holdReason, $expectedPoints] = match (true) {
+                ! $user => ['unknown_user', null],
+                $entry === Conversion::ENTRY_OFFERWALL => [$this->checkOfferwallLimit($points), null],
+                default => $this->checkAgainstCampaign($params, $points),
+            };
+
             // 一度保留にした成果は、あとの通知で条件が合っても自動では解除しない（管理者が確認する）。
             // 否認はポイントが動かないので保留にしない
             $holdReason = $conversion->hold_reason
@@ -110,6 +116,7 @@ class PostbackHandler
             $conversion->fill([
                 'user_id' => $user?->id,
                 'external_user_id' => (string) $params['user_id'],
+                'entry' => $entry,
                 'external_campaign_id' => $params['campaign_id'] ?? null,
                 'campaign_name' => $params['campaign_name'] ?? null,
                 'cv_action_id' => $params['cv_action_id'] ?? null,
@@ -192,7 +199,27 @@ class PostbackHandler
     }
 
     /**
-     * 通知の案件・成果地点・ポイント数を、案件APIで取得済みの情報と突き合わせる。
+     * 入口（機能仕様 4.8）。/go/ は media_session_1=list、オファーウォールは media_session_1=ow を付けて送り、
+     * 成果通知でそのまま返ってくる。値がない・知らない値は案件一覧として扱う（案件情報との突き合わせをする安全側）。
+     */
+    public static function entryOf(array $params): string
+    {
+        return ($params['media_session_1'] ?? null) === Conversion::ENTRY_OFFERWALL
+            ? Conversion::ENTRY_OFFERWALL
+            : Conversion::ENTRY_LIST;
+    }
+
+    /**
+     * オファーウォール経由の成果は率が案件一覧と違うので、案件APIの額とは比べない。
+     * 案件・成果地点が取り込み済みの一覧になくても保留にしない。異常な額の歯止めとして1件の上限だけを確かめる。
+     */
+    private function checkOfferwallLimit(int $points): ?string
+    {
+        return $points > (int) config('poifo.gf_rewards.offerwall_max_points') ? 'ow_over_limit' : null;
+    }
+
+    /**
+     * 通知の案件・成果地点・ポイント数を、案件APIで取得済みの情報と突き合わせる（案件一覧から入った成果）。
      *
      * @return array{0: ?string, 1: ?int} [保留の理由（問題なければ null）, 案件情報のポイント数（定額案件のみ）]
      */

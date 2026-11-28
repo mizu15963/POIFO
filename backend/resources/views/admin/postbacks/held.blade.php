@@ -8,13 +8,13 @@
 </div>
 <div class="table-wrap">
     <table>
-        <thead><tr><th>ID</th><th>保留日時</th><th>理由</th><th>会員</th><th>案件 / 成果地点</th><th>状態</th><th>通知ポイント</th><th>案件情報のポイント</th><th></th></tr></thead>
+        <thead><tr><th>ID</th><th>保留日時</th><th>理由 / 入口</th><th>会員</th><th>案件 / 成果地点</th><th>状態</th><th>通知ポイント</th><th>案件情報のポイント</th><th></th></tr></thead>
         <tbody>
         @forelse ($conversions as $c)
             <tr>
                 <td>{{ $c->id }}<div class="muted">{{ $c->cv_id }}</div></td>
                 <td>{{ $c->held_at?->format('Y/n/j H:i') }}</td>
-                <td>{{ \App\Models\Conversion::HOLD_REASONS[$c->hold_reason] ?? $c->hold_reason }}</td>
+                <td>{{ \App\Models\Conversion::HOLD_REASONS[$c->hold_reason] ?? $c->hold_reason }}<div class="muted">{{ \App\Models\Conversion::ENTRIES[$c->entry] ?? $c->entry }}</div></td>
                 <td>@if ($c->user)<a href="{{ route('admin.members.show', $c->user) }}">{{ $c->user->display_name ?? $c->user->uid }}</a>@else<span class="muted">{{ $c->external_user_id }}（不明）</span>@endif</td>
                 <td>{{ $c->campaign_name }}<div class="muted">{{ $c->external_campaign_id }} / {{ $c->cv_action_id }} {{ $c->cv_action_name }}</div></td>
                 <td>{{ ['pending' => '未承認', 'approved' => '承認', 'rejected' => '否認'][$c->status] ?? $c->status }}</td>

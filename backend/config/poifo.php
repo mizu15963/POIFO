@@ -61,6 +61,12 @@ return [
         'api_key' => env('GF_REWARDS_API_KEY'),
         'ad_channel_id' => env('GF_REWARDS_AD_CHANNEL_ID'),
         'campaigns_url' => env('GF_REWARDS_CAMPAIGNS_URL', 'https://api.gf-rewards.com/media/v1/campaigns'),
+        // オファーウォール（機能仕様 4.8）。画面は GF Rewards のサイトを使い、/go/offerwall から転送する。
+        // コンテンツIDは GF Rewards が発行する「本番用」。空なら /go/offerwall は 404
+        'offerwall_content_id' => (string) env('GF_OFFERWALL_CONTENT_ID', ''),
+        'offerwall_url' => env('GF_OFFERWALL_URL', 'https://ow-gf-rewards.com'),
+        // オファーウォール経由の成果は案件連携APIの額と比べない（率が違う）代わりに、1件でこれを超えたら保留にする
+        'offerwall_max_points' => (int) env('POIFO_OFFERWALL_MAX_POINTS', 50000),
     ],
 
     /*
