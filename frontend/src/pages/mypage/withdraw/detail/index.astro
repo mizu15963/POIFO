@@ -3,6 +3,7 @@
 // 受け取り情報が要る交換先を足すときは、その交換先専用の登録画面を振込先口座（S11）と同じように作り、ここで出し分ける
 import BaseLayout from '../../../../layouts/BaseLayout.astro';
 import Mascot from '../../../../components/Mascot.astro';
+import PointCard from '../../../../components/PointCard.astro';
 ---
 
 <BaseLayout title="ポイント交換" requireLogin noindex>
@@ -36,10 +37,8 @@ import Mascot from '../../../../components/Mascot.astro';
 
         <form id="withdraw-form" class="form" hidden novalidate>
           <div class="card recipient" id="recipient" hidden></div>
-          <div class="card exchange-balance">
-            <span class="lead">交換できるポイント</span>
-            <span class="exchange-balance__value" id="available">—</span>
-          </div>
+          <!-- ポイント表示はほかの画面と同じ共通カード（2026-11-29 yamada さん） -->
+          <PointCard label="利用可能ポイント" valueId="available" sideId="pending" />
           <div id="form-errors" class="form-errors" role="alert" hidden></div>
           <label>交換するポイント<input name="points" type="number" inputmode="numeric" min="1" step="1" required /></label>
           <p class="lead" id="rule"></p>
@@ -62,6 +61,7 @@ import Mascot from '../../../../components/Mascot.astro';
   import { ApiError, fetchBankAccount, fetchExchangeMethods, requestWithdrawal } from '../../../../lib/api';
   import { exchangeFeeText, exchangeYen } from '../../../../lib/exchange';
   import { escapeHtml, formatPoints } from '../../../../lib/format';
+  import { setPointCardSide, setPointCardValue } from '../../../../lib/point-card';
   import { emptyState, loadError } from '../../../../lib/render';
   import { whenMe } from '../../../../lib/session';
 
@@ -94,7 +94,8 @@ import Mascot from '../../../../components/Mascot.astro';
       ]
         .map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd></div>`)
         .join('');
-      document.getElementById('available')!.textContent = formatPoints(me.points.available);
+      setPointCardValue(document.getElementById('available')!, me.points.available);
+      setPointCardSide(document.getElementById('pending')!, me.points.pending);
 
       const isBank = method.code === 'bank_transfer';
       document.getElementById('notes')!.hidden = !isBank;
@@ -122,7 +123,7 @@ import Mascot from '../../../../components/Mascot.astro';
       input.step = String(method.step_points);
       if (method.max_points) input.max = String(method.max_points);
       document.getElementById('rule')!.textContent =
-        `${method.min_points.toLocaleString('ja-JP')}ポイントから申請できます${method.max_points ? `（1回 ${method.max_points.toLocaleString('ja-JP')}ポイントまで）` : ''}。`;
+        `${formatPoints(method.min_points)}から申請できます${method.max_points ? `（1回 ${formatPoints(method.max_points)}まで）` : ''}。`;
       const preview = document.getElementById('preview')!;
       input.addEventListener('input', () => {
         const points = Number(input.value);
@@ -198,17 +199,5 @@ import Mascot from '../../../../components/Mascot.astro';
   .recipient {
     display: grid;
     gap: 2px;
-  }
-  .exchange-balance {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    background: var(--color-accent-bg);
-    border-color: var(--color-accent);
-  }
-  .exchange-balance__value {
-    font-size: 1.6rem;
-    font-weight: 700;
-    color: var(--color-accent-strong);
   }
 </style>
