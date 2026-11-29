@@ -1,16 +1,15 @@
 ---
 // ポイント交換＝交換先の一覧（docs/specs/screen-spec.md S12）。交換先が1つでも一覧を出し、選んで詳細（S20）へ進む
 import BaseLayout from '../../../layouts/BaseLayout.astro';
+import PointCard from '../../../components/PointCard.astro';
 ---
 
 <BaseLayout title="ポイント交換" requireLogin noindex>
   <section class="section">
     <div class="container narrow">
       <h1 class="section__title">ポイント交換</h1>
-      <div class="card exchange-balance">
-        <span class="lead">交換できるポイント</span>
-        <span class="exchange-balance__value" id="available">—</span>
-      </div>
+      <!-- ポイント表示はほかの画面と同じ共通カード（2026-11-29 yamada さん。docs/brand/README.md「ポイント表示の共通カード」） -->
+      <div class="exchange-balance"><PointCard label="利用可能ポイント" valueId="available" sideId="pending" /></div>
       <div id="methods" aria-live="polite"><p class="loading">読み込み中…</p></div>
       <p><a class="more-link" href="/mypage/?tab=exchanges">交換履歴を見る</a></p>
     </div>
@@ -21,6 +20,7 @@ import BaseLayout from '../../../layouts/BaseLayout.astro';
   import { fetchExchangeMethods, type ExchangeMethod } from '../../../lib/api';
   import { escapeHtml, formatPoints, safeUrl } from '../../../lib/format';
   import { exchangeFeeText } from '../../../lib/exchange';
+  import { setPointCardSide, setPointCardValue } from '../../../lib/point-card';
   import { emptyState, loadError } from '../../../lib/render';
   import { whenMe } from '../../../lib/session';
 
@@ -45,7 +45,8 @@ import BaseLayout from '../../../layouts/BaseLayout.astro';
 
   whenMe().then(async (me) => {
     if (!me) return;
-    document.getElementById('available')!.textContent = formatPoints(me.points.available);
+    setPointCardValue(document.getElementById('available')!, me.points.available);
+    setPointCardSide(document.getElementById('pending')!, me.points.pending);
     try {
       const methods = await fetchExchangeMethods();
       if (!methods.length) {
@@ -67,17 +68,7 @@ import BaseLayout from '../../../layouts/BaseLayout.astro';
 
 <style>
   .exchange-balance {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
     margin-bottom: 16px;
-    background: var(--color-accent-bg);
-    border-color: var(--color-accent);
-  }
-  .exchange-balance__value {
-    font-size: 1.6rem;
-    font-weight: 700;
-    color: var(--color-accent-strong);
   }
   #methods :global(.method-card) {
     display: flex;
