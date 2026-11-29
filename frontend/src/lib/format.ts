@@ -7,6 +7,12 @@ const dateTime = new Intl.DateTimeFormat('ja-JP', {
   minute: '2-digit',
 });
 const date = new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', year: 'numeric', month: 'numeric', day: 'numeric' });
+const monthDay = new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric', weekday: 'short' });
+const time = new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', hour: '2-digit', minute: '2-digit' });
+/** 「11/30(月)」（日本時間） */
+export const formatMonthDay = (iso: string) => monthDay.format(new Date(iso));
+/** 「23:30」（日本時間） */
+export const formatTime = (iso: string) => time.format(new Date(iso));
 
 export const formatDateTime = (iso: string) => dateTime.format(new Date(iso));
 export const formatDate = (iso: string) => date.format(new Date(iso));

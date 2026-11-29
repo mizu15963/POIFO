@@ -47,6 +47,19 @@ return [
             'report' => false,
         ],
 
+        // イベント画像の置き場所（フロントの S3 バケットの media/。App\Services\Media\EventImageStore）。
+        // 書けるのは media/ だけの IAM ユーザー（Terraform の <project>-media-uploader）。キーはコンソールで発行して .env に置く
+        'media' => [
+            'driver' => 's3',
+            'key' => env('MEDIA_AWS_ACCESS_KEY_ID'),
+            'secret' => env('MEDIA_AWS_SECRET_ACCESS_KEY'),
+            'region' => env('MEDIA_AWS_REGION', 'ap-northeast-1'),
+            'bucket' => env('MEDIA_BUCKET'),
+            'root' => 'media',
+            'throw' => true,
+            'report' => false,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

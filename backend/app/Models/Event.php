@@ -73,6 +73,15 @@ class Event extends Model
         return $this->status;
     }
 
+    /**
+     * オープンチャットの URL を参加者に見せ始める時刻（開始日の0時、アプリのタイムゾーン＝日本時間）。
+     * 前もって広まらないよう、当日まではボタンも URL も出さない（2026-11-29 yamada さん）
+     */
+    public function openchatOpensAt(): CarbonInterface
+    {
+        return $this->starts_at->copy()->startOfDay();
+    }
+
     /** 参加を受け付けているか（公開中で開始前） */
     public function isOpenForEntry(): bool
     {

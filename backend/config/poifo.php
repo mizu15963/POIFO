@@ -104,4 +104,12 @@ return [
             'handler' => BankTransferHandler::class,
         ],
     ],
+
+    /*
+     * 管理画面でアップロードした画像（イベントのサムネイル）。フロントの S3 バケットの media/ に置き、
+     * public_url（フロントの URL。例 https://poifo.com）の /media/... で配信する。空ならアップロードできない
+     */
+    'media' => [
+        'public_url' => env('MEDIA_PUBLIC_URL'),
+    ],
 ];

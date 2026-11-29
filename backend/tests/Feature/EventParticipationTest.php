@@ -34,7 +34,9 @@ class EventParticipationTest extends TestCase
 
     public function test_member_joins_and_sees_the_openchat_url_only_after_joining(): void
     {
-        $event = $this->event();
+        // 開催当日（開始日の0時を過ぎた）の開始前
+        $event = $this->event(['starts_at' => now()->startOfDay()->addHours(23)]);
+        $this->travelTo(now()->startOfDay()->addHours(9));
         $user = User::factory()->create();
 
         $this->asApiHost()->getJson("/v1/events/{$event->id}")
@@ -48,6 +50,28 @@ class EventParticipationTest extends TestCase
         // 二度押ししても1人分
         $this->join($user, $event)->assertOk();
         $this->assertSame(1, EventParticipant::count());
+    }
+
+    public function test_openchat_url_is_hidden_until_the_event_day(): void
+    {
+        // 開始は 3日後の 21:00。参加しても前日までは URL を返さない（2026-11-29 yamada さん）
+        $this->travelTo(now()->startOfDay()->addHours(10));
+        $event = $this->event(['starts_at' => now()->addDays(3)->startOfDay()->addHours(21), 'staff_name' => 'しんじ']);
+        $user = User::factory()->create();
+
+        $this->join($user, $event)->assertOk()
+            ->assertJsonPath('data.participation', 'joined')
+            ->assertJsonPath('data.openchat_url', null)
+            ->assertJsonPath('data.staff_name', 'しんじ')
+            ->assertJsonPath('data.openchat_opens_at', $event->starts_at->copy()->startOfDay()->toIso8601String());
+
+        // 前日の 23:59 はまだ出さない
+        $this->travelTo($event->starts_at->copy()->startOfDay()->subMinute());
+        $this->actingAs($user)->asApiHost()->getJson("/v1/events/{$event->id}")->assertJsonPath('data.openchat_url', null);
+
+        // 当日の 0:00 から出す
+        $this->travelTo($event->starts_at->copy()->startOfDay());
+        $this->actingAs($user)->asApiHost()->getJson("/v1/events/{$event->id}")->assertJsonPath('data.openchat_url', 'https://line.me/ti/g2/example');
     }
 
     public function test_capacity_is_enforced_and_cancelling_frees_a_seat(): void

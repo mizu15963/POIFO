@@ -60,3 +60,8 @@ output "ses_sender_user" {
   description = "通知メール送信用の IAM ユーザー（アクセスキーはコンソールで発行し、サーバの .env に入れる）"
   value       = local.custom_domain ? aws_iam_user.ses_sender[0].name : null
 }
+
+output "media_uploader_user" {
+  description = "イベント画像のアップロード用の IAM ユーザー（アクセスキーはコンソールで発行し、サーバの .env の MEDIA_AWS_ACCESS_KEY_ID / MEDIA_AWS_SECRET_ACCESS_KEY に入れる）"
+  value       = aws_iam_user.media_uploader.name
+}

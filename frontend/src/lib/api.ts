@@ -112,8 +112,12 @@ export type EventDetail = EventSummary & {
   notes: string | null;
   /** ログイン中の会員の参加状況（未参加・未ログインは null） */
   participation: 'joined' | 'cancelled' | 'attended' | 'absent' | null;
-  /** 参加した会員にだけ返る */
+  /** 担当（空なら null） */
+  staff_name: string | null;
+  /** 参加した会員にだけ、開催当日（openchat_opens_at）から返る */
   openchat_url: string | null;
+  /** オープンチャットの URL を見せ始める時刻（開始日の0時、日本時間） */
+  openchat_opens_at: string;
 };
 
 /** name は ASP のカテゴリ名（絞り込みに使う）、label はメニューのボタンに出す表示名、in_menu はメニューに出すか（管理画面 A18） */

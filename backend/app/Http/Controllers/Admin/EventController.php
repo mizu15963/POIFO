@@ -7,6 +7,7 @@ use App\Models\Event;
 use App\Models\EventParticipant;
 use App\Services\Admin\AuditLogger;
 use App\Services\Events\EventParticipationService;
+use App\Services\Media\EventImageStore;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -20,7 +21,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class EventController extends Controller
 {
-    public function __construct(private AuditLogger $audit) {}
+    public function __construct(private AuditLogger $audit, private EventImageStore $images) {}
 
     public function index(): View
     {
@@ -139,19 +140,30 @@ class EventController extends Controller
             'summary' => ['nullable', 'string', 'max:200'],
             'body' => ['nullable', 'string', 'max:10000'],
             'notes' => ['nullable', 'string', 'max:5000'],
+            'staff_name' => ['nullable', 'string', 'max:50'],
             'starts_at' => ['required', 'date'],
             'ends_at' => ['nullable', 'date', 'after:starts_at'],
             'format' => ['nullable', 'string', 'max:50'],
             'thumbnail_url' => ['nullable', 'url:https', 'max:1024'],
+            // 画像をアップロードしたら、サムネイル URL はその画像の URL にする（jpg・png・webp、3MB まで、縦横 4000px まで）
+            'thumbnail_file' => ['nullable', 'file', 'image', 'mimes:'.implode(',', EventImageStore::MIMES), 'max:'.EventImageStore::MAX_KB, 'dimensions:max_width=4000,max_height=4000'],
             'openchat_url' => ['nullable', 'url:https', 'max:1024'],
             'capacity' => ['nullable', 'integer', 'min:1', 'max:100000'],
             'reward_points' => ['required', 'integer', 'min:0', 'max:100000'],
             'sort_order' => ['required', 'integer', 'between:-9999,9999'],
             'status' => ['required', Rule::in(array_keys(Event::STATUS_LABELS))],
         ], [], [
-            'title' => 'タイトル', 'starts_at' => '開始日時', 'ends_at' => '終了日時', 'thumbnail_url' => 'サムネイル URL',
+            'title' => 'タイトル', 'staff_name' => '担当', 'starts_at' => '開始日時', 'ends_at' => '終了日時', 'thumbnail_url' => 'サムネイル URL', 'thumbnail_file' => 'サムネイル画像',
             'openchat_url' => 'オープンチャット URL', 'capacity' => '参加上限人数', 'reward_points' => '参加ポイント',
         ]);
+
+        unset($data['thumbnail_file']);
+        if ($file = $request->file('thumbnail_file')) {
+            if (! $this->images->isConfigured()) {
+                throw ValidationException::withMessages(['thumbnail_file' => '画像のアップロード先が設定されていません。サムネイル URL を入れてください。']);
+            }
+            $data['thumbnail_url'] = $this->images->store($file);
+        }
 
         // 上限人数は、すでに参加している人数より少なくしない
         if ($event && isset($data['capacity']) && $data['capacity'] < $event->countedParticipants()) {

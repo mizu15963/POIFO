@@ -2,7 +2,7 @@
 @section('title', $event->exists ? 'イベントの編集' : 'イベントの登録')
 @section('content')
 <h1>{{ $event->exists ? 'イベントの編集' : 'イベントの登録' }}</h1>
-<form method="post" action="{{ $event->exists ? route('admin.events.update', $event) : route('admin.events.store') }}" class="card">
+<form method="post" action="{{ $event->exists ? route('admin.events.update', $event) : route('admin.events.store') }}" class="card" enctype="multipart/form-data">
     @csrf
     @if ($event->exists) @method('put') @endif
     <label for="title">タイトル（必須・100文字まで）</label>
@@ -45,11 +45,18 @@
     <textarea id="summary" name="summary" maxlength="200" style="min-height:60px">{{ old('summary', $event->summary) }}</textarea>
     <label for="body">本文（詳細ページに出す）</label>
     <textarea id="body" name="body">{{ old('body', $event->body) }}</textarea>
+    <label for="staff_name">担当（詳細ページの本文の下に出す・50文字まで。空なら出さない）</label>
+    <input id="staff_name" type="text" name="staff_name" maxlength="50" value="{{ old('staff_name', $event->staff_name) }}">
     <label for="notes">注意事項</label>
     <textarea id="notes" name="notes">{{ old('notes', $event->notes) }}</textarea>
-    <label for="thumbnail_url">サムネイル URL（https）</label>
+    <label for="thumbnail_file">サムネイル画像（jpg・png・webp、3MB まで。選ぶとアップロードして下の URL を置き換えます。横長 16:9 がきれいに出ます）</label>
+    <input id="thumbnail_file" type="file" name="thumbnail_file" accept="image/jpeg,image/png,image/webp">
+    @if ($event->thumbnail_url)
+        <p class="muted"><img src="{{ $event->thumbnail_url }}" alt="" style="max-width:240px;border-radius:8px;display:block"></p>
+    @endif
+    <label for="thumbnail_url">サムネイル URL（https。画像をアップロードしないときに直接入れる）</label>
     <input id="thumbnail_url" type="url" name="thumbnail_url" value="{{ old('thumbnail_url', $event->thumbnail_url) }}">
-    <label for="openchat_url">オープンチャット URL（https。参加した会員にだけ表示）</label>
+    <label for="openchat_url">オープンチャット URL（https。参加した会員にだけ、開催当日（開始日の0時）から表示）</label>
     <input id="openchat_url" type="url" name="openchat_url" value="{{ old('openchat_url', $event->openchat_url) }}">
     <p class="muted">公開中のイベントは、終了日時（なければ開始日の終わり）を過ぎると自動で「終了」として表示されます。参加は開始日時まで受け付けます。</p>
     <p><button type="submit">保存</button> <a class="btn btn-outline" href="{{ $event->exists ? route('admin.events.show', $event) : route('admin.events.index') }}">戻る</a></p>

@@ -315,6 +315,16 @@ curl.exe -s -o NUL -w "%{http_code}`n" https://api.example.jp/up                
 nginx（秘密ヘッダーの確認、`/up` の例外、80番と443番）、PHP、deploy agent などは初期設定スクリプトでまとめて入れる（[../server/README.md](../server/README.md)）。
 管理画面は IP 制限（WAF）と二要素認証をかける。
 
+### イベント画像の置き場所（フロントのバケットの media/）
+
+管理画面でアップロードしたイベントの画像は、フロントの S3 バケットの `media/events/` に置き、フロントと同じ CloudFront から `https://<domain>/media/events/...` で配信する（2026-11-29 yamada さん）。サーバのディスクには置かない。
+
+- app スタックに、書けるのは `media/` の下だけの IAM ユーザー `poifo-media-uploader` がある（`terraform output media_uploader_user`）
+- フロントのデプロイ（`deploy-frontend.yml`）は `media/*` を同期の対象から外しているので、デプロイしても画像は消えない
+- 公開前のベーシック認証（CloudFront Function）は画像にもかかる
+
+Terraform の外でやること: IAM コンソール → ユーザー → `poifo-media-uploader` → セキュリティ認証情報 → アクセスキーを作成し、サーバの `.env` の `MEDIA_AWS_ACCESS_KEY_ID` / `MEDIA_AWS_SECRET_ACCESS_KEY` に入れる。あわせて `MEDIA_BUCKET`（`terraform output front_bucket`）と `MEDIA_PUBLIC_URL`（`https://<domain>`）も入れる。
+
 ### 通知メール（Amazon SES）
 
 アプリが管理者に送る通知メール（成果通知の異常など）は SES（東京リージョン）から送る。段階2の apply で次ができる。
