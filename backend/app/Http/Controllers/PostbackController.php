@@ -67,6 +67,7 @@ class PostbackController extends Controller
 
         if (isset($outcome['hold_reason'])) {
             $reason = Conversion::HOLD_REASONS[$outcome['hold_reason']] ?? $outcome['hold_reason'];
+            $details['入口'] = Conversion::ENTRIES[PostbackHandler::entryOf($log->params ?? [])] ?? '';
             $alerter->notify('postback.held.'.$outcome['hold_reason'], '成果通知を保留にしました（'.$reason.'）', $details);
         }
 

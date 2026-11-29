@@ -186,6 +186,8 @@ LINE を通さずに会員としてログインする。`POIFO_DEBUG_LOGIN_ENABL
 | `LINE_LOGIN_*` | LINE ログインのチャネル。コールバックは `https://api.<domain>/auth/line/callback` |
 | `LINE_OFFICIAL_FRIEND_URL` | 公式アカウントの友だち追加URL |
 | `GF_REWARDS_API_KEY` / `GF_REWARDS_AD_CHANNEL_ID` | GF Rewards から受け取った値 |
+| `GF_OFFERWALL_CONTENT_ID` | オファーウォールのコンテンツID（GF Rewards が発行する「本番用」）。空のあいだはオファーウォールへの転送 `https://api.<domain>/go/offerwall` が 404 |
+| `POIFO_INCENTIVE_RATE_LIST` / `POIFO_INCENTIVE_RATE_OFFERWALL` | GF Rewards 側のインセンティブ率（%、既定 `60` / `80`）。オファーウォール経由の成果を案件APIの額と突き合わせる比に使う。GF 側を変えたら合わせる |
 | `POIFO_POSTBACK_PATH_TOKEN` | 成果通知の URL に入れる推測されにくい文字列（例: `openssl rand -hex 24` の出力）。GF Rewards には `https://api.<domain>/postback/<この値>/gf-rewards` を登録 |
 | `POIFO_POSTBACK_ALLOWED_IPS` | GF Rewards の送信元 IP（カンマ区切り。値は ASP 資料を参照し、リポジトリには書かない） |
 | `POIFO_CLIENT_IP_HEADER` / `POIFO_CLIENT_IP_FALLBACK` | `x-poifo-viewer-ip` / `false` |

@@ -17,6 +17,17 @@ class Conversion extends Model
 
     public const STATUS_REJECTED = 'rejected';
 
+    /** 入口（機能仕様 4.8）: 案件一覧の /go/ から（media_session_1=list）。値がない・知らない値もこちら */
+    public const ENTRY_LIST = 'list';
+
+    /** 入口（機能仕様 4.8）: オファーウォールから（media_session_1=ow） */
+    public const ENTRY_OFFERWALL = 'ow';
+
+    public const ENTRIES = [
+        self::ENTRY_LIST => '案件一覧',
+        self::ENTRY_OFFERWALL => 'オファーウォール',
+    ];
+
     /** 保留の理由（ポイントを確定せず、管理者の確認を待つ） */
     public const HOLD_REASONS = [
         'unknown_user' => '存在しない会員',

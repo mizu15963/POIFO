@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Campaign;
 use App\Models\CampaignCategorySetting;
 use App\Models\CampaignClick;
+use App\Models\Conversion;
 use App\Models\Favorite;
 use App\Models\User;
 use App\Support\ClientIp;
@@ -132,7 +133,44 @@ class CampaignController extends Controller
 
         $separator = str_contains($campaign->click_url, '?') ? '&' : '?';
 
-        return redirect()->away($campaign->click_url.$separator.http_build_query(['user_id' => $user->uid]));
+        // media_session_1 は成果通知でそのまま返る。入口（案件一覧）の印にする（機能仕様 4.8）
+        return redirect()->away($campaign->click_url.$separator.http_build_query([
+            'user_id' => $user->uid,
+            'media_session_1' => Conversion::ENTRY_LIST,
+        ]));
+    }
+
+    /**
+     * オファーウォール（GF Rewards のサイト）へ移る（機能仕様 4.8）。
+     *
+     * 会員サイトのバナーのリンク先。URL に会員ID（uid）と、API キーを使う digest が要るので、サーバで作って転送する。
+     * 入口の印として media_session_1=ow を付ける（成果通知でそのまま返る）。コンテンツIDが未設定なら 404。
+     */
+    public function offerwall(Request $request): RedirectResponse
+    {
+        $contentId = (string) config('poifo.gf_rewards.offerwall_content_id');
+        $apiKey = (string) config('poifo.gf_rewards.api_key');
+        abort_if($contentId === '' || $apiKey === '', 404);
+
+        $user = $request->user();
+        abort_unless($user->isActive(), 403);
+
+        // 案件一覧と同じく、メールアドレスを入れるまで進めない（機能仕様 3.5）。登録後はトップに戻す
+        if (! $user->hasRegisteredEmail()) {
+            return redirect()->away(config('poifo.front_url').'/welcome/?'.http_build_query(['back' => '/']));
+        }
+
+        return redirect()->away(self::offerwallUrl($user->uid, $contentId, $apiKey));
+    }
+
+    /** https://ow-gf-rewards.com/<コンテンツID>?userId=<uid>&digest=<SHA-256(uid;コンテンツID;APIキー)>&media_session_1=ow */
+    public static function offerwallUrl(string $uid, string $contentId, string $apiKey): string
+    {
+        return rtrim((string) config('poifo.gf_rewards.offerwall_url'), '/').'/'.rawurlencode($contentId).'?'.http_build_query([
+            'userId' => $uid,
+            'digest' => hash('sha256', $uid.';'.$contentId.';'.$apiKey),
+            'media_session_1' => Conversion::ENTRY_OFFERWALL,
+        ]);
     }
 
     /** 公開の API でも、Cookie でログインしていれば会員を返す（停止・退会した会員は未ログイン扱い） */

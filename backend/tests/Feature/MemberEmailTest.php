@@ -227,7 +227,7 @@ class MemberEmailTest extends TestCase
         // 確認待ちでも案件には進める
         $this->actingAs($user)->asApiHost()->postJson('/v1/me/email', ['email' => 'a@example.com'])->assertOk();
         $this->actingAs($user)->asApiHost()->get("/go/{$campaign->id}")
-            ->assertRedirect('https://measurement.example.com/click/abc?user_id='.$user->uid);
+            ->assertRedirect('https://measurement.example.com/click/abc?user_id='.$user->uid.'&media_session_1=list');
     }
 
     public function test_withdrawal_requires_verified_email(): void

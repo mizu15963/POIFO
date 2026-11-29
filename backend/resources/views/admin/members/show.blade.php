@@ -153,7 +153,7 @@
         <tr>
             <td>{{ $c->created_at?->format('Y/n/j H:i') }}</td>
             <td>{{ $c->cv_id }}</td>
-            <td>{{ $c->campaign_name }}<div class="muted">{{ $c->cv_action_name }}</div></td>
+            <td>{{ $c->campaign_name }}<div class="muted">{{ $c->cv_action_name }}（{{ \App\Models\Conversion::ENTRIES[$c->entry] ?? $c->entry }}）</div></td>
             <td>{{ ['pending' => '未承認', 'approved' => '承認', 'rejected' => '否認'][$c->status] ?? $c->status }}</td>
             <td class="num">{{ number_format($c->points) }}</td>
             <td>{{ $c->hold_reason ? (\App\Models\Conversion::HOLD_REASONS[$c->hold_reason] ?? $c->hold_reason) : '' }}</td>

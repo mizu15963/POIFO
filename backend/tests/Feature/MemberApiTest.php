@@ -61,7 +61,7 @@ class MemberApiTest extends TestCase
         $campaign = $this->campaign();
 
         $this->actingAs($user)->asApiHost()->get("/go/{$campaign->id}")
-            ->assertRedirect('https://measurement.example.com/click/abc?user_id='.$user->uid);
+            ->assertRedirect('https://measurement.example.com/click/abc?user_id='.$user->uid.'&media_session_1=list');
 
         $this->assertDatabaseHas('campaign_clicks', ['user_id' => $user->id, 'campaign_id' => $campaign->id]);
     }

@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\DB;
  * - 未承認は「判定中」、承認で「確定」、否認で「否認」としてポイント台帳に反映する
  * - 会員・案件・成果地点が見つからない、またはポイント数が案件APIで取得済みの値と合わない通知は
  *   「保留」にしてポイントを確定しない（判定中のまま。管理者が確認して扱いを決める）
+ * - オファーウォール経由（media_session_1=ow）の成果は率が違うので、案件APIの額を率の比で直してから比べる
  *
  * 応答コード（ASP に返す本文）: 0 = ポイント未付与 / 1 = ポイント付与 / 2 = 未付与（退会ユーザー）
  */
@@ -77,11 +78,8 @@ class PostbackHandler
 
         $user = User::firstWhere('uid', (string) $params['user_id']);
         $points = max(0, (int) floor((float) ($params['incentive_amount'] ?? 0)));
-        [$holdReason, $expectedPoints] = $user
-            ? $this->checkAgainstCampaign($params, $points)
-            : ['unknown_user', null];
 
-        return DB::transaction(function () use ($params, $cvId, $newStatus, $user, $points, $holdReason, $expectedPoints) {
+        return DB::transaction(function () use ($params, $cvId, $newStatus, $user, $points) {
             $conversion = Conversion::query()
                 ->where('provider', 'gf_rewards')
                 ->where('cv_id', $cvId)
@@ -102,6 +100,12 @@ class PostbackHandler
 
             $conversion ??= new Conversion(['provider' => 'gf_rewards', 'cv_id' => $cvId]);
 
+            // 入口は最初の通知で決める（あとの通知で値が変わっても、最初の判定を保つ）
+            $entry = $conversion->exists ? $conversion->entry : self::entryOf($params);
+            [$holdReason, $expectedPoints] = $user
+                ? $this->checkAgainstCampaign($params, $points, $entry)
+                : ['unknown_user', null];
+
             // 一度保留にした成果は、あとの通知で条件が合っても自動では解除しない（管理者が確認する）。
             // 否認はポイントが動かないので保留にしない
             $holdReason = $conversion->hold_reason
@@ -110,6 +114,7 @@ class PostbackHandler
             $conversion->fill([
                 'user_id' => $user?->id,
                 'external_user_id' => (string) $params['user_id'],
+                'entry' => $entry,
                 'external_campaign_id' => $params['campaign_id'] ?? null,
                 'campaign_name' => $params['campaign_name'] ?? null,
                 'cv_action_id' => $params['cv_action_id'] ?? null,
@@ -192,11 +197,26 @@ class PostbackHandler
     }
 
     /**
+     * 入口（機能仕様 4.8）。/go/ は media_session_1=list、オファーウォールは media_session_1=ow を付けて送り、
+     * 成果通知でそのまま返ってくる。値がない・知らない値は案件一覧として扱う（案件情報との突き合わせをする安全側）。
+     */
+    public static function entryOf(array $params): string
+    {
+        return ($params['media_session_1'] ?? null) === Conversion::ENTRY_OFFERWALL
+            ? Conversion::ENTRY_OFFERWALL
+            : Conversion::ENTRY_LIST;
+    }
+
+    /**
      * 通知の案件・成果地点・ポイント数を、案件APIで取得済みの情報と突き合わせる。
      *
-     * @return array{0: ?string, 1: ?int} [保留の理由（問題なければ null）, 案件情報のポイント数（定額案件のみ）]
+     * 案件APIの額は案件一覧の率で計算されている。オファーウォール経由（ow）の成果は率が違うので、
+     * 案件APIの額を「オファーウォールの率 ÷ 案件一覧の率」で直してから比べる（機能仕様 6章）。
+     * 同じ案件が両方の入口に載るので、取り込んでいない案件・成果地点は入口に関係なく保留にする。
+     *
+     * @return array{0: ?string, 1: ?int} [保留の理由（問題なければ null）, 案件情報のポイント数（定額案件のみ。ow は比で直した値）]
      */
-    private function checkAgainstCampaign(array $params, int $points): array
+    private function checkAgainstCampaign(array $params, int $points, string $entry): array
     {
         $campaign = Campaign::query()
             ->where('provider', 'gf_rewards')
@@ -214,19 +234,28 @@ class PostbackHandler
             return ['unknown_action', null];
         }
 
+        // 率の比（分子 / 分母）。案件一覧からの成果は 1 / 1。浮動小数を避けて整数のまま比べる
+        [$numerator, $denominator] = $entry === Conversion::ENTRY_OFFERWALL
+            ? [max(0, (int) config('poifo.gf_rewards.incentive_rate_offerwall')), max(1, (int) config('poifo.gf_rewards.incentive_rate_list'))]
+            : [1, 1];
+
         $amount = $action['incentive']['amount'] ?? null;
 
-        // 定額案件: 成果地点のポイント数と一致すること
+        // 定額案件: 成果地点のポイント数（ow は比で直した値）と一致すること。
+        // ow は GF Rewards の端数の丸め方が分からないので ±1P までは一致とみなす
         if ($amount !== null) {
-            $expected = (int) floor((float) $amount);
+            $listPoints = (int) floor((float) $amount);
+            $expected = intdiv($listPoints * $numerator * 2 + $denominator, $denominator * 2); // 四捨五入
+            $tolerance = $entry === Conversion::ENTRY_OFFERWALL ? $denominator : 0;
+            $matches = abs($points * $denominator - $listPoints * $numerator) <= $tolerance;
 
-            return [$expected === $points ? null : 'amount_mismatch', $expected];
+            return [$matches ? null : 'amount_mismatch', $expected];
         }
 
-        // 定率案件: 金額が決まっていないので、上限があれば超えていないことだけ確かめる
+        // 定率案件: 金額が決まっていないので、上限（ow は比で直した値）を超えていないことだけ確かめる
         $limit = $action['incentive_cost_limit'] ?? null;
 
-        return [$limit !== null && $points > (int) $limit ? 'amount_over_limit' : null, null];
+        return [$limit !== null && $points * $denominator > (int) $limit * $numerator ? 'amount_over_limit' : null, null];
     }
 
     private function syncPointTransaction(Conversion $conversion, User $user): void

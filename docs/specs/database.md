@@ -204,7 +204,7 @@ GF Rewards の案件連携 API から15分ごとに取り込む。運営の表�
 | `cv_id` | VARCHAR(128) | | | ASP の成果ID |
 | `user_id` | BIGINT UNSIGNED | ○ | | 会員（→ `users`）。会員が見つからないときは NULL |
 | `external_user_id` | VARCHAR(128) | | | 通知に入っていた会員ID（`uid`） |
-| `entry` | VARCHAR(16) | | `list` | 入口（未実装、機能仕様 4.8）: `list`（案件一覧）／`ow`（オファーウォール）。通知の `media_session_1` から決める |
+| `entry` | VARCHAR(16) | | `list` | 入口（機能仕様 4.8。最初の通知で決める）: `list`（案件一覧）／`ow`（オファーウォール）。通知の `media_session_1` から決める |
 | `external_campaign_id` | VARCHAR(64) | ○ | | 通知に入っていた案件ID |
 | `campaign_name` | VARCHAR(255) | ○ | | 案件名 |
 | `cv_action_id` | VARCHAR(64) | ○ | | 成果地点ID |
