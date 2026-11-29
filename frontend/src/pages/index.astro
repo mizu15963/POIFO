@@ -1,6 +1,7 @@
 ---
 // トップページ（docs/specs/screen-spec.md S01）
 // 2026-11-27 先方のデザイン更新（完成イメージは共有フォルダ brand/redesign/mockup/top-mobile.png）に合わせた並び。
+// 2026-11-29 トップ第2版（top-mobile-v2.png）: みんなでポイ活をイベント中心の形にし、未ログインの並びを 特徴 → 担当スタッフ → みんなでポイ活 に。
 // 説明のセクションは文字入りの納品画像なので、見出しは画面に出さない形（sr-only）で HTML にも書き、画像の alt に文言を入れる。
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Mascot from '../components/Mascot.astro';
@@ -105,32 +106,19 @@ const MENU_ROWS = [
     </div>
   </section>
 
-  <!-- ④ みんなでポイ活: 未ログインは画像＋淡いアクアの帯にイベント、ログイン中は水色の囲みに見出し・説明文・イベント -->
+  <!-- ④ 未ログイン: ポイフォの特徴（画像） -->
   <section class="section section--tight" data-show="guest">
     <div class="container">
-      <h2 class="sr-only">みんなでポイ活</h2>
+      <h2 class="sr-only">ポイフォの特徴</h2>
       <Visual
-        name="section-minna-de-poikatsu"
+        name="section-features"
         class="section-visual"
-        alt="みんなでポイ活。1人では続かない…。そんな人も、みんなでフォローしながらポイ活！イベントで一緒に挑戦。オープンチャットで相談。みんなで楽しく継続。イベントやオープンチャットで取り組める、新しいポイ活スタイルです。"
+        alt="ポイフォの特徴。自由にポイ活：興味のある案件を、自分のペースで利用できます。担当者に相談：公式LINEで気軽にサポートを受けられます。みんなで楽しむ：イベントやオープンチャットで一緒に取り組めます。"
       />
     </div>
   </section>
-  <section class="section section--soft events-band">
-    <div class="container">
-      <div class="section__head" data-show="member">
-        <h2 class="section__title">みんなでポイ活！</h2>
-        <a class="section__more" href="/events/">一覧を見る</a>
-      </div>
-      <p class="events-band__lead" data-show="member">ゲーム案件などに、みんなで楽しく挑戦。イベント情報をチェックしよう！</p>
-      <div id="upcoming-events" class="grid grid--3 hscroll hscroll--events" aria-live="polite">
-        <p class="loading">読み込み中…</p>
-      </div>
-      <a class="more-link" href="/events/" data-show="guest">イベント一覧を見る</a>
-    </div>
-  </section>
 
-  <!-- ⑤ 担当スタッフに相談: 未ログインは画像＋公式LINE -->
+  <!-- ⑤ 未ログイン: 担当スタッフに相談（画像＋公式LINE） -->
   <section class="section" data-show="guest">
     <div class="container">
       <h2 class="sr-only">担当スタッフに相談</h2>
@@ -143,7 +131,55 @@ const MENU_ROWS = [
     </div>
   </section>
 
-  <!-- ⑤ ログイン中: 見出し・説明文・「担当サポートについて」と、右に絵 -->
+  <!-- ⑥ みんなでポイ活（トップ第2版の見本 brand/redesign/mockup/top-mobile-v2.png。ログイン前後で同じ形）:
+       水色の囲みに中央の見出し → アイコンのタイル3つ → 開催予定のイベント（最大3件）→ イベント一覧へのボタン -->
+  <section class="section section--tight">
+    <div class="container">
+      <div class="minna">
+        <h2 class="minna__title">
+          <svg class="minna__sparkle" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9 9 13M8 3l3 7M16 2l-1 7" /></svg>
+          みんなでポイ活！
+          <svg class="minna__sparkle minna__sparkle--right" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9 9 13M8 3l3 7M16 2l-1 7" /></svg>
+        </h2>
+        <ul class="minna__tiles">
+          <li class="minna__tile">
+            <svg class="minna__icon" viewBox="0 0 48 48" aria-hidden="true">
+              <rect x="6" y="10" width="36" height="32" rx="5" class="minna__icon-fill" />
+              <path d="M6 19h36M15 6v8M33 6v8" />
+              <path d="M13 26h5M21.5 26h5M13 33h5M21.5 33h5" />
+              <rect x="29.5" y="29" width="6.5" height="6.5" rx="1.2" class="minna__icon-accent" />
+            </svg>
+            <span class="minna__label">イベントに参加</span>
+          </li>
+          <li class="minna__tile">
+            <svg class="minna__icon" viewBox="0 0 48 48" aria-hidden="true">
+              <path d="M5 16c0-5 4.5-8.5 10-8.5h5c5.5 0 10 3.5 10 8.5s-4.5 8.5-10 8.5h-3l-6 5 1.2-5.6C8 22.5 5 19.5 5 16z" class="minna__icon-fill" />
+              <path d="M21 29.5c1.3 3.6 5 6 9.5 6h3l6 5-1.2-5.6c3-1.4 5.2-4.3 5.2-7.4 0-4.3-3.5-7.7-8.2-8.4" class="minna__icon-fill" />
+              <path d="M12.5 16h.01M17.5 16h.01M22.5 16h.01M29 28h.01M33.5 28h.01M38 28h.01" class="minna__icon-dots" />
+            </svg>
+            <span class="minna__label">チャットで交流</span>
+          </li>
+          <li class="minna__tile">
+            <svg class="minna__icon" viewBox="0 0 48 48" aria-hidden="true">
+              <circle cx="24" cy="15" r="6" class="minna__icon-fill" />
+              <path d="M13 40v-4c0-6 5-10 11-10s11 4 11 10v4" class="minna__icon-fill" />
+              <circle cx="10.5" cy="20" r="4.2" />
+              <path d="M3 38v-2.5c0-4.2 3.2-7.3 7.5-7.3 1.3 0 2.4.2 3.4.7" />
+              <circle cx="37.5" cy="20" r="4.2" />
+              <path d="M45 38v-2.5c0-4.2-3.2-7.3-7.5-7.3-1.3 0-2.4.2-3.4.7" />
+            </svg>
+            <span class="minna__label">みんなで挑戦</span>
+          </li>
+        </ul>
+        <div id="upcoming-events" class="minna__events" aria-live="polite">
+          <p class="loading">読み込み中…</p>
+        </div>
+        <a class="btn btn--outline btn--block minna__all" href="/events/">イベント一覧を見る</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ⑦ ログイン中: 担当スタッフ。見出し・説明文・「担当サポートについて」と、右に絵 -->
   <section class="section section--tight" data-show="member">
     <div class="container">
       <h2 class="section__title">困ったときは、担当スタッフに相談。</h2>
@@ -157,18 +193,7 @@ const MENU_ROWS = [
     </div>
   </section>
 
-  <!-- ⑥ ポイフォの特徴 → ⑦ 貯め方 → ⑧ しくみ（初めての人向け。画像） -->
-  <section class="section section--tight" data-show="guest">
-    <div class="container">
-      <h2 class="sr-only">ポイフォの特徴</h2>
-      <Visual
-        name="section-features"
-        class="section-visual"
-        alt="ポイフォの特徴。自由にポイ活：興味のある案件を、自分のペースで利用できます。担当者に相談：公式LINEで気軽にサポートを受けられます。みんなで楽しむ：イベントやオープンチャットで一緒に取り組めます。"
-      />
-    </div>
-  </section>
-
+  <!-- ⑧ 貯め方 → ⑨ しくみ（初めての人向け。画像） -->
   <section class="section section--tight" data-show="guest">
     <div class="container">
       <h2 class="sr-only">ポイントの貯め方</h2>
@@ -303,7 +328,7 @@ const MENU_ROWS = [
 
   const events = document.getElementById('upcoming-events')!;
   fetchEvents({ upcoming: true, limit: 3 })
-    .then((items) => (events.innerHTML = items.length ? items.map(eventCard).join('') : emptyState('開催予定のイベントは準備中です。')))
+    .then((items) => (events.innerHTML = items.length ? items.map(eventCard).join('') : emptyState('イベントは準備中です。')))
     .catch(() => (events.innerHTML = emptyState('イベントを読み込めませんでした。')));
 </script>
 
@@ -390,27 +415,95 @@ const MENU_ROWS = [
     display: flex;
     margin-top: 8px;
   }
-  .events-band {
-    padding-top: 16px;
-  }
-  .events-band__lead {
-    margin: -4px 0 12px;
-    font-size: 0.85rem;
-    color: var(--color-muted);
-  }
-  /* ログイン中は帯ではなく、コンテナの中の水色の囲みにする */
-  :global(body[data-auth='member']) .events-band {
-    padding-top: 0;
-    background: none;
-  }
-  :global(body[data-auth='member']) .events-band > .container {
-    width: auto;
-    margin: 0 12px;
-    overflow: hidden;
-    padding-top: 16px;
-    padding-bottom: 8px;
+  /* ④ みんなでポイ活（トップ第2版）。水色の囲み・中央の見出し・タイル3つ・イベントカード・白枠のボタン */
+  .minna {
+    padding: 18px 12px 14px;
     border-radius: 16px;
     background: var(--color-brand-bg);
+  }
+  .minna__title {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin: 0 0 14px;
+    font-size: 1.35rem;
+    font-weight: 800;
+    text-align: center;
+  }
+  .minna__sparkle {
+    width: 26px;
+    height: 26px;
+    flex: none;
+    fill: none;
+    stroke: #f5c400;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    transform: scaleX(-1);
+  }
+  .minna__sparkle--right {
+    transform: none;
+  }
+  .minna__tiles {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin: 0 0 12px;
+    padding: 0;
+    list-style: none;
+  }
+  .minna__tile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 4px 10px;
+    border-radius: 12px;
+    background: #fff;
+  }
+  .minna__icon {
+    width: 44px;
+    height: 44px;
+    fill: none;
+    stroke: var(--color-brand-strong);
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .minna__icon-fill {
+    fill: var(--color-brand-soft);
+  }
+  .minna__icon-accent {
+    fill: #f5c400;
+    stroke: none;
+  }
+  .minna__icon-dots {
+    stroke-width: 3.4;
+  }
+  .minna__label {
+    max-width: 100%;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: var(--color-text);
+    color: #fff;
+    font-size: 0.7rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .minna__events {
+    display: grid;
+    gap: 8px;
+  }
+  .minna__events :global(.empty) {
+    margin: 0;
+    padding: 16px;
+    border-radius: 12px;
+    background: #fff;
+    text-align: center;
+  }
+  .minna__all {
+    margin-top: 12px;
+    background: #fff;
   }
   /* カテゴリのタイル: アイコン → 名前 → 件数。スマホ幅でも4列 */
   .category-tiles {
@@ -617,12 +710,6 @@ const MENU_ROWS = [
   }
   .hscroll > :global(.card) {
     scroll-snap-align: start;
-  }
-  .hscroll--events:has(.card) {
-    grid-auto-columns: 78%;
-  }
-  .hscroll--events :global(.event-card) {
-    padding: 12px;
   }
   .faq details {
     font-size: 0.9rem;
