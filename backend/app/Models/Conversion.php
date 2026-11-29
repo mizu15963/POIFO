@@ -35,7 +35,6 @@ class Conversion extends Model
         'unknown_action' => '未取得の成果地点',
         'amount_mismatch' => 'ポイント数が案件情報と不一致',
         'amount_over_limit' => 'ポイント数が上限を超過',
-        'ow_over_limit' => 'オファーウォールの上限を超過',
     ];
 
     protected $guarded = ['id'];

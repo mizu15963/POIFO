@@ -26,13 +26,15 @@ class OfferwallTest extends TestCase
         Mail::fake();
         config(['poifo.gf_rewards.offerwall_content_id' => 'ow-content-1']);
 
-        // 案件一覧の率で取り込んだ案件（定額 300 ポイント）
+        // 案件一覧の率（60%）で取り込んだ案件。定額 300 ポイントの成果地点 gfr100、定率・上限 600 の成果地点 gfr200。
+        // オファーウォール（80%）ではそれぞれ 400 ポイント・上限 800 になる
         Campaign::create([
             'external_id' => 'gfr1',
             'name' => 'テスト案件',
             'click_url' => 'https://example.com/click',
             'conversion_actions' => [
                 ['conversion_action_id' => 'gfr100', 'incentive' => ['amount' => 300]],
+                ['conversion_action_id' => 'gfr200', 'incentive' => ['rate' => 0.5, 'amount' => null], 'incentive_cost_limit' => 600],
             ],
         ]);
     }
@@ -94,7 +96,7 @@ class OfferwallTest extends TestCase
             'campaign_name' => 'テスト案件',
             'cv_datetime' => '2026-11-29T10:00:00+09:00',
             'cv_status' => 0,
-            'incentive_amount' => 450,
+            'incentive_amount' => 400,
             'media_session_1' => 'ow',
         ], $overrides);
         $params['hash'] = PostbackHandler::hash('test', $params);
@@ -112,35 +114,63 @@ class OfferwallTest extends TestCase
     {
         $user = User::factory()->create();
 
-        // 案件一覧の率では 300P の成果地点が、オファーウォールの率では 450P で届く
+        // 案件一覧の率では 300P の成果地点が、オファーウォールの率では 300 × 80 ÷ 60 = 400P で届く
         $this->send($this->params($user))->assertOk()->assertContent('0');
         $this->send($this->params($user, ['cv_status' => 1]))->assertOk()->assertContent('1');
 
         $conversion = Conversion::sole();
         $this->assertSame('ow', $conversion->entry);
         $this->assertNull($conversion->hold_reason);
-        $this->assertDatabaseHas('point_transactions', ['user_id' => $user->id, 'status' => 'confirmed', 'points' => 450]);
+        $this->assertSame(400, $conversion->expected_points);
+        $this->assertDatabaseHas('point_transactions', ['user_id' => $user->id, 'status' => 'confirmed', 'points' => 400]);
     }
 
-    public function test_offerwall_conversion_of_a_campaign_not_in_the_list_is_not_held(): void
+    public function test_offerwall_amount_within_one_point_matches_and_beyond_is_held(): void
     {
         $user = User::factory()->create();
 
-        $this->send($this->params($user, ['campaign_id' => 'gfr-only-ow', 'cv_action_id' => 'gfr999', 'cv_status' => 1]))
-            ->assertOk()->assertContent('1');
+        foreach ([399 => 'cv-399', 401 => 'cv-401', 402 => 'cv-402', 398 => 'cv-398', 300 => 'cv-300'] as $amount => $cvId) {
+            $this->send($this->params($user, ['cv_id' => $cvId, 'incentive_amount' => $amount]))->assertOk();
+        }
 
-        $this->assertNull(Conversion::sole()->hold_reason);
+        $this->assertSame(
+            ['cv-399' => null, 'cv-401' => null, 'cv-402' => 'amount_mismatch', 'cv-398' => 'amount_mismatch', 'cv-300' => 'amount_mismatch'],
+            Conversion::orderBy('id')->pluck('hold_reason', 'cv_id')->all(),
+        );
     }
 
-    public function test_offerwall_conversion_over_the_limit_is_held(): void
+    public function test_offerwall_rate_based_action_is_checked_against_the_converted_limit(): void
     {
-        config(['poifo.gf_rewards.offerwall_max_points' => 1000]);
         $user = User::factory()->create();
 
-        $this->send($this->params($user, ['incentive_amount' => 1001, 'cv_status' => 1]))->assertOk()->assertContent('0');
+        $this->send($this->params($user, ['cv_id' => 'cv-800', 'cv_action_id' => 'gfr200', 'incentive_amount' => 800]))->assertOk();
+        $this->send($this->params($user, ['cv_id' => 'cv-801', 'cv_action_id' => 'gfr200', 'incentive_amount' => 801]))->assertOk();
 
-        $this->assertSame('ow_over_limit', Conversion::sole()->hold_reason);
-        $this->assertDatabaseHas('point_transactions', ['user_id' => $user->id, 'status' => 'pending', 'points' => 1001]);
+        $this->assertSame(
+            ['cv-800' => null, 'cv-801' => 'amount_over_limit'],
+            Conversion::orderBy('id')->pluck('hold_reason', 'cv_id')->all(),
+        );
+    }
+
+    public function test_rates_come_from_config(): void
+    {
+        config(['poifo.gf_rewards.incentive_rate_list' => 50, 'poifo.gf_rewards.incentive_rate_offerwall' => 100]);
+        $user = User::factory()->create();
+
+        $this->send($this->params($user, ['incentive_amount' => 600, 'cv_status' => 1]))->assertOk()->assertContent('1');
+
+        $this->assertSame(600, Conversion::sole()->expected_points);
+    }
+
+    public function test_offerwall_conversion_of_a_campaign_not_in_the_list_is_held(): void
+    {
+        $user = User::factory()->create();
+
+        // 同じ案件が両方の入口に載るので、取り込んでいない案件は入口に関係なく保留
+        $this->send($this->params($user, ['cv_id' => 'cv-a', 'campaign_id' => 'gfr-unknown', 'cv_status' => 1]))->assertOk()->assertContent('0');
+        $this->send($this->params($user, ['cv_id' => 'cv-b', 'cv_action_id' => 'gfr999', 'cv_status' => 1]))->assertOk()->assertContent('0');
+
+        $this->assertSame(['unknown_campaign', 'unknown_action'], Conversion::orderBy('id')->pluck('hold_reason')->all());
     }
 
     public function test_offerwall_conversion_of_unknown_user_is_still_held(): void
@@ -150,19 +180,21 @@ class OfferwallTest extends TestCase
         $this->assertSame('unknown_user', Conversion::sole()->hold_reason);
     }
 
-    public function test_list_entry_and_missing_entry_are_checked_against_the_campaign(): void
+    public function test_list_entry_and_missing_entry_are_checked_without_the_ratio(): void
     {
         $user = User::factory()->create();
 
+        // オファーウォールの率の 400P は、案件一覧（または入口が分からない）なら 300P と食い違うので保留
         $this->send($this->params($user, ['cv_id' => 'cv-list', 'media_session_1' => 'list']))->assertOk();
         $this->send($this->params($user, ['cv_id' => 'cv-none', 'media_session_1' => null]))->assertOk();
         $this->send($this->params($user, ['cv_id' => 'cv-other', 'media_session_1' => 'something']))->assertOk();
+        $this->send($this->params($user, ['cv_id' => 'cv-list-ok', 'media_session_1' => 'list', 'incentive_amount' => 300]))->assertOk();
 
         $this->assertSame(
-            ['amount_mismatch', 'amount_mismatch', 'amount_mismatch'],
+            ['amount_mismatch', 'amount_mismatch', 'amount_mismatch', null],
             Conversion::orderBy('id')->pluck('hold_reason')->all(),
         );
-        $this->assertSame(['list', 'list', 'list'], Conversion::orderBy('id')->pluck('entry')->all());
+        $this->assertSame(['list', 'list', 'list', 'list'], Conversion::orderBy('id')->pluck('entry')->all());
     }
 
     public function test_entry_is_kept_from_the_first_notification(): void

@@ -65,8 +65,10 @@ return [
         // コンテンツIDは GF Rewards が発行する「本番用」。空なら /go/offerwall は 404
         'offerwall_content_id' => (string) env('GF_OFFERWALL_CONTENT_ID', ''),
         'offerwall_url' => env('GF_OFFERWALL_URL', 'https://ow-gf-rewards.com'),
-        // オファーウォール経由の成果は案件連携APIの額と比べない（率が違う）代わりに、1件でこれを超えたら保留にする
-        'offerwall_max_points' => (int) env('POIFO_OFFERWALL_MAX_POINTS', 50000),
+        // GF Rewards 側で設定しているインセンティブ率（%）。付与には使わず（通知の額をそのまま使う）、
+        // オファーウォール経由の成果を案件連携APIの額と突き合わせる比にだけ使う。GF 側を変えたらこちらも合わせる
+        'incentive_rate_list' => (int) env('POIFO_INCENTIVE_RATE_LIST', 60),
+        'incentive_rate_offerwall' => (int) env('POIFO_INCENTIVE_RATE_OFFERWALL', 80),
     ],
 
     /*

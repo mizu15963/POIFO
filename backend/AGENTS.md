@@ -57,7 +57,7 @@ API 仕様書（`/docs/api`、Scramble）は管理画面（admin.）の中に置
 - 送信元 IP は `App\Support\ClientIp` で取る（CloudFront Function が付ける `x-poifo-viewer-ip`）。`$request->ip()`（X-Forwarded-For の先頭）は偽装できるので、制限や回数制限のキーに使わない。
 - `hash`（HMAC-SHA256）を必ず検証する。比較は `hash_equals`。
 - 会員・案件・成果地点が見つからない、またはポイント数が案件APIの値と合わない通知は保留（`conversions.hold_reason`）にし、ポイントを確定しない。保留は自動で解除しない。
-- 入口（`conversions.entry`）は通知の `media_session_1` で決める（`/go/{id}` は `list`、`/go/offerwall` は `ow` を付けて送る）。オファーウォール経由は率が違うので案件APIの額と比べず、`POIFO_OFFERWALL_MAX_POINTS` を超えたら保留にする。値がない・知らない値は案件一覧として突き合わせる（安全側）。
+- 入口（`conversions.entry`）は通知の `media_session_1` で決める（`/go/{id}` は `list`、`/go/offerwall` は `ow` を付けて送る）。オファーウォール経由は率が違うので、案件APIの額を `POIFO_INCENTIVE_RATE_OFFERWALL` ÷ `POIFO_INCENTIVE_RATE_LIST` で直して比べる（定額は ±1P まで一致、定率は上限も同じ比）。取り込んでいない案件は入口に関係なく保留。値がない・知らない値は案件一覧として突き合わせる（安全側）。
 - 拒否・保留・処理失敗・大量受信は `AdminAlerter` で管理者にメールする（キューで送る。本文に秘密の値や口座番号を入れない）。
 - `cv_id` で重複を弾く。状態は「未承認 → 承認 / 否認」だけ。確定後の変更は受け付けず、前回と同じ応答を返す。
 - 受信したリクエストは結果にかかわらず `postback_logs` に残す。
