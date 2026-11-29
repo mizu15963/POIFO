@@ -36,6 +36,8 @@ export type CampaignSummary = {
   platform: string | null;
   icon_url: string | null;
   points: number | null;
+  /** points の前に「最大」を付けるか（成果地点が2つ以上・定率を含む案件だけ true。1つで額が決まる案件に付けると有利誤認のおそれ） */
+  points_is_max: boolean;
   is_featured: boolean;
   ends_at: string | null;
   /** ログイン中ならお気に入り登録済みか（未ログインは常に false） */

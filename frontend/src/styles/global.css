@@ -339,6 +339,84 @@ a.card:hover {
   color: var(--color-accent-strong);
 }
 
+/* 「最大」は数字より小さく（目安は数字の半分くらい）。打ち消しの意味があるので、読めないほど小さくはしない（2026-11-29 yamada さん） */
+.points-max {
+  margin-right: 0.15em;
+  font-size: max(0.55em, 0.72rem);
+}
+
+/* 案件の行（トップの案件一覧）: アイコン｜名前とカテゴリ｜ポイントと ＞。行の間に区切り線 */
+.campaign-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.campaign-rows > li + li {
+  border-top: 1px solid var(--color-border);
+}
+.campaign-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  color: inherit;
+  text-decoration: none;
+}
+.campaign-row__icon {
+  flex-shrink: 0;
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  object-fit: cover;
+  background: var(--color-brand-bg);
+}
+.campaign-row__body {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+}
+.campaign-row__name {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: 700;
+  line-height: 1.4;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.campaign-row__meta {
+  overflow: hidden;
+  font-size: 0.8rem;
+  color: var(--color-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.campaign-row__points {
+  display: flex;
+  flex-shrink: 0;
+  align-items: baseline;
+  font-weight: 800;
+  font-size: 1.35rem;
+  color: var(--color-brand-strong);
+  white-space: nowrap;
+}
+.campaign-row__points--none {
+  font-weight: 700;
+  font-size: 0.8rem;
+  color: var(--color-muted);
+}
+/* 右の ＞ */
+.campaign-row::after {
+  content: '';
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  margin: 0 4px 0 -2px;
+  border-top: 2px solid var(--color-muted);
+  border-right: 2px solid var(--color-muted);
+  transform: rotate(45deg);
+}
+
 .event-card {
   display: flex;
   flex-direction: column;

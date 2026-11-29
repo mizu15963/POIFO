@@ -21,6 +21,8 @@ class CampaignController extends Controller
      *
      * ログイン中なら各案件の is_favorite（お気に入り登録済みか）を返す。未ログインでは常に false。
      *
+     * points は成果地点のうち最大の定額（定率だけの案件は null）。points_is_max が true の案件（成果地点が2つ以上・定率を含む）だけ、画面で「最大」を付ける。
+     *
      * トップの案件メニュー（機能仕様 4.2）から: featured=1 でおすすめだけ、tag= で特集の印が付いた案件だけ、
      * sort=points でポイントの多い順（高還元。ポイントが決まっていない定率の案件は最後）。
      */
@@ -82,7 +84,11 @@ class CampaignController extends Controller
         return response()->json(['data' => $data]);
     }
 
-    /** 案件の詳細。ログイン中なら is_favorite（お気に入り登録済みか）を返す */
+    /**
+     * 案件の詳細。ログイン中なら is_favorite（お気に入り登録済みか）を返す。
+     *
+     * points・points_is_max は一覧と同じ（points_is_max が true のときだけ画面で「最大」を付ける）。
+     */
     public function show(Request $request, Campaign $campaign): JsonResponse
     {
         abort_unless(Campaign::listed()->whereKey($campaign->id)->exists(), 404);
@@ -156,10 +162,15 @@ class CampaignController extends Controller
     /**
      * 案件カードに出す項目（お気に入り一覧でも使う）
      *
-     * @return array{id: int, name: string, category: string|null, platform: string|null, icon_url: string|null, points: int|null, is_featured: bool, ends_at: string|null}
+     * points_is_max: points の前に「最大」を付けるか。成果地点が2つ以上の案件と、定率の成果地点を含む案件だけ true。
+     * 1つの成果地点で額が決まる案件に「最大」と書くと、景品表示法の有利誤認にあたるおそれがあるため付けない（2026-11-29 yamada さん）。
+     *
+     * @return array{id: int, name: string, category: string|null, platform: string|null, icon_url: string|null, points: int|null, points_is_max: bool, is_featured: bool, ends_at: string|null}
      */
     public static function summary(Campaign $c): array
     {
+        $actions = $c->conversion_actions ?? [];
+
         return [
             'id' => $c->id,
             'name' => $c->name,
@@ -167,8 +178,19 @@ class CampaignController extends Controller
             'platform' => $c->platform,
             'icon_url' => $c->icon_url,
             'points' => $c->max_points,
+            'points_is_max' => self::pointsIsMax($actions),
             'is_featured' => $c->is_featured,
             'ends_at' => $c->ends_at?->toIso8601String(),
         ];
+    }
+
+    /** 「最大」を付けるか（summary の points_is_max）。額のない成果地点は定率とみなす */
+    public static function pointsIsMax(array $actions): bool
+    {
+        if (count($actions) >= 2) {
+            return true;
+        }
+
+        return collect($actions)->contains(fn ($a) => ! isset($a['incentive']['amount']));
     }
 }

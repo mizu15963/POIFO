@@ -5,6 +5,36 @@ import { escapeHtml, formatDate, formatDateTime, formatPoints, safeUrl } from '.
 import { mascotImg, type MascotPose } from './mascot';
 
 /**
+ * 案件のポイントの表示（「最大」の付け方はここだけで決める。判定は API の points_is_max）。
+ * 「最大」は打ち消しの意味があるので、数字より小さくしても読める大きさにする（.points-max、数字の半分くらい）。
+ */
+export function campaignPointsHtml(c: Pick<CampaignSummary, 'points' | 'points_is_max'>): string {
+  if (c.points == null) return 'ポイントは詳細へ';
+  return `${c.points_is_max ? '<span class="points-max">最大</span>' : ''}${escapeHtml(formatPoints(c.points))}`;
+}
+
+/**
+ * 案件の行（トップの案件一覧。2026-11-29 の見本 brand/redesign/components/campaign-list-rows.png）。
+ * アイコン｜案件名と灰色の小さいカテゴリ｜右に大きいポイントと ＞。お気に入りの☆は付けない（2026-11-29 yamada さん）。
+ * categoryLabel は管理画面で決めたカテゴリの表示名（なければ ASP のカテゴリ名のまま）。
+ */
+export function campaignRow(c: CampaignSummary, categoryLabel?: (name: string) => string): string {
+  const icon = safeUrl(c.icon_url);
+  const category = c.category ? (categoryLabel?.(c.category) ?? c.category) : '';
+  return `
+    <li>
+      <a class="campaign-row" href="/campaigns/detail/?id=${c.id}">
+        ${icon ? `<img class="campaign-row__icon" src="${escapeHtml(icon)}" alt="" loading="lazy" width="64" height="64">` : '<span class="campaign-row__icon campaign-row__icon--none" aria-hidden="true"></span>'}
+        <span class="campaign-row__body">
+          <span class="campaign-row__name">${escapeHtml(c.name)}</span>
+          ${category ? `<span class="campaign-row__meta">${escapeHtml(category)}</span>` : ''}
+        </span>
+        <span class="campaign-row__points${c.points == null ? ' campaign-row__points--none' : ''}">${campaignPointsHtml(c)}</span>
+      </a>
+    </li>`;
+}
+
+/**
  * 案件カード。リンクの中にボタンを入れられないので、カードの中でリンクとお気に入りボタンを横に並べる。
  * ended（お気に入り一覧で掲載が終わった案件）は薄く出し、案件詳細へのリンクにしない。
  */
@@ -15,7 +45,7 @@ export function campaignCard(c: CampaignSummary, options: { ended?: boolean } = 
       <span class="campaign-card__body">
         <span class="campaign-card__name">${escapeHtml(c.name)}</span>
         ${c.category ? `<span class="campaign-card__meta">${escapeHtml(c.category)}</span>` : ''}
-        ${options.ended ? '<span class="badge badge--muted campaign-card__ended">掲載終了</span>' : `<span class="campaign-card__points">${c.points != null ? `最大 ${formatPoints(c.points)}` : 'ポイントは詳細へ'}</span>`}
+        ${options.ended ? '<span class="badge badge--muted campaign-card__ended">掲載終了</span>' : `<span class="campaign-card__points">${campaignPointsHtml(c)}</span>`}
       </span>`;
   return `
     <div class="card campaign-card${options.ended ? ' campaign-card--ended' : ''}">
