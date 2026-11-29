@@ -1,7 +1,7 @@
 // API のデータからカードの HTML を作る（ブラウザ側で使う）。値は必ず escapeHtml / safeUrl を通す
 import type { CampaignSummary, EventSummary, NewsSummary } from './api';
 import { favoriteButton } from './favorite';
-import { escapeHtml, formatDate, formatDateTime, formatPoints, safeUrl } from './format';
+import { escapeHtml, formatDate, formatDateTime, formatMonthDay, formatPoints, formatTime, safeUrl } from './format';
 import { mascotImg, type MascotPose } from './mascot';
 
 /**
@@ -52,17 +52,6 @@ export function campaignCard(c: CampaignSummary, options: { ended?: boolean } = 
       ${options.ended ? `<span class="campaign-card__link">${inner}</span>` : `<a class="campaign-card__link" href="/campaigns/detail/?id=${c.id}">${inner}</a>`}
       ${favoriteButton(c.id, c.is_favorite)}
     </div>`;
-}
-
-export function eventCard(e: EventSummary): string {
-  return `
-    <a class="card event-card" href="/events/detail/?id=${e.id}">
-      <span class="event-card__date">${escapeHtml(formatDateTime(e.starts_at))}${e.status === 'ended' ? '<span class="badge badge--muted">終了</span>' : ''}</span>
-      <span class="event-card__title">${escapeHtml(e.title)}</span>
-      ${e.summary ? `<span class="event-card__summary">${escapeHtml(e.summary)}</span>` : ''}
-      <span class="event-card__meta">${escapeHtml(e.format ?? '')}${e.reward_points > 0 ? ` ・参加で ${escapeHtml(formatPoints(e.reward_points))}` : ''}${e.accepting && e.remaining_seats !== null ? ` ・${e.remaining_seats === 0 ? '満員' : `残り${e.remaining_seats}人`}` : ''}</span>
-      <span class="event-card__more">詳しく見る</span>
-    </a>`;
 }
 
 /**
@@ -142,5 +131,33 @@ export function eventEndedRow(e: EventSummary): string {
         <span class="event-ended__title">${escapeHtml(e.title)}</span>
       </span>
       <span class="event-ended__chip">終了</span>
+    </a>`;
+}
+
+/** 「11/30(月) 23:00〜23:30」。終了が別の日なら終了側にも日付を付ける。終了がなければ開始だけ */
+function eventTimeRange(e: Pick<EventSummary, 'starts_at' | 'ends_at'>): string {
+  const start = `${formatMonthDay(e.starts_at)} ${formatTime(e.starts_at)}`;
+  if (!e.ends_at) return start;
+  const sameDay = formatMonthDay(e.ends_at) === formatMonthDay(e.starts_at);
+  return `${start}〜${sameDay ? '' : `${formatMonthDay(e.ends_at)} `}${formatTime(e.ends_at)}`;
+}
+
+/**
+ * トップの「みんなでポイ活！」のイベントカード（トップ第2版の見本 brand/redesign/mockup/top-mobile-v2-events-crop.png）。
+ * 左にサムネイル（ないときは吹き出しの絵）、右に開催方法のチップ・日時（開始〜終了）・タイトル・参加特典・「詳しく見る」。
+ * 参加ポイントが 0 のイベントは参加特典の行を出さない。
+ */
+export function eventCard(e: EventSummary): string {
+  const thumb = safeUrl(e.thumbnail_url);
+  return `
+    <a class="event-card" href="/events/detail/?id=${e.id}">
+      <span class="event-card__thumb">${thumb ? `<img src="${escapeHtml(thumb)}" alt="" loading="lazy" width="120" height="120">` : EVENT_ICON.noThumb}</span>
+      <span class="event-card__body">
+        ${e.format ? `<span class="event-card__chip">${escapeHtml(e.format)}</span>` : ''}
+        <span class="event-card__date">${escapeHtml(eventTimeRange(e))}</span>
+        <span class="event-card__title">${escapeHtml(e.title)}</span>
+        ${e.reward_points > 0 ? `<span class="event-card__reward">参加特典<strong>${escapeHtml(formatPoints(e.reward_points))}</strong></span>` : ''}
+        <span class="event-card__more">詳しく見る</span>
+      </span>
     </a>`;
 }
