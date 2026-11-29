@@ -297,6 +297,19 @@ WAF のルール（定額プラン Free の範囲。マネージドルールは 
 - 値は Terraform の中で sensitive 扱いなので、Actions のログには出ない。CloudFront Function のコードには Base64 で埋め込まれる（AWS コンソールで Function を開ける人には見える）
 - 外したあとも、ブラウザが覚えた認証は送られ続けるが、無視されるだけで害はない
 
+かけたあとの確認（PowerShell。`curl.exe` は Windows に入っている）:
+
+```powershell
+curl.exe -s -o NUL -w "%{http_code}`n" https://example.jp/                       # 401（認証なし）
+curl.exe -s -o NUL -w "%{http_code}`n" -u "<ID>:<パスワード>" https://example.jp/  # 200
+curl.exe -s -o NUL -w "%{http_code}`n" https://api.example.jp/up                 # 200（API には認証がかからない）
+```
+
+外部サービスへの影響:
+- GF Rewards の成果通知（`api.` の `/postback/`）、案件の取り込み（サーバから GF Rewards へ）、LINE ログインの戻り先（`api.` の `/auth/line/callback`）、`/go/` はすべて `api.` なので影響しない
+- LINE ログインのあと、ブラウザはフロント（`/auth/complete/`）に戻る。そこで ID・パスワードを聞かれることがあるが、入れればそのまま続く
+- 提携先がサイトの審査でフロントを見るときは、ID・パスワードを伝えるか、その間だけ外す
+
 ### オリジン（サーバ）側の設定
 
 nginx（秘密ヘッダーの確認、`/up` の例外、80番と443番）、PHP、deploy agent などは初期設定スクリプトでまとめて入れる（[../server/README.md](../server/README.md)）。
