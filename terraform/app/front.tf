@@ -167,3 +167,25 @@ resource "aws_s3_bucket_policy" "front" {
   policy     = data.aws_iam_policy_document.front_bucket.json
   depends_on = [aws_s3_bucket_public_access_block.front]
 }
+
+# 管理画面でアップロードするイベントの画像（2026-11-29 yamada さん）。フロントのバケットの media/ に置き、同じ CloudFront から配信する。
+# サーバ（Laravel の disk 'media'）が使う IAM ユーザー。書けるのは media/ の下だけ。
+# アクセスキーは Terraform では作らない（state に残るため）。コンソールで発行してサーバの .env（MEDIA_AWS_ACCESS_KEY_ID など）に置く。
+# フロントのデプロイ（deploy-frontend.yml）は media/ を同期の対象から外しているので、デプロイしても画像は消えない
+resource "aws_iam_user" "media_uploader" {
+  name = "${var.project}-media-uploader"
+}
+
+data "aws_iam_policy_document" "media_uploader" {
+  statement {
+    sid       = "WriteMediaOnly"
+    actions   = ["s3:PutObject", "s3:DeleteObject"]
+    resources = ["${aws_s3_bucket.front.arn}/media/*"]
+  }
+}
+
+resource "aws_iam_user_policy" "media_uploader" {
+  name   = "media-write"
+  user   = aws_iam_user.media_uploader.name
+  policy = data.aws_iam_policy_document.media_uploader.json
+}

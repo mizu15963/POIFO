@@ -69,10 +69,11 @@ class AdminManagementTest extends TestCase
     {
         $this->admin()->post('/events', [
             'title' => '新しいイベント', 'starts_at' => now()->addDays(2)->format('Y-m-d\TH:i'), 'status' => 'published',
-            'reward_points' => 50, 'sort_order' => 0, 'capacity' => 10, 'openchat_url' => 'https://line.me/ti/g2/x',
+            'reward_points' => 50, 'sort_order' => 0, 'capacity' => 10, 'openchat_url' => 'https://line.me/ti/g2/x', 'staff_name' => 'しんじ',
         ])->assertRedirect();
         $event = Event::firstWhere('title', '新しいイベント');
         $this->assertSame(10, $event->capacity);
+        $this->assertSame('しんじ', $event->staff_name);
 
         $this->admin()->post('/events', [
             'title' => 'だめ', 'starts_at' => now()->format('Y-m-d\TH:i'), 'status' => 'draft', 'reward_points' => 0, 'sort_order' => 0,

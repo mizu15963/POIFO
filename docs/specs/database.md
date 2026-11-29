@@ -298,11 +298,12 @@ GF Rewards の案件連携 API から15分ごとに取り込む。運営の表�
 | `starts_at` | TIMESTAMP | | | 開始日時 |
 | `ends_at` | TIMESTAMP | ○ | | 終了日時 |
 | `format` | VARCHAR(64) | ○ | | 形式（「オンライン」など） |
-| `thumbnail_url` | VARCHAR(1024) | ○ | | サムネイル画像 |
-| `openchat_url` | VARCHAR(1024) | ○ | | オープンチャットの URL（参加した会員にだけ見せる） |
+| `thumbnail_url` | VARCHAR(1024) | ○ | | サムネイル画像の URL（管理画面でアップロードした画像は `https://<domain>/media/events/<ランダムな名前>`） |
+| `openchat_url` | VARCHAR(1024) | ○ | | オープンチャットの URL（参加した会員にだけ、開始日の0時から見せる） |
 | `capacity` | INT UNSIGNED | ○ | | 参加上限人数。NULL なら上限なし |
 | `reward_points` | INT UNSIGNED | | 0 | 参加ポイント。0 なら付与しない |
 | `notes` | TEXT | ○ | | 注意事項 |
+| `staff_name` | VARCHAR(50) | ○ | | 担当（詳細ページの本文の下に出す。NULL なら出さない。2026-11-29 追加） |
 | `status` | VARCHAR(16) | | `draft` | `draft`（下書き）／`published`（公開）／`ended`（終了） |
 | `sort_order` | INT | | 0 | 並び順（小さいほど前） |
 

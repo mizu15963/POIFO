@@ -1,57 +1,107 @@
 ---
-// /events/detail/?id=123（静的サイトなのでブラウザから API で取得する）
+// イベント詳細（docs/specs/screen-spec.md S05）。/events/detail/?id=123（静的サイトなのでブラウザから API で取得する）
+// 見た目は 2026-11-29 納品の見本 brand/redesign/events/mockup-event-detail-before.png（申込前）・mockup-event-detail-joined.png（参加予定・当日）
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 ---
 
 <BaseLayout title="イベント詳細">
-  <section class="section">
-    <div class="container" id="event" aria-live="polite"><p class="loading">読み込み中…</p></div>
+  <section class="section event-detail-page">
+    <div class="container">
+      <a class="event-back" href="/events/">イベント一覧</a>
+      <div id="event" aria-live="polite"><p class="loading">読み込み中…</p></div>
+    </div>
   </section>
 </BaseLayout>
 
 <script>
   import { ApiError, cancelEvent, fetchEvent, joinEvent, type EventDetail } from '../../../lib/api';
   import { LINE_LOGIN_URL } from '../../../lib/config';
-  import { escapeHtml, formatDateTime, formatPoints, safeUrl } from '../../../lib/format';
+  import { escapeHtml, formatDateTime, formatMonthDay, formatPoints, formatTime, safeUrl } from '../../../lib/format';
   import { emptyState } from '../../../lib/render';
   import { whenMe } from '../../../lib/session';
 
   const root = document.getElementById('event')!;
   const id = new URLSearchParams(location.search).get('id');
 
-  // 参加まわりの表示（参加は開始前まで。オープンチャットの URL は参加した会員にだけ API が返す）
+  // 表の行のアイコン（見本に寄せた緑の線）
+  const icon = (body: string) =>
+    `<svg class="event-info__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+  const ICON = {
+    date: icon('<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>'),
+    online: icon('<rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19h20"/>'),
+    place: icon('<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>'),
+    people: icon('<circle cx="8.5" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><path d="M3 19a5.5 5.5 0 0 1 11 0M11 19a5.5 5.5 0 0 1 10 0"/>'),
+    gift: icon('<rect x="3.5" y="8" width="17" height="4" rx="1"/><path d="M5 12v8h14v-8M12 8v12M12 8c-1.5-3.5-6-3.5-5 0M12 8c1.5-3.5 6-3.5 5 0"/>'),
+    check: '<svg class="event-status__check" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="currentColor"/><path d="m7 12.5 3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  };
+
+  /** 開催日時。終了が同じ日なら時刻だけ（「11/30(月) 23:00〜23:30」） */
+  function dateRange(e: EventDetail): string {
+    if (!e.ends_at) return formatDateTime(e.starts_at);
+    const sameDay = formatMonthDay(e.starts_at) === formatMonthDay(e.ends_at);
+    return `${formatDateTime(e.starts_at)}〜${sameDay ? formatTime(e.ends_at) : formatDateTime(e.ends_at)}`;
+  }
+
+  const row = (svg: string, label: string, value: string) =>
+    `<div class="event-info__row"><dt>${svg}${escapeHtml(label)}</dt><dd>${value}</dd></div>`;
+
+  const cancelHtml = (e: EventDetail) =>
+    e.accepting && e.participation === 'joined'
+      ? '<button type="button" class="btn btn--outline btn--block event-cancel" data-action="cancel">参加を取り消す</button><p class="event-note">開始前まで取り消せます。</p>'
+      : '';
+
+  // 参加の欄（参加は開始前まで。オープンチャットの URL は参加した会員にだけ、開催当日から API が返す）
   function entryHtml(e: EventDetail, loggedIn: boolean, message = ''): string {
     const note = message ? `<p class="form-errors" role="alert">${escapeHtml(message)}</p>` : '';
     if (e.status === 'ended') return '<p class="lead">このイベントは終了しました。</p>';
 
-    const openchat = safeUrl(e.openchat_url);
     const joined = e.participation === 'joined' || e.participation === 'attended';
     if (joined) {
-      return `${note}<p class="notice">参加予定です。当日はオープンチャットで案内します。</p>
-        ${openchat ? `<a class="btn btn--line btn--block" href="${escapeHtml(openchat)}" rel="noopener">オープンチャットを開く</a>` : ''}
-        ${e.accepting && e.participation === 'joined' ? '<p><button type="button" class="btn btn--outline btn--block" data-action="cancel">参加を取り消す</button></p>' : ''}`;
+      const openchat = safeUrl(e.openchat_url);
+      const today = Date.now() >= new Date(e.openchat_opens_at).getTime();
+      // 当日: 「本日開催です」＋オープンチャット。前日まで: 「参加予定です」＋いつボタンが出るか
+      const status = today
+        ? `<div class="event-status">${ICON.check}<div><p class="event-status__title">本日開催です</p><p>${openchat ? 'オープンチャットで当日の案内を確認できます。' : 'オープンチャットの案内は準備中です。'}</p></div></div>`
+        : `<div class="event-status">${ICON.check}<div><p class="event-status__title">参加予定です</p><p>${escapeHtml(formatMonthDay(e.openchat_opens_at))}に、このページにオープンチャットのボタンが表示されます。</p></div></div>`;
+      const openchatBtn =
+        today && openchat
+          ? `<a class="btn btn--block event-openchat" href="${escapeHtml(openchat)}" target="_blank" rel="noopener">オープンチャットを開く</a>`
+          : '';
+      return `${note}${status}${openchatBtn}${cancelHtml(e)}`;
     }
     if (!e.accepting) return `${note}<p class="lead">参加の受付は終了しました。</p>`;
     if (e.remaining_seats === 0) return `${note}<p class="lead">満員のため、参加を受け付けていません。</p>`;
     if (!loggedIn) return `${note}<a class="btn btn--line btn--block" href="${LINE_LOGIN_URL}">LINEでログインして参加する</a>`;
-    return `${note}<button type="button" class="btn btn--block" data-action="join">このイベントに参加する</button>
-      <p class="lead">参加すると、オープンチャットの参加リンクが表示されます。開始前なら取り消せます。</p>`;
+    return `${note}<button type="button" class="btn btn--block event-join" data-action="join">このイベントに参加する</button>
+      <p class="event-note">参加すると、オープンチャットの参加リンクが表示されます。開始前なら取り消せます。</p>`;
   }
 
   function render(e: EventDetail, loggedIn: boolean, message = '') {
     document.title = `${e.title}｜ポイフォ`;
     const thumb = safeUrl(e.thumbnail_url);
-    const seats = e.capacity !== null ? `<strong>定員：</strong>${e.capacity}人${e.accepting && e.remaining_seats !== null ? `（残り${e.remaining_seats}人）` : ''}<br>` : '';
+    const online = (e.format ?? '').includes('オンライン');
+    const rows = [
+      row(ICON.date, '開催日時', escapeHtml(dateRange(e))),
+      e.format ? row(online ? ICON.online : ICON.place, '開催方法', escapeHtml(e.format)) : '',
+      e.capacity !== null
+        ? row(ICON.people, '定員', `${e.capacity}人${e.accepting && e.remaining_seats !== null ? `（残り${e.remaining_seats}人）` : ''}`)
+        : '',
+      e.reward_points > 0 ? row(ICON.gift, '参加特典', `${escapeHtml(formatPoints(e.reward_points))}<small>参加を確認したあとに付与</small>`) : '',
+    ].join('');
+    const body = e.body ?? e.summary;
     root.innerHTML = `
       ${thumb ? `<img src="${escapeHtml(thumb)}" alt="" class="event-thumb">` : ''}
-      <h1>${escapeHtml(e.title)}</h1>
-      <p><strong>日時：</strong>${escapeHtml(formatDateTime(e.starts_at))}${e.ends_at ? ` 〜 ${escapeHtml(formatDateTime(e.ends_at))}` : ''}<br>
-      ${e.format ? `<strong>開催方法：</strong>${escapeHtml(e.format)}<br>` : ''}
-      ${seats}
-      ${e.reward_points > 0 ? `<strong>参加特典：</strong>${escapeHtml(formatPoints(e.reward_points))}（参加を確認したあとに付与）` : ''}</p>
-      ${e.body ? `<p class="prose">${escapeHtml(e.body)}</p>` : e.summary ? `<p class="prose">${escapeHtml(e.summary)}</p>` : ''}
-      ${e.notes ? `<h2>注意事項</h2><p class="prose">${escapeHtml(e.notes)}</p>` : ''}
-      <div id="entry">${entryHtml(e, loggedIn, message)}</div>`;
+      <h1 class="event-title">${escapeHtml(e.title)}</h1>
+      <dl class="event-info">${rows}</dl>
+      ${
+        body || e.staff_name
+          ? `<section class="event-body"><h2 class="section__title">イベント内容</h2>
+              ${body ? `<p class="prose">${escapeHtml(body)}</p>` : ''}
+              ${e.staff_name ? `<p class="event-staff"><b>担当</b>${escapeHtml(e.staff_name)}</p>` : ''}</section>`
+          : ''
+      }
+      ${e.notes ? `<div class="event-notes"><h2>注意事項</h2><p class="prose">${escapeHtml(e.notes)}</p></div>` : ''}
+      <div id="entry" class="event-entry">${entryHtml(e, loggedIn, message)}</div>`;
   }
 
   async function act(action: 'join' | 'cancel', button: HTMLButtonElement, current: EventDetail) {
@@ -87,8 +137,155 @@ import BaseLayout from '../../../layouts/BaseLayout.astro';
 </script>
 
 <style is:global>
+  .event-detail-page {
+    padding-top: 12px;
+  }
+  /* 「＜ イベント一覧」 */
+  .event-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 12px;
+    font-weight: 700;
+    color: var(--color-brand-strong);
+    text-decoration: none;
+  }
+  .event-back::before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border-bottom: 2px solid currentColor;
+    border-left: 2px solid currentColor;
+    transform: rotate(45deg);
+  }
   .event-thumb {
-    border-radius: var(--radius);
+    display: block;
     width: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    border-radius: 14px;
+  }
+  .event-title {
+    margin: 14px 0 12px;
+    font-size: 1.5rem;
+    line-height: 1.4;
+  }
+  /* 枠の中のアイコン付きの表 */
+  .event-info {
+    margin: 0 0 24px;
+    padding: 4px 16px;
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+  }
+  .event-info__row {
+    display: grid;
+    grid-template-columns: 7.5em 1fr;
+    gap: 8px;
+    padding: 11px 0;
+  }
+  .event-info__row + .event-info__row {
+    border-top: 1px solid var(--color-border);
+  }
+  .event-info dt {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+  }
+  .event-info dd {
+    display: grid;
+    margin: 0;
+  }
+  .event-info dd small {
+    font-size: 0.8rem;
+    color: var(--color-muted);
+  }
+  .event-info__icon {
+    flex-shrink: 0;
+    width: 22px;
+    height: 22px;
+    color: var(--color-text);
+  }
+  .event-body {
+    margin-bottom: 20px;
+  }
+  .event-body .prose {
+    margin: 0 0 12px;
+  }
+  .event-staff {
+    display: flex;
+    gap: 1.5em;
+    margin: 0;
+  }
+  /* 灰色の囲みの注意事項 */
+  .event-notes {
+    margin-bottom: 24px;
+    padding: 14px 16px;
+    border-radius: 12px;
+    background: #eef1f1;
+  }
+  .event-notes h2 {
+    margin: 0 0 4px;
+    font-size: 1.05rem;
+  }
+  .event-notes .prose {
+    margin: 0;
+    font-size: 0.92rem;
+  }
+  .event-entry {
+    display: grid;
+    gap: 10px;
+  }
+  .event-join,
+  .event-openchat {
+    min-height: 52px;
+    background: var(--color-brand-strong);
+    border-color: var(--color-brand-strong);
+    font-size: 1.1rem;
+  }
+  /* オープンチャットは LINE のアプリ・ブラウザで開くので、外部リンクの印 */
+  .event-openchat::after {
+    content: '';
+    width: 16px;
+    height: 16px;
+    margin-left: 8px;
+    background: currentColor;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+  }
+  .event-cancel {
+    border-color: var(--color-brand-strong);
+    color: var(--color-brand-strong);
+  }
+  .event-note {
+    margin: 0;
+    font-size: 0.88rem;
+    color: var(--color-muted);
+    text-align: center;
+  }
+  /* 参加予定・本日開催の水色の囲み（左に緑の丸のチェック） */
+  .event-status {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 16px;
+    border-radius: 14px;
+    background: var(--color-brand-bg);
+  }
+  .event-status__check {
+    flex-shrink: 0;
+    width: 34px;
+    height: 34px;
+    color: var(--color-brand-strong);
+  }
+  .event-status p {
+    margin: 0;
+    font-size: 0.92rem;
+    line-height: 1.6;
+  }
+  .event-status .event-status__title {
+    margin-bottom: 2px;
+    font-weight: 800;
+    font-size: 1.25rem;
   }
 </style>

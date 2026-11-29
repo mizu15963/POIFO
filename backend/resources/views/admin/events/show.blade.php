@@ -9,6 +9,7 @@
         @if ($event->displayStatus() !== $event->status)（終了日時を過ぎたので「終了」として表示中）@endif
         ／ 参加 {{ number_format($counted) }}{{ $event->capacity ? ' / '.number_format($event->capacity) : '' }} 人
         ／ 参加ポイント {{ number_format($event->reward_points) }}
+        @if ($event->staff_name)／ 担当 {{ $event->staff_name }}@endif
     </p>
     <p class="muted">{{ $event->summary }}</p>
     <div class="inline">

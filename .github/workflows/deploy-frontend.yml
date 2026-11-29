@@ -97,7 +97,8 @@ jobs:
               --cache-control "public, max-age=31536000, immutable"
           fi
           # HTML などは毎回確認させる。消えたページは S3 からも消す
-          aws s3 sync dist "s3://${bucket}" --only-show-errors --delete --exclude "_astro/*" \
+          # media/ は管理画面でアップロードした画像（サーバが直接置く）なので、同期の対象から外して消さない
+          aws s3 sync dist "s3://${bucket}" --only-show-errors --delete --exclude "_astro/*" --exclude "media/*" \
             --cache-control "public, max-age=0, must-revalidate"
           echo "同期しました"
 
