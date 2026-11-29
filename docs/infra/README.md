@@ -163,6 +163,7 @@ gh variable set PROJECT --body "poifo"
 | `DB_MASTER_PASSWORD` | Secrets | 32文字のランダム値 | マネージドDB のマスターユーザー（`dbadmin`）のパスワード。16〜41文字（Lightsail の上限）、`/` `"` `@` は使えない。Laravel 用には権限を絞った別ユーザーを DB 内で作る |
 | `SSH_PUBLIC_KEY` | Variables | `ssh-ed25519 AAAA... poifo` | Lightsail に入れる公開鍵。空なら Lightsail のデフォルト鍵。**サーバ作成時にしか反映されない** |
 | `SSH_ALLOWED_CIDRS` | Secrets | `["203.0.113.10/32"]` | SSH を許可する運用者の IP。空でも Lightsail コンソールのブラウザ SSH は使える |
+| `FRONT_BASIC_AUTH` | Secrets | `poifo:<16文字以上のランダム値>` | 公開前のあいだ、フロント（サイト本体）にかけるベーシック認証の「ID:パスワード」。空ならかけない。API（`api.`）と管理画面（`admin.`）にはかけない（成果通知・LINE ログインの戻り先が API のため）。下の「公開前のベーシック認証」 |
 
 段階2（独自ドメイン）で使うもの:
 
@@ -284,6 +285,17 @@ WAF のルール（定額プラン Free の範囲。マネージドルールは 
 
 成果通知（`/postback/`）の送信元 IP の確認と、ログイン関連の回数制限は WAF ではなくアプリで行う
 （Free では URI パスで絞り込むルールが使えないため。送信元 IP は `POIFO_POSTBACK_ALLOWED_IPS` と `x-poifo-viewer-ip`、backend/README.md の「成果通知の受信」）。
+
+### 公開前のベーシック認証
+
+作っている途中のサイトを人に見せないよう、フロントの CloudFront Function（`terraform/app/functions/front-index.js`）でベーシック認証をかけられる。
+定額プラン（Free）の範囲（CloudFront Function は Free でも使える）で、WAF のルールは増えない。
+
+- かける: Secrets に `FRONT_BASIC_AUTH`（`ID:パスワード`）を登録 → **更新（Terraform）** を main で手動実行 → plan を確認して apply。1〜数分で効く
+- 外す（公開時）: Secrets の `FRONT_BASIC_AUTH` を削除 → 同じく **更新（Terraform）** で apply
+- ID・パスワードを変える: Secret を上書きして apply
+- 値は Terraform の中で sensitive 扱いなので、Actions のログには出ない。CloudFront Function のコードには Base64 で埋め込まれる（AWS コンソールで Function を開ける人には見える）
+- 外したあとも、ブラウザが覚えた認証は送られ続けるが、無視されるだけで害はない
 
 ### オリジン（サーバ）側の設定
 

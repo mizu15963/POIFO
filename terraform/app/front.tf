@@ -48,12 +48,15 @@ resource "aws_cloudfront_origin_access_control" "front" {
   signing_protocol                  = "sigv4"
 }
 
-# /about → /about/index.html のように、ディレクトリ形式の URL を index.html に読み替える
+# /about → /about/index.html のように、ディレクトリ形式の URL を index.html に読み替える。
+# front_basic_auth が設定されていれば、公開前のベーシック認証もここでかける（API・管理画面にはかけない）
 resource "aws_cloudfront_function" "front_index" {
   name    = "${var.project}-front-index"
   runtime = "cloudfront-js-2.0"
   publish = true
-  code    = file("${path.module}/functions/front-index.js")
+  code = templatefile("${path.module}/functions/front-index.js", {
+    basic_auth = var.front_basic_auth == "" ? "" : base64encode(var.front_basic_auth)
+  })
 }
 
 resource "aws_cloudfront_distribution" "front" {
