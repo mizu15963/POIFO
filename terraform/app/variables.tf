@@ -132,6 +132,19 @@ variable "origin_verify_secret" {
   sensitive   = true
 }
 
+# ---------------- フロント ----------------
+variable "front_basic_auth" {
+  description = "公開前にフロント（サイト本体）にかけるベーシック認証の「ID:パスワード」。空ならかけない（公開時は Secret を消して apply）。GitHub Secrets: FRONT_BASIC_AUTH"
+  type        = string
+  default     = ""
+  sensitive   = true
+
+  validation {
+    condition     = var.front_basic_auth == "" || can(regex("^[^:]+:.{8,}$", var.front_basic_auth))
+    error_message = "FRONT_BASIC_AUTH は「ID:パスワード」の形にしてください（パスワードは8文字以上。ID に : は使えません）。"
+  }
+}
+
 # ---------------- WAF ----------------
 variable "admin_allowed_cidrs" {
   description = "admin.（管理画面用の CloudFront）へのアクセスを許可する IP。空ならルールを作らない（二要素認証とレート制限で守る）。GitHub Secrets: ADMIN_ALLOWED_CIDRS"
