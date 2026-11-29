@@ -18,7 +18,9 @@ import Mascot from '../../../../components/Mascot.astro';
       <div id="failed" class="done" hidden>
         <Mascot pose="sorry" width={120} class="state-mascot" />
         <p class="done__title" id="failed-title">リンクの有効期限が切れています</p>
-        <p class="lead">ログインして「登録情報」から確認メールを送り直してください。</p>
+        <!-- ログイン中は「ログインして」を言わない（2026-11-29 yamada さん） -->
+        <p class="lead" data-show="guest">ログインして「登録情報」から確認メールを送り直してください。</p>
+        <p class="lead" data-show="member">「登録情報」から確認メールを送り直してください。</p>
         <a class="btn btn--block" href="/mypage/account/">登録情報へ</a>
       </div>
     </div>

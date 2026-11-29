@@ -127,13 +127,14 @@ S01 のファーストビューは 2026-11-27 のデザイン更新で `kv-hitor
 - 切り出しは共有フォルダ `brand/redesign/member_cut.py`（縁につながる白〜淡い水色を透明にする）。人々の後ろの淡い水色の丸も透明になる
 - カテゴリのアイコンは見本に寄せた線のアイコンを `src/lib/category-icon.ts` に SVG で持つ
 
-## みんなでポイ活・はじめての方へ・案件一覧（2026-11-29 納品）
+## みんなでポイ活・はじめての方へ・案件一覧・友達紹介（2026-11-29 納品）
 
 | サイトのファイル | 元の画像 | 使う場所 |
 | --- | --- | --- |
 | `visuals/events-header.webp` | 共有フォルダ `brand/redesign/events/header-kv.png`（文字入り） | S04 イベント一覧の上部 |
 | `visuals/guide-header.webp` | 共有フォルダ `brand/redesign/guide/header-kv.png`（文字入り） | S15 はじめての方への上部 |
 | `visuals/campaigns-header.webp` | 共有フォルダ `brand/redesign/campaigns/header-kv.png`（候補12枚の2番、文字入り・右下にポイフォックス入り） | S02 案件一覧の見出しの上 |
+| `visuals/referral-header.webp` | 共有フォルダ `brand/redesign/referral/header-kv.png`（2案のB案「紹介ポイント説明付き」、文字入り） | S25 友達紹介の上部 |
 
 - どちらも幅960px に縮小しただけ。`alt` に画像内の文言を入れる
 - イベントの行・ガイドのアイコンは見本に寄せた緑の線のアイコン（SVG）。サムネイルがないイベントは吹き出し2つの絵

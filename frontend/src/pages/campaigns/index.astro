@@ -13,7 +13,8 @@ import Visual from '../../components/Visual.astro';
         class="page-banner"
       />
       <h1 class="section__title" id="list-title">案件を探す</h1>
-      <p class="lead">案件はログインしてから利用してください（ログインしていないとポイントが付きません）。</p>
+      <!-- ログインを促す文言はログイン中は出さない（2026-11-29 yamada さん） -->
+      <p class="lead" data-show="guest">案件はログインしてから利用してください（ログインしていないとポイントが付きません）。</p>
       <!-- トップの案件メニュー（おすすめ・はじめて向け など）から来たときは、その説明と「すべての案件を見る」を出し、カテゴリのタブは出さない -->
       <p id="menu-note" class="menu-note" hidden><span id="menu-description"></span><a href="/campaigns/">すべての案件を見る</a></p>
       <nav id="categories" class="tabs" aria-label="カテゴリ" hidden></nav>
