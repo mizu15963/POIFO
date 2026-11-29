@@ -74,7 +74,7 @@ import EmailWarning from '../../../components/EmailWarning.astro';
           </div>
           ${favoriteButton(c.id, c.is_favorite)}
         </div>
-        ${c.points != null ? pointCardHtml({ label: '最大獲得ポイント', value: formatPointsNumber(c.points) }) : '<p class="detail-points-none">ポイントは獲得条件をご覧ください</p>'}
+        ${c.points != null ? pointCardHtml({ label: c.points_is_max ? '最大獲得ポイント' : '獲得ポイント', value: formatPointsNumber(c.points) }) : '<p class="detail-points-none">ポイントは獲得条件をご覧ください</p>'}
         ${
           needsEmail(me)
             ? // メールアドレスを入れるまで案件に進めない。押せない灰色のボタンと、初回登録への案内（登録後はこの案件に戻る）

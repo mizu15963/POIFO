@@ -91,16 +91,17 @@ const MENU_ROWS = [
     </div>
   </section>
 
-  <!-- ③ おすすめ案件 -->
+  <!-- ③ 案件の一覧（縦の行。2026-11-29 の見本 brand/redesign/components/campaign-list-rows.png）。
+       未ログインは「はじめての方におすすめ」（はじめて向けの印 tag=beginner）、ログイン中は「おすすめ案件」（is_featured） -->
   <section class="section section--tight">
     <div class="container">
-      <div class="section__head">
-        <h2 class="section__title">おすすめ案件</h2>
-        <a class="section__more" href="/campaigns/?featured=1">すべて見る</a>
-      </div>
-      <div id="featured-campaigns" class="grid grid--2 hscroll hscroll--campaigns" aria-live="polite">
-        <p class="loading">読み込み中…</p>
-      </div>
+      <h2 class="section__title">
+        <span data-show="guest">はじめての方におすすめ</span><span data-show="member">おすすめ案件</span>
+      </h2>
+      <ul id="top-campaigns" class="campaign-rows" aria-live="polite">
+        <li class="loading">読み込み中…</li>
+      </ul>
+      <a class="btn btn--outline btn--block top-campaigns__all" href="/campaigns/">すべての案件を見る</a>
     </div>
   </section>
 
@@ -232,12 +233,11 @@ const MENU_ROWS = [
 </BaseLayout>
 
 <script>
-  import { fetchCampaignCategories, fetchCampaigns, fetchEvents, fetchNews } from '../lib/api';
+  import { fetchCampaignCategories, fetchCampaigns, fetchEvents, fetchNews, type CampaignSummary } from '../lib/api';
   import { categoryIcon } from '../lib/category-icon';
-  import { bindFavoriteButtons } from '../lib/favorite';
   import { escapeHtml } from '../lib/format';
   import { setPointCardSide, setPointCardValue } from '../lib/point-card';
-  import { campaignCard, emptyState, eventCard } from '../lib/render';
+  import { campaignRow, emptyState, eventCard } from '../lib/render';
   import { whenMe } from '../lib/session';
 
   // ログイン中: 保有ポイントの帯と、重要なお知らせ（公開中の新しい1件）
@@ -276,15 +276,30 @@ const MENU_ROWS = [
       .catch(() => (categories.innerHTML = emptyState('カテゴリを読み込めませんでした。', undefined, 'li')));
   }
 
-  const campaigns = document.getElementById('featured-campaigns')!;
-  bindFavoriteButtons(campaigns);
-  fetchCampaigns({ featured: true, perPage: 6 })
-    .then(async (res) => {
-      // おすすめが未設定なら新着を出す
-      const items = res.data.length ? res.data : (await fetchCampaigns({ perPage: 6 })).data;
-      campaigns.innerHTML = items.length ? items.map((c) => campaignCard(c)).join('') : emptyState('現在掲載中の案件はありません。');
-    })
-    .catch(() => (campaigns.innerHTML = emptyState('案件を読み込めませんでした。時間をおいて再度お試しください。')));
+  // 案件の一覧。ログイン状態で出す案件が変わるので、ログインが分かってから読む。
+  // 見つからなければ おすすめ → 新着 の順に代わりを出す（空の見出しを見せない）
+  const campaigns = document.getElementById('top-campaigns')!;
+  whenMe().then(async (me) => {
+    try {
+      const sources = me
+        ? [() => fetchCampaigns({ featured: true, perPage: 5 })]
+        : [() => fetchCampaigns({ tag: 'beginner', perPage: 5 }), () => fetchCampaigns({ featured: true, perPage: 5 })];
+      sources.push(() => fetchCampaigns({ perPage: 5 }));
+      // カテゴリの表示名（管理画面 A18）。読めなくても一覧は出す
+      const labelsPromise = fetchCampaignCategories().catch(() => []);
+      let items: CampaignSummary[] = [];
+      for (const load of sources) {
+        items = (await load()).data;
+        if (items.length) break;
+      }
+      const labels = new Map((await labelsPromise).map((c) => [c.name, c.label]));
+      campaigns.innerHTML = items.length
+        ? items.map((c) => campaignRow(c, (name) => labels.get(name) || name)).join('')
+        : emptyState('現在掲載中の案件はありません。', undefined, 'li');
+    } catch {
+      campaigns.innerHTML = emptyState('案件を読み込めませんでした。時間をおいて再度お試しください。', undefined, 'li');
+    }
+  });
 
   const events = document.getElementById('upcoming-events')!;
   fetchEvents({ upcoming: true, limit: 3 })
@@ -567,12 +582,26 @@ const MENU_ROWS = [
     position: relative;
     height: 0;
   }
+  /* 一覧の下の白枠ボタン（右に ＞） */
+  .top-campaigns__all {
+    margin-top: 12px;
+    color: var(--color-brand-strong);
+  }
+  .top-campaigns__all::after {
+    content: '';
+    width: 7px;
+    height: 7px;
+    margin-left: 10px;
+    border-top: 2px solid currentColor;
+    border-right: 2px solid currentColor;
+    transform: rotate(45deg);
+  }
   .page-end :global(.peek--end) {
     position: absolute;
     right: 16px;
     bottom: -2px;
   }
-  /* 案件とイベントは横スクロールのカード列にし、画面の端まで流して「続きがある」ことを見せる */
+  /* イベントは横スクロールのカード列にし、画面の端まで流して「続きがある」ことを見せる */
   .hscroll:has(.card) {
     grid-auto-flow: column;
     grid-template-columns: none;
@@ -589,47 +618,8 @@ const MENU_ROWS = [
   .hscroll > :global(.card) {
     scroll-snap-align: start;
   }
-  .hscroll--campaigns:has(.card) {
-    grid-auto-columns: 42%;
-  }
   .hscroll--events:has(.card) {
     grid-auto-columns: 78%;
-  }
-  /* 案件カードは縦長にして、アイコン → 名前（2行まで）→ ポイントの順に並べる */
-  .hscroll--campaigns :global(.campaign-card) {
-    position: relative;
-    padding: 12px;
-  }
-  .hscroll--campaigns :global(.campaign-card__link) {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 8px;
-  }
-  /* 縦長のカードでは、お気に入りボタンを右上に重ねる */
-  .hscroll--campaigns :global(.fav-btn) {
-    position: absolute;
-    top: 6px;
-    right: 6px;
-  }
-  .hscroll--campaigns :global(.campaign-card img),
-  .hscroll--campaigns :global(.campaign-card__noicon) {
-    width: 64px;
-    height: 64px;
-  }
-  .hscroll--campaigns :global(.campaign-card__body) {
-    width: 100%;
-  }
-  .hscroll--campaigns :global(.campaign-card__name) {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    white-space: normal;
-    font-size: 0.85rem;
-    line-height: 1.4;
-    min-height: 2.8em;
-  }
-  .hscroll--campaigns :global(.campaign-card__points) {
-    font-size: 1rem;
   }
   .hscroll--events :global(.event-card) {
     padding: 12px;
