@@ -96,6 +96,8 @@ const lineIcon = (body: string, cls: string) =>
 const EVENT_ICON = {
   calendar: lineIcon('<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>', 'event-row__icon'),
   online: lineIcon('<rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19h20"/>', 'event-row__icon'),
+  // 丸に P（参加ポイントの行）
+  points: lineIcon('<circle cx="12" cy="12" r="9"/><path d="M10 16.5v-9h2.8a2.6 2.6 0 0 1 0 5.2H10"/>', 'event-row__icon'),
   place: lineIcon('<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>', 'event-row__icon'),
   // サムネイルがないイベントの絵（見本の2枚目と同じ吹き出し2つ）
   noThumb: lineIcon(
@@ -105,29 +107,40 @@ const EVENT_ICON = {
 };
 
 /**
- * イベント一覧（S04）の1件。左にサムネイル（ないときは吹き出しの絵）、右に日時・タイトル・開催方法のチップと
- * 参加ポイント・残り枠（2026-11-29 yamada さん）・「詳しく見る」。終了したイベントは薄く出す（CSS の .event-row--ended）。
- * トップのイベントカード（eventCard）とは別の形。
+ * イベント一覧（S04）の開催予定の1件（第2版、2026-11-29 の見本 brand/redesign/events/mockup-events-mobile-v2.png）。
+ * 日時・タイトル、右上に小さいサムネイル（ないときは吹き出しの絵）、開催方法の行、P マーク付きの参加ポイント・残り枠の行、
+ * 横いっぱいの「詳しく見る」。トップのイベントカード（eventCard）とは別の形。
  */
 export function eventRow(e: EventSummary): string {
   const thumb = safeUrl(e.thumbnail_url);
   const online = (e.format ?? '').includes('オンライン');
-  // 終了したイベントは参加ポイント・残り枠を出さない
-  const extras = (e.status === 'ended' ? [] : [
+  const extras = [
     e.reward_points > 0 ? `参加で${formatPoints(e.reward_points)}` : '',
     e.accepting && e.remaining_seats !== null ? (e.remaining_seats === 0 ? '満員' : `残り${e.remaining_seats}人`) : '',
-  ]).filter(Boolean);
+  ].filter(Boolean);
   return `
-    <a class="event-row${e.status === 'ended' ? ' event-row--ended' : ''}" href="/events/detail/?id=${e.id}">
-      <span class="event-row__thumb">${thumb ? `<img src="${escapeHtml(thumb)}" alt="" loading="lazy" width="96" height="96">` : EVENT_ICON.noThumb}</span>
-      <span class="event-row__body">
-        <span class="event-row__date">${EVENT_ICON.calendar}${escapeHtml(formatDateTime(e.starts_at))}${e.status === 'ended' ? '<span class="badge badge--muted">終了</span>' : ''}</span>
-        <span class="event-row__title">${escapeHtml(e.title)}</span>
-        <span class="event-row__meta">
-          ${e.format ? `${online ? EVENT_ICON.online : EVENT_ICON.place}<span class="event-row__chip">${escapeHtml(e.format)}</span>` : ''}
-          ${extras.length ? `<span class="event-row__extra">${escapeHtml(extras.join('・'))}</span>` : ''}
+    <a class="event-row" href="/events/detail/?id=${e.id}">
+      <span class="event-row__head">
+        <span class="event-row__lead">
+          <span class="event-row__date">${EVENT_ICON.calendar}${escapeHtml(formatDateTime(e.starts_at))}</span>
+          <span class="event-row__title">${escapeHtml(e.title)}</span>
         </span>
-        <span class="event-row__more">詳しく見る</span>
+        <span class="event-row__thumb">${thumb ? `<img src="${escapeHtml(thumb)}" alt="" loading="lazy" width="72" height="72">` : EVENT_ICON.noThumb}</span>
       </span>
+      ${e.format ? `<span class="event-row__line">${online ? EVENT_ICON.online : EVENT_ICON.place}${escapeHtml(e.format)}</span>` : ''}
+      ${extras.length ? `<span class="event-row__line">${EVENT_ICON.points}${escapeHtml(extras.join('・'))}</span>` : ''}
+      <span class="event-row__more">詳しく見る</span>
+    </a>`;
+}
+
+/** 終了したイベントの1件。日時・タイトル・「終了」のチップ・＞ だけの小さい行（第2版の見本） */
+export function eventEndedRow(e: EventSummary): string {
+  return `
+    <a class="event-ended" href="/events/detail/?id=${e.id}">
+      <span class="event-ended__body">
+        <span class="event-row__date">${EVENT_ICON.calendar}${escapeHtml(formatDateTime(e.starts_at))}</span>
+        <span class="event-ended__title">${escapeHtml(e.title)}</span>
+      </span>
+      <span class="event-ended__chip">終了</span>
     </a>`;
 }
