@@ -7,6 +7,7 @@ use App\Models\BankAccount;
 use App\Models\PointTransaction;
 use App\Models\User;
 use App\Models\WithdrawalRequest;
+use App\Services\Exchange\BankTransferSchedule;
 use App\Services\Withdrawals\WithdrawalService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Fixtures\NoRecipientExchangeHandler;
@@ -73,14 +74,16 @@ class ExchangeMethodTest extends TestCase
             ->assertJsonPath('data.0.code', 'bank_transfer')
             ->assertJsonPath('data.0.name', '銀行振込（現金）')
             ->assertJsonPath('data.0.category', '現金')
-            ->assertJsonPath('data.0.delivery_note', '月1回まとめて振込')
+            ->assertJsonPath('data.0.delivery_note', '毎月末締め、翌月末から5営業日以内に振込')
             ->assertJsonPath('data.0.accepting', true)
             ->assertJsonPath('data.0.min_points', 1000)
             ->assertJsonPath('data.0.step_points', 1)
-            ->assertJsonPath('data.0.max_points', null)
+            // 1回の上限は利用規約13条の 100,000P
+            ->assertJsonPath('data.0.max_points', 100000)
             ->assertJsonPath('data.0.fee.type', 'none')
             ->assertJsonPath('data.0.review_days', 7)
-            ->assertJsonPath('data.0.requires_recipient', true);
+            ->assertJsonPath('data.0.requires_recipient', true)
+            ->assertJsonPath('data.0.payment_schedule_now', BankTransferSchedule::forRequestedAt(now())['label']);
     }
 
     public function test_exchange_methods_are_sorted_and_hidden_ones_are_left_out(): void

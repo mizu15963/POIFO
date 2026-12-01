@@ -12,6 +12,10 @@ export type Me = {
   avatar_url: string | null;
   registered_at: string | null;
   points: Points;
+  /** ポイントの有効期限の日（YYYY-MM-DD。最後に確定ポイントを獲得した日から180日。利用可能ポイントが0なら null） */
+  points_expire_on: string | null;
+  /** いまの版の利用規約に同意しているか。false なら初回登録（/welcome/）で同意してもらう */
+  terms_agreed: boolean;
   /** お知らせの未読の数（ヘッダーのバッジ） */
   unread_news_count: number;
   line_friend_url: string | null;
@@ -77,6 +81,8 @@ export type ExchangeMethod = {
   step_points: number;
   max_points: number | null;
   yen_per_point: number;
+  /** いま申請したときの受け取りの日程（銀行振込だけ。例「2027年1月末締め・2027年2月28日から5営業日以内にお振込み」） */
+  payment_schedule_now?: string | null;
   fee: { type: 'none' | 'fixed' | 'percent'; amount_yen: number; percent: number };
   review_days: number;
   requires_recipient: boolean;
@@ -168,11 +174,21 @@ export type WithdrawalItem = {
   status: 'requested' | 'approved' | 'rejected' | 'paid';
   created_at: string;
   paid_at: string | null;
+  /** 銀行振込の振込日程（手続き中のものだけ。例「2027年1月末締め・2027年2月28日から5営業日以内にお振込み」） */
+  payment_schedule: string | null;
 };
 
 export type WithdrawalList = {
   data: WithdrawalItem[];
-  meta: { available_points: number; min_points: number; yen_per_point: number; has_bank_account: boolean };
+  meta: {
+    available_points: number;
+    min_points: number;
+    max_points: number | null;
+    yen_per_point: number;
+    has_bank_account: boolean;
+    /** いま申請したときの振込日程 */
+    payment_schedule_now: string;
+  };
 };
 
 export class ApiError extends Error {
@@ -274,9 +290,10 @@ export async function saveBankAccount(input: BankAccountInput): Promise<BankAcco
 
 export const fetchWithdrawals = () => request<WithdrawalList>('/v1/me/withdrawals');
 
-export async function requestWithdrawal(points: number, method = 'bank_transfer'): Promise<void> {
+/** 交換を申請する。銀行振込なら振込日程（payment_schedule）が返る */
+export async function requestWithdrawal(points: number, method = 'bank_transfer'): Promise<{ payment_schedule: string | null }> {
   const init = await withCsrf({ method: 'POST', body: JSON.stringify({ points, method }), headers: { 'Content-Type': 'application/json' } });
-  await request('/v1/me/withdrawals', init);
+  return (await request<{ data: { payment_schedule: string | null } }>('/v1/me/withdrawals', init)).data;
 }
 
 /** メールアドレスを登録・変更して確認メールを送る（422 なら errors.email にメッセージ） */
@@ -288,6 +305,30 @@ export async function registerEmail(email: string, marketingOptIn?: boolean): Pr
 }
 
 /** 確認メールを送り直す（1時間3回まで） */
+/** 利用規約・プライバシーポリシーに同意する（初回登録 S27 の必須のチェック） */
+export async function agreeTerms(): Promise<void> {
+  const init = await withCsrf({ method: 'POST', body: JSON.stringify({ agree: true }), headers: { 'Content-Type': 'application/json' } });
+  await request('/v1/me/terms', init);
+}
+
+export type ContactInput = {
+  name: string;
+  email: string;
+  category: string;
+  campaign?: string;
+  used_on?: string;
+  body: string;
+  agree: boolean;
+  /** 画面に見えない欄（ボット対策）。人が送るときは空 */
+  website: string;
+};
+
+/** お問い合わせを送る（ログインしていなくても送れる） */
+export async function sendContact(input: ContactInput): Promise<void> {
+  const init = await withCsrf({ method: 'POST', body: JSON.stringify(input), headers: { 'Content-Type': 'application/json' } });
+  await request('/v1/contact', init);
+}
+
 export async function resendEmailVerification(): Promise<EmailState> {
   return (await request<{ data: EmailState }>('/v1/me/email/resend', await withCsrf({ method: 'POST' }))).data;
 }

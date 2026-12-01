@@ -68,6 +68,8 @@ jobs:
           PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL }}
           PUBLIC_API_BASE_URL: ${{ vars.PUBLIC_API_BASE_URL }}
           PUBLIC_LINE_OFFICIAL_URL: ${{ vars.PUBLIC_LINE_OFFICIAL_URL }}
+          # 利用規約・プライバシーポリシーの制定日（リリース日、YYYY-MM-DD）。空なら「（リリース日に設定）」と出る
+          PUBLIC_LEGAL_EFFECTIVE_DATE: ${{ vars.PUBLIC_LEGAL_EFFECTIVE_DATE }}
         run: |
           if [ -z "$PUBLIC_SITE_URL" ] || [ -z "$PUBLIC_API_BASE_URL" ]; then
             echo "::warning::Variables の PUBLIC_SITE_URL / PUBLIC_API_BASE_URL が未設定です。画面は出ますが API を呼べません"

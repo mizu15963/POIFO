@@ -12,6 +12,8 @@ import PointCard from '../../components/PointCard.astro';
       <p id="greeting" class="mypage__hello"></p>
       <!-- 保有ポイント: サイト共通のポイントカード（docs/brand/README.md「ポイント表示の共通カード」） -->
       <PointCard label="利用可能ポイント" valueId="available" sideId="pending" />
+      <!-- ポイントの有効期限（機能仕様 5.3）。利用可能ポイントが0なら出さない -->
+      <p id="points-expire" class="balance__expire" hidden></p>
       <p class="balance__note">判定中のポイントは、広告主の承認後に利用可能になります。</p>
       <a class="btn btn--block" href="/mypage/withdraw/">ポイント交換へ</a>
 
@@ -78,6 +80,7 @@ import PointCard from '../../components/PointCard.astro';
       <span class="history__desc">${escapeHtml(w.exchange_method_name ?? 'ポイント交換')}（${w.amount_yen.toLocaleString('ja-JP')}円）</span>
       <span class="history__points">${escapeHtml(formatPoints(w.points))}</span>
       <span class="badge">${escapeHtml(exchangeStatus[w.status])}</span>
+      ${w.payment_schedule ? `<span class="history__note">${escapeHtml(w.payment_schedule)}</span>` : ''}
     </li>`;
 
   const clickRow = (c: ClickItem) => {
@@ -154,6 +157,11 @@ import PointCard from '../../components/PointCard.astro';
     document.getElementById('greeting')!.textContent = `${me.display_name ?? '会員'} さん`;
     setPointCardValue(document.getElementById('available')!, me.points.available);
     setPointCardSide(document.getElementById('pending')!, me.points.pending);
+    if (me.points_expire_on) {
+      const expire = document.getElementById('points-expire')!;
+      expire.textContent = `有効期限 ${me.points_expire_on.replaceAll('-', '/')}（最後にポイントを獲得した日から180日）`;
+      expire.hidden = false;
+    }
     const friend = safeUrl(me.line_friend_url);
     if (friend) {
       const li = document.getElementById('line-friend')!;
@@ -186,6 +194,17 @@ import PointCard from '../../components/PointCard.astro';
   .mypage__hello {
     margin: 0 0 8px;
     font-weight: 700;
+  }
+  .balance__expire {
+    margin: 8px 0 0;
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--color-accent-strong);
+  }
+  .history__note {
+    grid-column: 1 / -1;
+    font-size: 0.8rem;
+    color: var(--color-muted);
   }
   .balance__note {
     margin: 8px 0;

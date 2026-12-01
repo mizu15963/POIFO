@@ -54,7 +54,7 @@ class DebugLoginController extends Controller
         $request->session()->regenerate();
 
         // 初回登録（S27）の確認もできるよう、LINE ログインと同じ行き先にする
-        $page = $user->hasRegisteredEmail() ? '/auth/complete/' : '/welcome/';
+        $page = $user->needsWelcome() ? '/welcome/' : '/auth/complete/';
 
         return redirect()->away(config('poifo.front_url').$page.($isNew ? '?new=1' : ''));
     }

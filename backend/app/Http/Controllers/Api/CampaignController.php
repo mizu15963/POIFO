@@ -119,8 +119,8 @@ class CampaignController extends Controller
         $user = $request->user();
         abort_unless($user->isActive(), 403);
 
-        // メールアドレスを入れるまで案件に進めない（機能仕様 3.5）。登録後は案件詳細に戻す
-        if (! $user->hasRegisteredEmail()) {
+        // メールアドレスを入れて規約に同意するまで案件に進めない（機能仕様 3.5）。登録後は案件詳細に戻す
+        if ($user->needsWelcome()) {
             return redirect()->away(config('poifo.front_url').'/welcome/?'.http_build_query(['back' => '/campaigns/detail/?id='.$campaign->id]));
         }
 
@@ -156,7 +156,7 @@ class CampaignController extends Controller
         abort_unless($user->isActive(), 403);
 
         // 案件一覧と同じく、メールアドレスを入れるまで進めない（機能仕様 3.5）。登録後はトップに戻す
-        if (! $user->hasRegisteredEmail()) {
+        if ($user->needsWelcome()) {
             return redirect()->away(config('poifo.front_url').'/welcome/?'.http_build_query(['back' => '/']));
         }
 

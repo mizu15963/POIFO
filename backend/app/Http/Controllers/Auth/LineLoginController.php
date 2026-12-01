@@ -88,7 +88,7 @@ class LineLoginController extends Controller
         $request->session()->regenerate();
 
         // メールアドレスを入れていない会員は、ログインのたびに初回登録（S27）へ（機能仕様 3.5）
-        $page = $user->hasRegisteredEmail() ? '/auth/complete/' : '/welcome/';
+        $page = $user->needsWelcome() ? '/welcome/' : '/auth/complete/';
 
         return redirect()->away(config('poifo.front_url').$page.($isNew ? '?new=1' : ''));
     }

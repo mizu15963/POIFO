@@ -22,7 +22,7 @@ import EmailWarning from '../../../components/EmailWarning.astro';
   import { campaignGoUrl, LINE_LOGIN_URL } from '../../../lib/config';
   import { bindFavoriteButtons, favoriteButton } from '../../../lib/favorite';
   import { escapeHtml, formatDate, formatPoints, formatPointsNumber, safeUrl } from '../../../lib/format';
-  import { needsEmail, welcomeUrl } from '../../../lib/email';
+  import { needsEmail, needsWelcome, welcomeUrl } from '../../../lib/email';
   import { pointCardHtml } from '../../../lib/point-card';
   import { emptyState } from '../../../lib/render';
   import { whenMe } from '../../../lib/session';
@@ -76,10 +76,10 @@ import EmailWarning from '../../../components/EmailWarning.astro';
         </div>
         ${c.points != null ? pointCardHtml({ label: c.points_is_max ? '最大獲得ポイント' : '獲得ポイント', value: formatPointsNumber(c.points) }) : '<p class="detail-points-none">ポイントは獲得条件をご覧ください</p>'}
         ${
-          needsEmail(me)
-            ? // メールアドレスを入れるまで案件に進めない。押せない灰色のボタンと、初回登録への案内（登録後はこの案件に戻る）
+          needsWelcome(me)
+            ? // メールアドレスを入れて規約に同意するまで案件に進めない。押せない灰色のボタンと、初回登録への案内（登録後はこの案件に戻る）
               `<button class="btn btn--block detail-go detail-go--disabled" type="button" disabled>この案件に進む${arrow}</button>
-               <div class="detail-go__email"><p>案件を利用するにはメールアドレスの登録が必要です</p><a class="btn btn--outline" href="${escapeHtml(welcomeUrl())}">登録する</a></div>`
+               <div class="detail-go__email"><p>${needsEmail(me) ? '案件を利用するにはメールアドレスの登録が必要です' : '案件を利用するには利用規約への同意が必要です'}</p><a class="btn btn--outline" href="${escapeHtml(welcomeUrl())}">${needsEmail(me) ? '登録する' : '確認する'}</a></div>`
             : me
             ? `<a class="btn btn--block detail-go" href="${campaignGoUrl(c.id)}" rel="noopener">この案件に進む${arrow}</a>`
             : `<a class="btn btn--line btn--block detail-go" href="${LINE_LOGIN_URL}">LINEでログインして進む</a><p class="detail-go__note">ログインしないとポイントが付きません。</p>`

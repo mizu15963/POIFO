@@ -1,12 +1,8 @@
 ---
-import BaseLayout from '../../layouts/BaseLayout.astro';
+import LegalPage from '../../components/LegalPage.astro';
+import { compiledContent } from '../../content/legal/company.md';
+
+const html = await compiledContent();
 ---
 
-<BaseLayout title="運営者情報">
-  <section class="section">
-    <div class="container narrow">
-      <h1 class="section__title">運営者情報</h1>
-      <p class="lead">準備中です（公開前に運営・法務で内容を確定します）。</p>
-    </div>
-  </section>
-</BaseLayout>
+<LegalPage title="運営者情報" html={html} showUpdated={false} />

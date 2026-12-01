@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Points\PointExpiry;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -52,6 +53,13 @@ class PointTransaction extends Model
     public const STATUS_REJECTED = 'rejected';
 
     protected $guarded = ['id'];
+
+    protected static function booted(): void
+    {
+        // 確定したプラスの行で、ポイントの有効期限（最後に獲得した日＋180日）を延ばす（機能仕様 5.3）。
+        // 付与・確定する場所（成果通知・イベント・紹介・調整）がどこでも漏れないよう、モデルのイベントで1か所にまとめる
+        static::saved(fn (PointTransaction $t) => PointExpiry::recordEarned($t));
+    }
 
     protected function casts(): array
     {

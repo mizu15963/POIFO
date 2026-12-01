@@ -213,7 +213,8 @@ class ReferralService
         $status = $eligible ? $source->status : PointTransaction::STATUS_REJECTED;
 
         $rank = $this->rankFor($referrer);
-        $rateBps = $rank['rate_bps'];
+        // 規約の上限（15%）を超えないよう、計算の手前でも抑える（設定はバリデーションで15%までにしている）
+        $rateBps = min($rank['rate_bps'], ReferralRank::toBps(ReferralRank::MAX_RATE));
         if ($campaign?->referral_rate_cap !== null) {
             $rateBps = min($rateBps, ReferralRank::toBps($campaign->referral_rate_cap));
         }

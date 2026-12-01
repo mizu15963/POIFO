@@ -16,7 +16,7 @@
             @foreach ($ranks as $rank)
                 <tr>
                     <td><input type="hidden" name="ranks[{{ $i }}][id]" value="{{ $rank->id }}"><input type="text" name="ranks[{{ $i }}][name]" value="{{ old("ranks.$i.name", $rank->name) }}" maxlength="32" aria-label="名前"></td>
-                    <td><input type="number" name="ranks[{{ $i }}][rate]" value="{{ old("ranks.$i.rate", $fmt($rank->rate)) }}" min="0" max="100" step="0.01" aria-label="率"></td>
+                    <td><input type="number" name="ranks[{{ $i }}][rate]" value="{{ old("ranks.$i.rate", $fmt($rank->rate)) }}" min="0" max="{{ \App\Models\ReferralRank::MAX_RATE }}" step="0.01" aria-label="率"></td>
                     <td><input type="number" name="ranks[{{ $i }}][min_valid_referrals]" value="{{ old("ranks.$i.min_valid_referrals", $rank->min_valid_referrals) }}" min="0" aria-label="必要な有効紹介人数"></td>
                     <td><label style="margin:0;font-weight:400"><input type="checkbox" name="ranks[{{ $i }}][delete]" value="1" @checked(old("ranks.$i.delete"))> 削除</label></td>
                 </tr>
@@ -24,7 +24,7 @@
             @endforeach
                 <tr>
                     <td><input type="text" name="ranks[{{ $i }}][name]" value="{{ old("ranks.$i.name") }}" maxlength="32" placeholder="追加するときだけ入力" aria-label="追加するランクの名前"></td>
-                    <td><input type="number" name="ranks[{{ $i }}][rate]" value="{{ old("ranks.$i.rate") }}" min="0" max="100" step="0.01" aria-label="追加するランクの率"></td>
+                    <td><input type="number" name="ranks[{{ $i }}][rate]" value="{{ old("ranks.$i.rate") }}" min="0" max="{{ \App\Models\ReferralRank::MAX_RATE }}" step="0.01" aria-label="追加するランクの率"></td>
                     <td><input type="number" name="ranks[{{ $i }}][min_valid_referrals]" value="{{ old("ranks.$i.min_valid_referrals") }}" min="0" aria-label="追加するランクの人数"></td>
                     <td class="muted">追加</td>
                 </tr>
@@ -38,7 +38,7 @@
             <label for="partner_name">名前</label>
             <input id="partner_name" type="text" name="partner[name]" value="{{ old('partner.name', $partner?->name ?? '特別パートナー') }}" maxlength="32" required>
             <label for="partner_rate">率の上限（%）</label>
-            <input id="partner_rate" type="number" name="partner[rate]" value="{{ old('partner.rate', $partner ? $fmt($partner->rate) : 15) }}" min="0" max="100" step="0.01" required>
+            <input id="partner_rate" type="number" name="partner[rate]" value="{{ old('partner.rate', $partner ? $fmt($partner->rate) : 15) }}" min="0" max="{{ \App\Models\ReferralRank::MAX_RATE }}" step="0.01" required>
         </div>
         <div class="card">
             <h2>初回特典</h2>

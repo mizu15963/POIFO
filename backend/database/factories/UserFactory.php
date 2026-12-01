@@ -20,6 +20,9 @@ class UserFactory extends Factory
             // 既定はメールアドレス確認済み（未登録・確認待ちは withoutEmail() / ほかのテストで作る）
             'email' => fake()->unique()->safeEmail(),
             'email_verified_at' => now(),
+            // 既定はいまの版の規約に同意済み（同意前は withoutTermsAgreement()）
+            'terms_agreed_at' => now(),
+            'terms_version' => (string) config('poifo.terms_version'),
         ];
     }
 
@@ -27,6 +30,12 @@ class UserFactory extends Factory
     public function withoutEmail(): static
     {
         return $this->state(fn () => ['email' => null, 'email_verified_at' => null]);
+    }
+
+    /** 利用規約に同意していない会員 */
+    public function withoutTermsAgreement(): static
+    {
+        return $this->state(fn () => ['terms_agreed_at' => null, 'terms_version' => null]);
     }
 
     public function withdrawn(): static

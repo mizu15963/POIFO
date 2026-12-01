@@ -1,5 +1,5 @@
 ---
-// メールアドレス未登録の会員だけに出す警告の帯（画面仕様 S01・S03）。帯全体を押すと初回登録（S27）へ移り、登録後はこのページに戻る
+// メールアドレス未登録（または規約に未同意）の会員だけに出す警告の帯（画面仕様 S01・S03）。帯全体を押すと初回登録（S27）へ移り、登録後はこのページに戻る
 interface Props {
   class?: string;
 }
@@ -15,13 +15,19 @@ const { class: className } = Astro.props;
 </a>
 
 <script>
-  import { needsEmail, welcomeUrl } from '../lib/email';
+  import { needsEmail, needsWelcome, welcomeUrl } from '../lib/email';
   import { whenMe } from '../lib/session';
 
   whenMe().then((me) => {
-    if (!needsEmail(me)) return;
+    if (!needsWelcome(me)) return;
+    const emailMissing = needsEmail(me);
     document.querySelectorAll<HTMLAnchorElement>('[data-email-warning]').forEach((a) => {
       a.href = welcomeUrl();
+      if (!emailMissing) {
+        // 規約の版が上がって同意を取り直すとき
+        a.querySelector('.email-warning__text')!.textContent = '利用規約が新しくなりました。同意すると案件を利用できます。';
+        a.querySelector('.email-warning__btn')!.textContent = '確認する';
+      }
       a.hidden = false;
     });
   });
