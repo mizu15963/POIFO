@@ -45,7 +45,7 @@
 | poifox-sorry.webp | 謝る（2026-11-21 追加納品、透過PNG） | エラーページ（404・500、サーバ側のエラー画面） |
 | poifox-maintenance.webp | 整備士（2026-11-21 追加納品、透過PNG。横長なので長辺640px） | メンテナンス画面（フロント `/maintenance/`、サーバ側の 503） |
 | poifox-welcome.webp | Pコインを持ってお出迎え（2026-11-26 納品、透過PNG） | S07 会員登録完了「ポイフォへようこそ！」 |
-| poifox-peek.webp | 縁につかまってのぞき込む（2026-11-27 納品、透過PNG。下端が手で切れた絵。周りの見えない光を落として 480×292） | S01 トップのキービジュアルの下の縁と、ページの一番下（フッターの上の縁） |
+| poifox-peek.webp | 縁につかまってのぞき込む（2026-11-27 納品、透過PNG。下端が手で切れた絵。周りの見えない光を落として 480×292） | S01 トップのページの一番下（フッターの上の縁）。キービジュアルは 2026-12-01 の高画質版で絵に描き込まれたので重ねない |
 
 2026-11-26 にキャラクター素材16枚と原案2枚が届きました。うち9枚と原案2枚（「正式キャラクター原案」「正式マスコット原案_別名保存」）は上の表の原本とピクセル単位で同じなので、追加はありません。デザイン（帽子と「Poifox」のバンダナ）も今の画像と同じです。新しく増えたものは次のとおりです。
 
@@ -64,7 +64,7 @@
 | サイトのファイル | 元の画像 | 加工 |
 | --- | --- | --- |
 | `visuals/bg-aqua-wave.webp` | bg-aqua-wave | 幅720px（背景なので軽くする） |
-| `ogp.jpg` | banner-wide-1-easy | 上下を31pxずつ切って 1200×630 の JPEG（WebP を読めない SNS があるため） |
+| `ogp.jpg` | 共有フォルダ `brand/redesign/ogp/poifo-ogp.png`（2026-12-01 納品の OGP 画像。ロゴ・キャッチコピー・コインに座るポイフォックス） | 1200×630 の JPEG（WebP を読めない SNS があるため） |
 
 | 共有フォルダのファイル名 | 納品時の名前 | 内容 | 使う場所（画面仕様） | 注意 |
 | --- | --- | --- | --- | --- |
@@ -101,17 +101,18 @@ S01 のファーストビューは 2026-11-27 のデザイン更新で `kv-hitor
 
 - 2026-11-27 yamada さん: キービジュアル以外の追加画像は、左上・左下・右下の波模様はいらない → 共有フォルダ `brand/redesign/no-wave/`（波を背景色で塗りつぶした版）を使う
 - 書き出しは共有フォルダ `brand/redesign/convert.py`（幅960px＝480px表示の2倍の WebP。セクション画像は上下の余白を詰める）
+- 2026-12-01 先方から高画質版（清書版、2244×2804）が届き、`brand/redesign/hq/original/` に差し替えた。KV 以外は最初から波がない。書き出しは `brand/redesign/convert_hq.py`（上下の余白は白以外の範囲から原寸 40px を残して詰める）。KV の下端中央にポイフォックスが描き込まれたので、KV に重ねていた `peek` は外した
 
 | サイトのファイル | 元の画像 | S01 の場所 |
 | --- | --- | --- |
-| `visuals/kv-hitori-janai.webp` | `original/kv-hitori-janai.png`（波あり、そのまま） | ファーストビュー |
-| `visuals/section-category-menu.webp` | `no-wave/section-category-menu.png` | 案件メニュー5行（画像の上に行ごとの透明なリンクを重ねる。行の位置は `src/pages/index.astro` の `MENU_ROWS` に % で持つので、画像を差し替えたら測り直す） |
-| `visuals/section-minna-de-poikatsu.webp` | `no-wave/section-minna-de-poikatsu.png` | みんなでポイ活 |
-| `visuals/section-staff-consult.webp` | `no-wave/section-staff-consult.png` | 担当スタッフに相談 |
-| `visuals/section-features.webp` | `no-wave/section-features.png` | ポイフォの特徴 |
-| `visuals/section-how-to-earn.webp` | `no-wave/section-how-to-earn.png` | ポイントの貯め方 |
-| `visuals/section-how-points-work.webp` | `no-wave/section-how-points-work.png` | ポイントがもらえるしくみ |
-| `mascot/poifox-peek.webp` | `brand/mascot/original/poifox-peek.png` | キービジュアルの下の縁・ページの一番下 |
+| `visuals/kv-hitori-janai.webp` | `hq/original/kv-hitori-janai.png`（波あり、そのまま） | ファーストビュー |
+| `visuals/section-category-menu.webp` | `hq/original/section-category-menu.png` | 案件メニュー5行（画像の上に行ごとの透明なリンクを重ねる。行の位置は `src/pages/index.astro` の `MENU_ROWS` に % で持つので、画像を差し替えたら測り直す） |
+| `visuals/section-minna-de-poikatsu.webp` | `hq/original/section-minna-de-poikatsu.png` | みんなでポイ活（2026-11-29 のトップ第2版から使っていない） |
+| `visuals/section-staff-consult.webp` | `hq/original/section-staff-consult.png` | 担当スタッフに相談 |
+| `visuals/section-features.webp` | `hq/original/section-features.png` | ポイフォの特徴 |
+| `visuals/section-how-to-earn.webp` | `hq/original/section-how-to-earn.png` | ポイントの貯め方 |
+| `visuals/section-how-points-work.webp` | `hq/original/section-how-points-work.png` | ポイントがもらえるしくみ |
+| `mascot/poifox-peek.webp` | `brand/mascot/original/poifox-peek.png` | ページの一番下 |
 
 - `section-point-usage.png`（貯めたポイントの使い道）は使わない（2026-11-27 yamada さん。トップから外した）
 - キービジュアルの「月末締め・翌月まとめ払い」と貯め方 STEP3 の「月末締め・翌月まとめ払いです。」は、今の申請制の仕様（機能仕様 7章）と食い違う。振込日程の運用は未定のため、今回は画像のまま使う（2026-11-27 yamada さん。食い違いの資料は共有フォルダ `brand/redesign/README.md`）
@@ -207,7 +208,7 @@ S01 のファーストビューは 2026-11-27 のデザイン更新で `kv-hitor
 
 **2026-11-27 デザイン更新で変わったこと（yamada さん「KV 及び画面の一番下に散らしてください」）**
 
-トップは、のぞき込むポイフォックス（`peek`）をキービジュアルの下の縁とページの一番下（フッターの上の縁）に置く。貯め方の3ステップは納品画像（キャラなし）に、担当スタッフの相談も納品画像になったので、上の表の point・guide・get・line は外れた。
+トップは、のぞき込むポイフォックス（`peek`）をページの一番下（フッターの上の縁）に置く（キービジュアルの下端中央のポイフォックスは、2026-12-01 の高画質版から画像に描き込まれている）。貯め方の3ステップは納品画像（キャラなし）に、担当スタッフの相談も納品画像になったので、上の表の point・guide・get・line は外れた。
 
 - 未ログイン: キービジュアルとページの一番下の2か所（同じ `peek` を上と下に置く。yamada さんの指示なので「1画面1体」の例外）
 - ログイン中: ページの一番下の1か所
