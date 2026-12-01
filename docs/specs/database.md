@@ -82,6 +82,9 @@ erDiagram
 | `email` | VARCHAR(255) | ○ | | 連絡用メールアドレス（確認済みのもの。機能仕様 3.5）。確認済みのものの中で一意。退会で消す |
 | `email_verified_at` | TIMESTAMP | ○ | | メールアドレスを確認した日時 |
 | `email_marketing_opt_in` | TINYINT(1) | | 0 | お得情報のメールを受け取る |
+| `terms_agreed_at` | TIMESTAMP | ○ | | 利用規約・プライバシーポリシーに同意した日時（未実装、機能仕様 3.5） |
+| `terms_version` | VARCHAR(16) | ○ | | 同意した規約の版（例 `1.0`。未実装） |
+| `last_point_earned_at` | TIMESTAMP | ○ | | 最後に確定ポイントを獲得した日時。有効期限（＋180日）の計算に使う（未実装、機能仕様 5.3） |
 | `last_login_at` | TIMESTAMP | ○ | | 最終ログイン |
 | `news_seen_at` | TIMESTAMP | ○ | | 最後にお知らせ一覧を開いた日時。未読の数はこれより後に公開されたお知らせの件数（空なら登録日時から数える） |
 | `suspended_at` | TIMESTAMP | ○ | | 停止した日時 |
