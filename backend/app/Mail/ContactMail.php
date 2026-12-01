@@ -13,7 +13,7 @@ use Illuminate\Mail\Mailables\Envelope;
  */
 class ContactMail extends Mailable
 {
-    /** @param array<string, string|null> $data */
+    /** @param array<string, mixed> $data name・email・category・details（項目名 => 値）・body・会員の情報 */
     public function __construct(public array $data) {}
 
     public function envelope(): Envelope

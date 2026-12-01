@@ -1,8 +1,38 @@
 ---
 // お問い合わせ（画面仕様 S16、機能仕様 11.2）。送った内容は運営のメールアドレスに届く（DB には保存しない）。
-// ログインしていなくても送れる。ログイン中で確認済みのメールアドレスがあれば最初から入れておく
+// 2026-12-01 yamada さん: 大手ポイントサイト（モッピー）のお問い合わせを参考にする。
+// - フォームの前によくある質問と注意事項を出し、確認のチェックを必須にする（まず自分で解決してもらう）
+// - 種類を運営側で決め、種類ごとに調べるのに要る項目を聞く（src/lib/contact.ts）
+// - ポイント・換金・紹介はログインが必要。ログインできない人・会員でない人の窓口として、ほかの種類はログインなしで送れる
+// ログイン中で確認済みのメールアドレスがあれば最初から入れておく
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import Mascot from '../../components/Mascot.astro';
+import { CONTACT_CATEGORIES } from '../../lib/contact';
+import { LINE_LOGIN_URL } from '../../lib/config';
+
+// お問い合わせの前に読んでほしい質問（文案。ヘルプを作り直したら、そちらへのリンクに置き換える）
+const faqs = [
+  {
+    q: 'ポイントが「判定中」のまま変わりません',
+    a: '判定中のポイントは、広告主が成果を承認すると「確定」になります。承認までの期間は案件ごとに違い、数か月かかるものもあります。目安は案件ページの獲得条件をご確認ください。',
+  },
+  {
+    q: '案件を利用したのにポイントが反映されません',
+    a: '反映まで時間がかかる案件があります。また、獲得条件（初めての利用に限る、アプリを起動する、など）を満たしていないと対象外になります。マイページの「案件の利用履歴」に、その案件の記録があるかもご確認ください。',
+  },
+  {
+    q: 'ポイント交換（換金）はいつ振り込まれますか',
+    a: '申請は毎月末日で締め、翌月末日から5営業日以内（金融機関の営業日）にお振込みします。手続き中の申請はマイページの「交換履歴」で確認できます。',
+  },
+  {
+    q: 'ポイントに有効期限はありますか',
+    a: '最後にポイントを獲得した日から180日です。新しくポイントを獲得すると期限が延びます。期限はマイページのポイントの下に表示しています。',
+  },
+  {
+    q: 'ログインできません・機種変更しました',
+    a: 'ポイフォは LINE でログインします。機種変更のときに LINE のアカウントを引き継げば、そのまま同じアカウントで使えます。引き継げなかった場合は、このフォームの「アカウント・ログインについて」からお問い合わせください。',
+  },
+];
 ---
 
 <BaseLayout title="お問い合わせ">
@@ -17,59 +47,81 @@ import Mascot from '../../components/Mascot.astro';
         <a class="btn btn--block" href="/">トップへ戻る</a>
       </div>
 
-      <form id="contact-form" class="form contact-form" novalidate>
-        <p class="lead">サービスの利用方法、ポイントの獲得・交換、その他運営に関するお問い合わせは、こちらのフォームからお送りください。</p>
-        <p class="lead">よくある質問は<a class="contact-link" href="/support/">ヘルプ</a>にまとめています。</p>
+      <div id="contact-main">
+        <p class="lead">お問い合わせの前に、よくある質問と注意事項をご確認ください。解決しない場合は、下のフォームからお送りください。</p>
 
-        <label><span>お名前 <span class="req">必須</span></span>
-          <input name="name" type="text" maxlength="50" autocomplete="name" required placeholder="ニックネームでもかまいません" />
-        </label>
-        <label><span>メールアドレス <span class="req">必須</span></span>
-          <input name="email" type="email" inputmode="email" maxlength="255" autocomplete="email" required placeholder="例：mail@example.com" />
-          <span class="hint">返信はこのアドレスにお送りします。</span>
-        </label>
-        <label><span>お問い合わせの種類 <span class="req">必須</span></span>
-          <select name="category" required>
-            <option value="">選んでください</option>
-            <option value="points">ポイント・成果について</option>
-            <option value="exchange">ポイント交換（換金）について</option>
-            <option value="account">アカウント・ログインについて</option>
-            <option value="referral">友達紹介について</option>
-            <option value="privacy">個人情報の取扱い（開示等の請求）</option>
-            <option value="other">その他</option>
-          </select>
-        </label>
-        <!-- 「ポイント・成果」のときだけ出す（調査の手がかり。規約9条） -->
-        <div id="points-fields" class="contact-points" hidden>
-          <label><span>案件名 <span class="opt">任意</span></span>
-            <input name="campaign" type="text" maxlength="100" />
-          </label>
-          <label><span>利用した日 <span class="opt">任意</span></span>
-            <input name="used_on" type="date" />
-          </label>
-        </div>
-        <label><span>お問い合わせ内容 <span class="req">必須</span></span>
-          <textarea name="body" rows="8" maxlength="2000" required></textarea>
-          <span class="hint" id="body-count">0 / 2,000文字</span>
-        </label>
-        <!-- ボット対策: 人には見えない欄。値が入っていたら送ったことにして何もしない -->
-        <div class="contact-hp" aria-hidden="true">
-          <label>Webサイト<input name="website" type="text" tabindex="-1" autocomplete="off" /></label>
-        </div>
-        <label class="contact-check">
-          <input name="agree" type="checkbox" required />
-          <span><a href="/privacy/" target="_blank" rel="noopener">プライバシーポリシー</a>に同意する</span>
-        </label>
+        <section class="contact-faq" aria-labelledby="contact-faq-title">
+          <h2 id="contact-faq-title" class="contact-faq__title">よくある質問</h2>
+          {
+            faqs.map((f) => (
+              <details class="contact-faq__item">
+                <summary>{f.q}</summary>
+                <p>{f.a}</p>
+              </details>
+            ))
+          }
+          <p class="contact-faq__more">そのほかの使い方は<a class="contact-link" href="/guide/">はじめての方へ・ヘルプ</a>をご覧ください。</p>
+        </section>
 
-        <div id="form-errors" class="form-errors" role="alert" hidden></div>
-        <button class="btn btn--block" type="submit">送信する</button>
-      </form>
+        <section class="contact-notes card" aria-labelledby="contact-notes-title">
+          <h2 id="contact-notes-title" class="contact-notes__title">注意事項</h2>
+          <ul>
+            <li>お問い合わせへの回答はすべてメールで行います。お電話での対応はしていません。</li>
+            <li>内容によっては、返信まで数日かかることがあります。</li>
+            <li>ポイントについてのお問い合わせは、案件ページの獲得条件・対象外の条件をご確認のうえお送りください。</li>
+            <li>迷惑メールの設定によっては、返信が届かないことがあります。受信できるように設定してください。</li>
+          </ul>
+        </section>
+
+        <form id="contact-form" class="form contact-form" novalidate>
+          <h2 class="section__title contact-form__title">お問い合わせフォーム</h2>
+          <p id="guest-note" class="contact-guest" hidden>
+            ポイント・成果、ポイント交換、友達紹介についてのお問い合わせは、<a class="contact-link" href={LINE_LOGIN_URL}>ログイン</a>してからお送りください。ログインできない場合は「アカウント・ログインについて」を選んでください。
+          </p>
+
+          <label><span>お名前 <span class="req">必須</span></span>
+            <input name="name" type="text" maxlength="50" autocomplete="name" required placeholder="ニックネームでもかまいません" />
+          </label>
+          <label><span>メールアドレス <span class="req">必須</span></span>
+            <input name="email" type="email" inputmode="email" maxlength="255" autocomplete="email" required placeholder="例：mail@example.com" />
+            <span class="hint">返信はこのアドレスにお送りします。</span>
+          </label>
+          <label><span>お問い合わせの種類 <span class="req">必須</span></span>
+            <select name="category" required>
+              <option value="">選んでください</option>
+              {CONTACT_CATEGORIES.map((c) => <option value={c.code} data-login={c.login ? '1' : undefined}>{c.label}</option>)}
+            </select>
+          </label>
+          <!-- 種類ごとの項目（選んだ種類に合わせてスクリプトで作る） -->
+          <div id="category-fields" class="contact-fields" hidden></div>
+          <label><span>お問い合わせ内容 <span class="req">必須</span></span>
+            <textarea name="body" rows="8" maxlength="2000" required></textarea>
+            <span class="hint" id="body-count">0 / 2,000文字</span>
+          </label>
+          <!-- ボット対策: 人には見えない欄。値が入っていたら送ったことにして何もしない -->
+          <div class="contact-hp" aria-hidden="true">
+            <label>Webサイト<input name="website" type="text" tabindex="-1" autocomplete="off" /></label>
+          </div>
+          <label class="contact-check">
+            <input name="confirm_help" type="checkbox" required />
+            <span>よくある質問と注意事項を確認しました</span>
+          </label>
+          <label class="contact-check">
+            <input name="agree" type="checkbox" required />
+            <span><a href="/privacy/" target="_blank" rel="noopener">プライバシーポリシー</a>に同意する</span>
+          </label>
+
+          <div id="form-errors" class="form-errors" role="alert" hidden></div>
+          <button class="btn btn--block" type="submit">送信する</button>
+        </form>
+      </div>
     </div>
   </section>
 </BaseLayout>
 
 <script>
-  import { ApiError, sendContact } from '../../lib/api';
+  import { ApiError, sendContact, type ContactInput } from '../../lib/api';
+  import { CONTACT_CATEGORIES, type ContactField } from '../../lib/contact';
   import { escapeHtml } from '../../lib/format';
   import { whenMe } from '../../lib/session';
 
@@ -77,18 +129,52 @@ import Mascot from '../../components/Mascot.astro';
   const field = <T extends Element>(name: string) => form.elements.namedItem(name) as unknown as T;
   const category = field<HTMLSelectElement>('category');
   const body = field<HTMLTextAreaElement>('body');
-  const pointsFields = document.getElementById('points-fields')!;
+  const fieldsBox = document.getElementById('category-fields')!;
   const errors = document.getElementById('form-errors')!;
+  let loggedIn = false;
 
-  // ログイン中で確認済みのアドレスがあれば最初から入れておく（入力済みなら上書きしない）
   whenMe().then((me) => {
+    loggedIn = !!me;
+    // ログイン中で確認済みのアドレスがあれば最初から入れておく（入力済みなら上書きしない）
     const email = field<HTMLInputElement>('email');
     if (me?.email && !email.value) email.value = me.email;
+    if (!loggedIn) {
+      // ログインが必要な種類は選べなくする（API でも弾く）
+      document.getElementById('guest-note')!.hidden = false;
+      category.querySelectorAll<HTMLOptionElement>('option[data-login]').forEach((o) => {
+        o.disabled = true;
+        o.textContent = `${o.textContent}（ログインが必要）`;
+      });
+      if (category.selectedOptions[0]?.disabled) category.value = '';
+      renderFields();
+    }
   });
 
-  category.addEventListener('change', () => {
-    pointsFields.hidden = category.value !== 'points';
-  });
+  const today = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+
+  const badge = (f: ContactField) => (f.required ? '<span class="req">必須</span>' : '<span class="opt">任意</span>');
+  const control = (f: ContactField) => {
+    const req = f.required ? ' required' : '';
+    if (f.type === 'select') {
+      const opts = (f.options ?? []).map(([v, l]) => `<option value="${escapeHtml(v)}">${escapeHtml(l)}</option>`).join('');
+      return `<select name="${f.key}"${req}><option value="">選んでください</option>${opts}</select>`;
+    }
+    if (f.type === 'date') return `<input name="${f.key}" type="date" max="${today()}"${req} />`;
+    if (f.type === 'number') return `<input name="${f.key}" type="number" inputmode="numeric" min="1" step="1"${req} />`;
+    return `<input name="${f.key}" type="text"${f.maxlength ? ` maxlength="${f.maxlength}"` : ''}${f.placeholder ? ` placeholder="${escapeHtml(f.placeholder)}"` : ''}${req} />`;
+  };
+
+  // 選んだ種類の項目を作る（定義は src/lib/contact.ts の固定の値なので innerHTML で組み立てる）
+  function renderFields() {
+    const c = CONTACT_CATEGORIES.find((x) => x.code === category.value);
+    fieldsBox.innerHTML = (c?.fields ?? []).map((f) => `<label><span>${escapeHtml(f.label)} ${badge(f)}</span>${control(f)}</label>`).join('');
+    fieldsBox.hidden = !c?.fields.length;
+  }
+  category.addEventListener('change', renderFields);
+
   body.addEventListener('input', () => {
     document.getElementById('body-count')!.textContent = `${body.value.length.toLocaleString('ja-JP')} / 2,000文字`;
   });
@@ -102,33 +188,43 @@ import Mascot from '../../components/Mascot.astro';
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     errors.hidden = true;
-    const value = (name: string) => field<HTMLInputElement>(name).value.trim();
-    const agree = field<HTMLInputElement>('agree').checked;
+    const value = (name: string) => (field<HTMLInputElement>(name)?.value ?? '').trim();
+    const checked = (name: string) => field<HTMLInputElement>(name).checked;
+    const c = CONTACT_CATEGORIES.find((x) => x.code === category.value);
 
     const missing: string[] = [];
     if (!value('name')) missing.push('お名前を入力してください。');
     if (!value('email')) missing.push('メールアドレスを入力してください。');
     else if (!field<HTMLInputElement>('email').checkValidity()) missing.push('メールアドレスの形式が正しくありません。');
-    if (!category.value) missing.push('お問い合わせの種類を選んでください。');
+    if (!c) missing.push('お問い合わせの種類を選んでください。');
+    else if (c.login && !loggedIn) missing.push('この種類のお問い合わせは、ログインしてからお送りください。');
+    for (const f of c?.fields ?? []) {
+      if (f.required && !value(f.key)) missing.push(`${f.label}を${f.type === 'select' ? '選んで' : '入力して'}ください。`);
+    }
     if (!body.value.trim()) missing.push('お問い合わせ内容を入力してください。');
-    if (!agree) missing.push('プライバシーポリシーへの同意が必要です。');
+    if (!checked('confirm_help')) missing.push('よくある質問と注意事項の確認が必要です。');
+    if (!checked('agree')) missing.push('プライバシーポリシーへの同意が必要です。');
     if (missing.length) return showErrors(missing);
+
+    const input: ContactInput = {
+      name: value('name'),
+      email: value('email'),
+      category: category.value,
+      body: body.value,
+      confirm_help: true,
+      agree: true,
+      website: field<HTMLInputElement>('website').value,
+    };
+    for (const f of c?.fields ?? []) {
+      const v = value(f.key);
+      input[f.key] = v === '' ? null : f.type === 'number' ? Number(v) : v;
+    }
 
     const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
     button.disabled = true;
     try {
-      const isPoints = category.value === 'points';
-      await sendContact({
-        name: value('name'),
-        email: value('email'),
-        category: category.value,
-        campaign: isPoints ? value('campaign') : '',
-        used_on: isPoints ? value('used_on') : '',
-        body: body.value,
-        agree,
-        website: field<HTMLInputElement>('website').value,
-      });
-      form.hidden = true;
+      await sendContact(input);
+      document.getElementById('contact-main')!.hidden = true;
       document.getElementById('done')!.hidden = false;
       window.scrollTo(0, 0);
     } catch (err) {
@@ -154,6 +250,84 @@ import Mascot from '../../components/Mascot.astro';
     font-weight: 700;
     font-size: 1.15rem;
   }
+  /* よくある質問（開閉式。イベント一覧の FAQ と同じ見た目） */
+  .contact-faq {
+    margin: 16px 0;
+  }
+  .contact-faq__title,
+  .contact-notes__title {
+    margin: 0 0 10px;
+    font-size: 1.05rem;
+  }
+  .contact-faq__item {
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    margin-bottom: 8px;
+    background: #fff;
+  }
+  .contact-faq__item summary {
+    position: relative;
+    padding: 12px 40px 12px 14px;
+    font-weight: 700;
+    cursor: pointer;
+    list-style: none;
+  }
+  .contact-faq__item summary::-webkit-details-marker {
+    display: none;
+  }
+  .contact-faq__item summary::after {
+    content: '+';
+    position: absolute;
+    right: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--color-brand-strong);
+    font-weight: 800;
+  }
+  .contact-faq__item[open] summary {
+    background: var(--color-brand-bg);
+    border-radius: 12px 12px 0 0;
+  }
+  .contact-faq__item[open] summary::after {
+    content: '−';
+  }
+  .contact-faq__item p {
+    margin: 0;
+    padding: 10px 14px 14px;
+    font-size: 0.92rem;
+  }
+  .contact-faq__more {
+    margin: 8px 0 0;
+    font-size: 0.9rem;
+  }
+  .contact-notes {
+    margin: 16px 0 24px;
+  }
+  .contact-notes ul {
+    margin: 0;
+    padding-left: 1.2em;
+    font-size: 0.88rem;
+  }
+  .contact-notes li {
+    margin: 4px 0;
+  }
+  .contact-form__title {
+    margin-top: 8px;
+  }
+  .contact-guest {
+    margin: 0;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--color-accent-bg);
+    color: var(--color-accent-strong);
+    font-size: 0.88rem;
+  }
+  /* 選択肢の文字が長くても（「（ログインが必要）」付き）画面の幅を超えないようにする */
+  .contact-form :global(select),
+  .contact-form :global(input:not([type='checkbox'])) {
+    width: 100%;
+    min-width: 0;
+  }
   .contact-form textarea {
     font: inherit;
     font-weight: 400;
@@ -167,19 +341,19 @@ import Mascot from '../../components/Mascot.astro';
     outline: 2px solid var(--color-brand);
     border-color: var(--color-brand);
   }
-  .req,
-  .opt {
+  .contact-form :global(.req),
+  .contact-form :global(.opt) {
     display: inline-block;
     margin-left: 6px;
     padding: 0 6px;
     border-radius: 4px;
     font-size: 0.75rem;
   }
-  .req {
+  .contact-form :global(.req) {
     background: var(--color-brand-strong);
     color: #fff;
   }
-  .opt {
+  .contact-form :global(.opt) {
     background: var(--color-border);
     color: var(--color-muted);
   }
@@ -188,15 +362,21 @@ import Mascot from '../../components/Mascot.astro';
     font-size: 0.8rem;
     color: var(--color-muted);
   }
-  .contact-points {
+  .contact-fields {
     display: grid;
     gap: 12px;
     padding: 12px;
     border-radius: 10px;
     background: var(--color-brand-bg);
   }
-  .contact-points[hidden] {
+  .contact-fields[hidden] {
     display: none;
+  }
+  .contact-fields :global(label) {
+    display: grid;
+    gap: 4px;
+    font-weight: 700;
+    font-size: 0.95rem;
   }
   .contact-check {
     display: flex !important;

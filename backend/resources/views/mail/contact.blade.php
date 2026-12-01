@@ -9,11 +9,11 @@
 
 ■ メールアドレス
 {!! $data['email'] !!}
-@if ($data['campaign'] || $data['used_on'])
+@foreach ($data['details'] as $label => $value)
 
-■ 案件名・利用した日
-{!! $data['campaign'] ?: '（未入力）' !!} / {!! $data['used_on'] ?: '（未入力）' !!}
-@endif
+■ {{ $label }}
+{!! $value !!}
+@endforeach
 
 ■ 会員
 @if ($data['member_uid'])
