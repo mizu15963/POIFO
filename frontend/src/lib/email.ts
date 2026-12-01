@@ -25,3 +25,6 @@ export function welcomeUrl(back = location.pathname + location.search): string {
 
 /** メールアドレスを入れていない会員か（確認待ちは入れた扱い。案件には進める） */
 export const needsEmail = (me: Me | null): me is Me => !!me && !me.email_registered;
+
+/** 初回登録（S27）が要る会員か。メールアドレスが未登録か、いまの版の利用規約に同意していない（案件に進めない） */
+export const needsWelcome = (me: Me | null): me is Me => !!me && (!me.email_registered || !me.terms_agreed);

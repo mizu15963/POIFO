@@ -90,13 +90,13 @@ class ReferralController extends Controller
 
     public function updateSettings(Request $request, ReferralSettingsService $service): RedirectResponse
     {
-        $rate = ['required', 'numeric', 'between:0,100', 'decimal:0,2'];
+        $rate = ['required', 'numeric', 'between:0,'.ReferralRank::MAX_RATE, 'decimal:0,2'];
         $data = $request->validate([
             'ranks' => ['required', 'array', 'max:20'],
             'ranks.*.id' => ['nullable', 'integer'],
             'ranks.*.delete' => ['nullable', 'boolean'],
             'ranks.*.name' => ['required_unless:ranks.*.delete,1', 'nullable', 'string', 'max:32'],
-            'ranks.*.rate' => ['required_unless:ranks.*.delete,1', 'nullable', 'numeric', 'between:0,100', 'decimal:0,2'],
+            'ranks.*.rate' => ['required_unless:ranks.*.delete,1', 'nullable', 'numeric', 'between:0,'.ReferralRank::MAX_RATE, 'decimal:0,2'],
             'ranks.*.min_valid_referrals' => ['required_unless:ranks.*.delete,1', 'nullable', 'integer', 'between:0,1000000'],
             'partner.name' => ['required', 'string', 'max:32'],
             'partner.rate' => $rate,
@@ -139,7 +139,7 @@ class ReferralController extends Controller
     {
         $data = $request->validate([
             'partner' => ['required', Rule::in(['1', '0'])],
-            'rate' => ['required_if:partner,1', 'nullable', 'numeric', 'between:0,100', 'decimal:0,2'],
+            'rate' => ['required_if:partner,1', 'nullable', 'numeric', 'between:0,'.ReferralRank::MAX_RATE, 'decimal:0,2'],
             'reason' => ['required', 'string', 'max:255'],
         ], [], ['rate' => '特別パートナーの率', 'reason' => '理由']);
 

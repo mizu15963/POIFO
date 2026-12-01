@@ -37,6 +37,16 @@ return [
     // 同じ種類の通知は、この秒数のあいだ1通にまとめる（全台で共有のキャッシュで判定）
     'alert_interval_seconds' => (int) env('POIFO_ALERT_INTERVAL_SECONDS', 600),
 
+    // 利用規約・プライバシーポリシーの版（機能仕様 3.5）。規約を変えて同意を取り直すときに上げると、次のログインで S27 に同意だけが出る
+    'terms_version' => '1.0',
+
+    // お問い合わせフォーム（機能仕様 11.2）。送られた内容はこのアドレスにメールで届ける（DB には保存しない）
+    'contact' => [
+        'to_address' => trim((string) env('CONTACT_TO_ADDRESS', '')),
+        // 同じ IP から1時間に送れる回数
+        'per_hour' => 5,
+    ],
+
     // デバッグ用ログイン（/auth/debug/login）を出すか。開発の確認中だけ true にする。本番は必ず false
     'debug_login_enabled' => (bool) env('POIFO_DEBUG_LOGIN_ENABLED', false),
 
@@ -85,17 +95,18 @@ return [
             'name' => '銀行振込（現金）',
             // ポイント履歴に「ポイント交換（銀行振込）」と出す名前
             'short_name' => '銀行振込',
-            'description' => '登録した口座に、月に1回まとめてお振込みします。',
+            'description' => '登録した口座（ご本人名義の国内の口座）に、毎月末締めで翌月末から5営業日以内にお振込みします。',
             // 交換先一覧の分け方（現金・ギフト券・電子マネーなど）と、受け取りまでの目安
             'category' => '現金',
-            'delivery_note' => '月1回まとめて振込',
+            'delivery_note' => '毎月末締め、翌月末から5営業日以内に振込',
             'icon' => null,
             'status' => env('POIFO_EXCHANGE_BANK_TRANSFER_STATUS', 'open'),
             'sort' => 1,
             // 環境変数の名前は交換先を分ける前のまま（既存の .env をそのまま使う）
             'min_points' => (int) env('POIFO_MIN_WITHDRAWAL_POINTS', 1000),
             'step_points' => 1,
-            'max_points' => null,
+            // 1回の上限（利用規約13条。2026-12-01）
+            'max_points' => (int) env('POIFO_MAX_WITHDRAWAL_POINTS', 100000),
             // 1ポイント = 何円か
             'yen_per_point' => (float) env('POIFO_YEN_PER_POINT', 1),
             'fee' => ['type' => 'none'],

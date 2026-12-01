@@ -48,7 +48,8 @@ import PointCard from '../../../../components/PointCard.astro';
         </form>
 
         <ul class="lead guide-list" id="notes" hidden>
-          <li>振込は月に1回まとめて行います。申請から振込まで、審査のため日数がかかります。</li>
+          <li>申請は毎月末日で締め、翌月末日から5営業日以内（金融機関の営業日）にお振込みします。</li>
+          <li>振込先は、ご本人名義の国内の金融機関の口座に限ります。</li>
           <li>申請したポイントは、申請の時点で残高から差し引かれます。審査の結果お振込みできない場合は、ポイントをお戻しします。</li>
         </ul>
       </div>
@@ -88,9 +89,11 @@ import PointCard from '../../../../components/PointCard.astro';
       document.getElementById('description')!.textContent = method.description;
       document.getElementById('terms')!.innerHTML = [
         ['最低交換ポイント', formatPoints(method.min_points)],
+        ...(method.max_points ? [['1回の上限', formatPoints(method.max_points)]] : []),
         ['交換レート', `1P＝${method.yen_per_point}円`],
         ['手数料', exchangeFeeText(method)],
         ...(method.delivery_note ? [['受け取りまでの目安', method.delivery_note]] : []),
+        ...(method.payment_schedule_now ? [['いま申請すると', method.payment_schedule_now]] : []),
       ]
         .map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd></div>`)
         .join('');
@@ -143,9 +146,10 @@ import PointCard from '../../../../components/PointCard.astro';
         const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
         button.disabled = true;
         try {
-          await requestWithdrawal(points, method.code);
+          const result = await requestWithdrawal(points, method.code);
           // 完了をこの画面で見せてから、交換履歴（S09）へ進んでもらう
-          document.getElementById('done-text')!.textContent = `${formatPoints(points)}を「${method.name}」に交換申請しました。審査のあと、振込まで日数がかかります。状況は交換履歴で確認できます。`;
+          const schedule = result.payment_schedule ? `${result.payment_schedule}します。` : '審査のあと、受け取りまで日数がかかります。';
+          document.getElementById('done-text')!.textContent = `${formatPoints(points)}を「${method.name}」に交換申請しました。${schedule}状況は交換履歴で確認できます。`;
           content.hidden = true;
           document.getElementById('done')!.hidden = false;
           window.scrollTo(0, 0);

@@ -5,6 +5,7 @@ use App\Models\AdminAuditLog;
 use App\Models\Conversion;
 use App\Services\GfRewards\CampaignSynchronizer;
 use App\Services\GfRewards\PostbackHandler;
+use App\Services\Points\PointExpiry;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Str;
@@ -16,6 +17,14 @@ Artisan::command('gf:sync-campaigns', function (CampaignSynchronizer $sync) {
 })->purpose('GF Rewards の案件一覧を取得して campaigns テーブルに保存する');
 
 Schedule::command('gf:sync-campaigns')->everyFifteenMinutes()->withoutOverlapping()->onOneServer();
+
+// ポイントの有効期限切れ（最後に確定ポイントを獲得した日から180日。機能仕様 5.3）。毎日1回、深夜に失効させる
+Artisan::command('points:expire', function (PointExpiry $expiry) {
+    $count = $expiry->expireDue();
+    $this->info("有効期限切れのポイントを失効させました: {$count} 人");
+})->purpose('有効期限が過ぎた会員のポイントを失効させる');
+
+Schedule::command('points:expire')->dailyAt('03:10')->withoutOverlapping()->onOneServer();
 
 // 管理者の追加（最初の1人もこれで作る）。パスワードは対話で入力し、コマンド履歴に残さない
 Artisan::command('admin:create {email} {name}', function (string $email, string $name) {

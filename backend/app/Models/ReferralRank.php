@@ -12,6 +12,9 @@ class ReferralRank extends Model
 {
     public const PARTNER = 'partner';
 
+    /** 率の上限（%）。利用規約16条4項の「最大15％」（2026-12-01）。管理画面でもこれより上にできない */
+    public const MAX_RATE = 15;
+
     protected $guarded = ['id'];
 
     protected function casts(): array

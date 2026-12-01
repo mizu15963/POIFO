@@ -76,7 +76,7 @@
             @else
                 <input type="hidden" name="partner" value="1">
                 <label for="partner_rate">特別パートナーにする（率 %、上限 {{ $referral['partner_cap'] !== null ? \App\Models\ReferralRank::formatBps($referral['partner_cap']) : '-' }}%）</label>
-                <input id="partner_rate" type="number" name="rate" min="0" max="100" step="0.01" required value="{{ old('rate') }}">
+                <input id="partner_rate" type="number" name="rate" min="0" max="{{ \App\Models\ReferralRank::MAX_RATE }}" step="0.01" required value="{{ old('rate') }}">
                 <label for="partner_reason">理由</label>
                 <input id="partner_reason" type="text" name="reason" maxlength="255" required>
                 <p><button type="submit" class="btn-outline">特別パートナーにする</button></p>
@@ -87,7 +87,7 @@
                 @csrf
                 <input type="hidden" name="partner" value="1">
                 <label for="partner_rate_change">特別パートナーの率を変える（%）</label>
-                <input id="partner_rate_change" type="number" name="rate" min="0" max="100" step="0.01" required value="{{ rtrim(rtrim((string) $member->referral_partner_rate, '0'), '.') }}">
+                <input id="partner_rate_change" type="number" name="rate" min="0" max="{{ \App\Models\ReferralRank::MAX_RATE }}" step="0.01" required value="{{ rtrim(rtrim((string) $member->referral_partner_rate, '0'), '.') }}">
                 <label for="partner_rate_reason">理由</label>
                 <input id="partner_rate_reason" type="text" name="reason" maxlength="255" required>
                 <p><button type="submit" class="btn-outline">率を変える</button></p>

@@ -1,12 +1,226 @@
 ---
+// お問い合わせ（画面仕様 S16、機能仕様 11.2）。送った内容は運営のメールアドレスに届く（DB には保存しない）。
+// ログインしていなくても送れる。ログイン中で確認済みのメールアドレスがあれば最初から入れておく
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import Mascot from '../../components/Mascot.astro';
 ---
 
 <BaseLayout title="お問い合わせ">
   <section class="section">
     <div class="container narrow">
       <h1 class="section__title">お問い合わせ</h1>
-      <p class="lead">準備中です（公開前に運営・法務で内容を確定します）。</p>
+
+      <div id="done" class="done" hidden>
+        <Mascot pose="get" width={120} class="state-mascot" />
+        <p class="done__title">お問い合わせを受け付けました</p>
+        <p class="lead">受付のメールをお送りしました。返信まで数日かかることがあります。</p>
+        <a class="btn btn--block" href="/">トップへ戻る</a>
+      </div>
+
+      <form id="contact-form" class="form contact-form" novalidate>
+        <p class="lead">サービスの利用方法、ポイントの獲得・交換、その他運営に関するお問い合わせは、こちらのフォームからお送りください。</p>
+        <p class="lead">よくある質問は<a class="contact-link" href="/support/">ヘルプ</a>にまとめています。</p>
+
+        <label><span>お名前 <span class="req">必須</span></span>
+          <input name="name" type="text" maxlength="50" autocomplete="name" required placeholder="ニックネームでもかまいません" />
+        </label>
+        <label><span>メールアドレス <span class="req">必須</span></span>
+          <input name="email" type="email" inputmode="email" maxlength="255" autocomplete="email" required placeholder="例：mail@example.com" />
+          <span class="hint">返信はこのアドレスにお送りします。</span>
+        </label>
+        <label><span>お問い合わせの種類 <span class="req">必須</span></span>
+          <select name="category" required>
+            <option value="">選んでください</option>
+            <option value="points">ポイント・成果について</option>
+            <option value="exchange">ポイント交換（換金）について</option>
+            <option value="account">アカウント・ログインについて</option>
+            <option value="referral">友達紹介について</option>
+            <option value="privacy">個人情報の取扱い（開示等の請求）</option>
+            <option value="other">その他</option>
+          </select>
+        </label>
+        <!-- 「ポイント・成果」のときだけ出す（調査の手がかり。規約9条） -->
+        <div id="points-fields" class="contact-points" hidden>
+          <label><span>案件名 <span class="opt">任意</span></span>
+            <input name="campaign" type="text" maxlength="100" />
+          </label>
+          <label><span>利用した日 <span class="opt">任意</span></span>
+            <input name="used_on" type="date" />
+          </label>
+        </div>
+        <label><span>お問い合わせ内容 <span class="req">必須</span></span>
+          <textarea name="body" rows="8" maxlength="2000" required></textarea>
+          <span class="hint" id="body-count">0 / 2,000文字</span>
+        </label>
+        <!-- ボット対策: 人には見えない欄。値が入っていたら送ったことにして何もしない -->
+        <div class="contact-hp" aria-hidden="true">
+          <label>Webサイト<input name="website" type="text" tabindex="-1" autocomplete="off" /></label>
+        </div>
+        <label class="contact-check">
+          <input name="agree" type="checkbox" required />
+          <span><a href="/privacy/" target="_blank" rel="noopener">プライバシーポリシー</a>に同意する</span>
+        </label>
+
+        <div id="form-errors" class="form-errors" role="alert" hidden></div>
+        <button class="btn btn--block" type="submit">送信する</button>
+      </form>
     </div>
   </section>
 </BaseLayout>
+
+<script>
+  import { ApiError, sendContact } from '../../lib/api';
+  import { escapeHtml } from '../../lib/format';
+  import { whenMe } from '../../lib/session';
+
+  const form = document.getElementById('contact-form') as HTMLFormElement;
+  const field = <T extends Element>(name: string) => form.elements.namedItem(name) as unknown as T;
+  const category = field<HTMLSelectElement>('category');
+  const body = field<HTMLTextAreaElement>('body');
+  const pointsFields = document.getElementById('points-fields')!;
+  const errors = document.getElementById('form-errors')!;
+
+  // ログイン中で確認済みのアドレスがあれば最初から入れておく（入力済みなら上書きしない）
+  whenMe().then((me) => {
+    const email = field<HTMLInputElement>('email');
+    if (me?.email && !email.value) email.value = me.email;
+  });
+
+  category.addEventListener('change', () => {
+    pointsFields.hidden = category.value !== 'points';
+  });
+  body.addEventListener('input', () => {
+    document.getElementById('body-count')!.textContent = `${body.value.length.toLocaleString('ja-JP')} / 2,000文字`;
+  });
+
+  const showErrors = (messages: string[]) => {
+    errors.innerHTML = `<ul>${messages.map((m) => `<li>${escapeHtml(m)}</li>`).join('')}</ul>`;
+    errors.hidden = false;
+    errors.scrollIntoView({ block: 'center' });
+  };
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    errors.hidden = true;
+    const value = (name: string) => field<HTMLInputElement>(name).value.trim();
+    const agree = field<HTMLInputElement>('agree').checked;
+
+    const missing: string[] = [];
+    if (!value('name')) missing.push('お名前を入力してください。');
+    if (!value('email')) missing.push('メールアドレスを入力してください。');
+    else if (!field<HTMLInputElement>('email').checkValidity()) missing.push('メールアドレスの形式が正しくありません。');
+    if (!category.value) missing.push('お問い合わせの種類を選んでください。');
+    if (!body.value.trim()) missing.push('お問い合わせ内容を入力してください。');
+    if (!agree) missing.push('プライバシーポリシーへの同意が必要です。');
+    if (missing.length) return showErrors(missing);
+
+    const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    button.disabled = true;
+    try {
+      const isPoints = category.value === 'points';
+      await sendContact({
+        name: value('name'),
+        email: value('email'),
+        category: category.value,
+        campaign: isPoints ? value('campaign') : '',
+        used_on: isPoints ? value('used_on') : '',
+        body: body.value,
+        agree,
+        website: field<HTMLInputElement>('website').value,
+      });
+      form.hidden = true;
+      document.getElementById('done')!.hidden = false;
+      window.scrollTo(0, 0);
+    } catch (err) {
+      // 送れなかったときは入力した内容を消さない
+      button.disabled = false;
+      if (err instanceof ApiError && err.status === 422) {
+        showErrors(Object.values(err.errors).flat());
+      } else if (err instanceof ApiError && err.status === 429) {
+        showErrors(['短い時間に何度も送信されたため、受け付けられませんでした。しばらくしてからお試しください。']);
+      } else {
+        showErrors(['送信できませんでした。時間をおいてもう一度お試しください。']);
+      }
+    }
+  });
+</script>
+
+<style>
+  .done {
+    text-align: center;
+  }
+  .done__title {
+    margin: 0 0 8px;
+    font-weight: 700;
+    font-size: 1.15rem;
+  }
+  .contact-form textarea {
+    font: inherit;
+    font-weight: 400;
+    padding: 10px 12px;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    background: #fff;
+    resize: vertical;
+  }
+  .contact-form textarea:focus {
+    outline: 2px solid var(--color-brand);
+    border-color: var(--color-brand);
+  }
+  .req,
+  .opt {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 0 6px;
+    border-radius: 4px;
+    font-size: 0.75rem;
+  }
+  .req {
+    background: var(--color-brand-strong);
+    color: #fff;
+  }
+  .opt {
+    background: var(--color-border);
+    color: var(--color-muted);
+  }
+  .hint {
+    font-weight: 400;
+    font-size: 0.8rem;
+    color: var(--color-muted);
+  }
+  .contact-points {
+    display: grid;
+    gap: 12px;
+    padding: 12px;
+    border-radius: 10px;
+    background: var(--color-brand-bg);
+  }
+  .contact-points[hidden] {
+    display: none;
+  }
+  .contact-check {
+    display: flex !important;
+    align-items: center;
+    gap: 10px;
+  }
+  .contact-check input {
+    width: 20px;
+    height: 20px;
+    accent-color: var(--color-brand-strong);
+  }
+  .contact-check a,
+  .contact-link {
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-color: var(--color-brand);
+    text-underline-offset: 3px;
+  }
+  /* ボット対策の欄は画面の外に出す（display:none だと無視するボットがいる） */
+  .contact-hp {
+    position: absolute;
+    left: -9999px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+</style>

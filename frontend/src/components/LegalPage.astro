@@ -1,0 +1,96 @@
+---
+// 規約類のページの共通の枠（画面仕様 S16）。本文は Markdown をそのまま HTML にして、文言は変えない
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { LEGAL_EFFECTIVE_DATE, fillLegal } from '../lib/legal';
+
+interface Props {
+  title: string;
+  /** Markdown ファイルの compiledContent()（HTML） */
+  html: string;
+  /** 最終更新日を出すか（運営者情報は規約ではないので出さない） */
+  showUpdated?: boolean;
+}
+
+const { title, html, showUpdated = true } = Astro.props;
+---
+
+<BaseLayout title={title}>
+  <section class="section">
+    <div class="container narrow">
+      <h1 class="section__title">{title}</h1>
+      {showUpdated && <p class="legal__updated">最終更新日：{LEGAL_EFFECTIVE_DATE}</p>}
+      <article class="legal" set:html={fillLegal(html)} />
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .legal__updated {
+    margin: -4px 0 16px;
+    color: var(--color-muted);
+    font-size: 0.85rem;
+  }
+
+  .legal {
+    font-size: 0.92rem;
+    line-height: 1.85;
+    overflow-wrap: anywhere;
+  }
+
+  .legal :global(h2) {
+    margin: 28px 0 8px;
+    font-size: 1.05rem;
+    padding-left: 10px;
+    border-left: 4px solid var(--color-brand);
+  }
+
+  .legal :global(h3) {
+    margin: 20px 0 6px;
+    font-size: 0.98rem;
+  }
+
+  .legal :global(p) {
+    margin: 8px 0;
+  }
+
+  .legal :global(ol),
+  .legal :global(ul) {
+    margin: 8px 0;
+    padding-left: 1.5em;
+  }
+
+  .legal :global(li) {
+    margin: 4px 0;
+  }
+
+  .legal :global(a) {
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-color: var(--color-brand);
+    text-underline-offset: 3px;
+  }
+
+  /* 表（外部送信先・運営者情報）は画面幅に収まらないとき横にスクロールさせる */
+  .legal :global(table) {
+    display: block;
+    overflow-x: auto;
+    width: 100%;
+    border-collapse: collapse;
+    margin: 12px 0;
+    font-size: 0.85rem;
+  }
+
+  .legal :global(th),
+  .legal :global(td) {
+    border: 1px solid var(--color-border);
+    padding: 8px;
+    vertical-align: top;
+    text-align: left;
+    min-width: 6em;
+  }
+
+  .legal :global(th) {
+    background: var(--color-brand-bg);
+    white-space: nowrap;
+  }
+</style>

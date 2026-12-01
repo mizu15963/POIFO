@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\BankAccountController;
 use App\Http\Controllers\Api\CampaignController;
+use App\Http\Controllers\Api\ContactController;
 use App\Http\Controllers\Api\EmailController;
 use App\Http\Controllers\Api\EventController;
 use App\Http\Controllers\Api\ExchangeMethodController;
@@ -28,6 +29,9 @@ Route::prefix('v1')->middleware('throttle:member-api')->group(function () {
     // 紹介URLのコードが使えるか（紹介ページ S26。総当たりを抑えるため IP 単位でも絞る）
     Route::get('/referral/codes/{code}', [ReferralController::class, 'check'])->middleware('throttle:referral-check');
 
+    // お問い合わせフォーム（ログインしなくても送れる。機能仕様 11.2）。同じ IP から1時間5回は ContactService で数える
+    Route::post('/contact', [ContactController::class, 'store'])->middleware('throttle:contact');
+
     // メールアドレスの確認リンク（メールアプリで開かれるので、ログインなしで受ける。総当たりを抑えるため IP 単位で絞る）
     Route::post('/email/verify', [EmailController::class, 'verify'])->middleware('throttle:email-verify');
 
@@ -39,6 +43,8 @@ Route::prefix('v1')->middleware('throttle:member-api')->group(function () {
         // メールアドレスの登録・確認メールの再送・受け取り設定（docs/specs/functional-spec.md 3.5）。
         // 確認メールの送信回数（1時間3回）は、実際に送るときだけ数える（EmailVerificationService）
         Route::post('/me/email', [EmailController::class, 'store']);
+        // 利用規約への同意（初回登録 S27。機能仕様 3.5）
+        Route::post('/me/terms', [MeController::class, 'agreeTerms'])->middleware('throttle:favorite-update');
         Route::post('/me/email/resend', [EmailController::class, 'resend']);
         Route::put('/me/email/settings', [EmailController::class, 'settings'])->middleware('throttle:favorite-update');
         // お知らせ一覧を開いた日時（未読の数を0にする）

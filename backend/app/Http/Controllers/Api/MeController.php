@@ -21,10 +21,13 @@ class MeController extends Controller
      *
      * uid は会員ID（問い合わせのときに伝えてもらう）。unread_news_count はお知らせの未読の数（ヘッダーのバッジ）。
      * email_registered が false の会員はメールアドレスが未登録（初回登録 S27 へ案内し、案件に進ませない。機能仕様 3.5）。
+     * terms_agreed が false の会員は、いまの版の利用規約に同意していない（同じく S27 へ案内する）。
+     * points_expire_on はポイントの有効期限の日（最後に確定ポイントを獲得した日から180日。利用可能ポイントが0なら null）。
      */
     public function show(Request $request, PointBalance $balance): JsonResponse
     {
         $user = $request->user();
+        $points = $balance->for($user);
 
         return response()->json([
             'data' => [
@@ -32,11 +35,35 @@ class MeController extends Controller
                 'display_name' => $user->display_name,
                 'avatar_url' => $user->avatar_url,
                 'registered_at' => $user->created_at?->toIso8601String(),
-                'points' => $balance->for($user),
+                'points' => $points,
+                'points_expire_on' => $points['available'] > 0 ? $user->pointsExpireOn()?->toDateString() : null,
+                'terms_agreed' => $user->hasAgreedCurrentTerms(),
                 'unread_news_count' => $user->unreadNewsCount(),
                 'line_friend_url' => config('poifo.line.official_friend_url'),
             ] + EmailController::present($user),
         ]);
+    }
+
+    /**
+     * 利用規約・プライバシーポリシーに同意する（初回登録 S27 の必須のチェック。機能仕様 3.5）。
+     *
+     * agree は「利用規約とプライバシーポリシーに同意し、日本国内に住む満18歳以上であることを確認しました」のチェック。
+     * 同意した日時といまの版を記録する。規約の版が上がったら、次のログインで S27 に同意だけが出る。
+     */
+    public function agreeTerms(Request $request): JsonResponse
+    {
+        $request->validate(['agree' => ['accepted']], [
+            'agree.accepted' => '利用規約とプライバシーポリシーへの同意と、日本国内に住む満18歳以上であることの確認が必要です。',
+        ]);
+
+        $user = $request->user();
+        $user->forceFill(['terms_agreed_at' => now(), 'terms_version' => (string) config('poifo.terms_version')])->save();
+
+        return response()->json(['data' => [
+            'terms_agreed' => true,
+            'terms_version' => $user->terms_version,
+            'terms_agreed_at' => $user->terms_agreed_at->toIso8601String(),
+        ]]);
     }
 
     /**

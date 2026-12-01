@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\WithdrawalRequest;
+use App\Services\Exchange\BankTransferSchedule;
 use App\Services\Exchange\ExchangeMethod;
 use App\Services\Exchange\ExchangeMethods;
 use App\Services\Points\PointBalance;
@@ -23,7 +24,9 @@ class WithdrawalController extends Controller
     /**
      * 交換申請の履歴（全交換先、新しい順に50件）。
      *
-     * meta の min_points・yen_per_point・has_bank_account は銀行振込の条件（交換先を分ける前からの項目）。
+     * meta の min_points・max_points・yen_per_point・has_bank_account は銀行振込の条件（交換先を分ける前からの項目）。
+     * payment_schedule は銀行振込の振込日程（月末締め・翌月末日から5営業日以内。手続き中の申請だけ）。
+     * meta.payment_schedule_now は、いま申請したときの振込日程（申請画面に出す）。
      */
     public function index(Request $request, PointBalance $balance, ExchangeMethods $methods): JsonResponse
     {
@@ -42,10 +45,13 @@ class WithdrawalController extends Controller
                 'status' => $r->status,
                 'created_at' => $r->created_at->toIso8601String(),
                 'paid_at' => $r->paid_at?->toIso8601String(),
+                'payment_schedule' => self::schedule($r),
             ]),
             'meta' => [
                 'available_points' => $balance->for($user)['available'],
                 'min_points' => $bank?->minPoints,
+                'max_points' => $bank?->maxPoints,
+                'payment_schedule_now' => BankTransferSchedule::forRequestedAt(now())['label'],
                 'yen_per_point' => $bank?->yenPerPoint,
                 'has_bank_account' => $user->bankAccount()->exists(),
             ],
@@ -77,6 +83,18 @@ class WithdrawalController extends Controller
             'points' => $withdrawal->points,
             'amount_yen' => $withdrawal->transferYen(),
             'status' => $withdrawal->status,
+            'payment_schedule' => self::schedule($withdrawal),
         ]], 201);
+    }
+
+    /** 銀行振込の手続き中の申請の振込日程（完了・取り消し・ほかの交換先は null） */
+    private static function schedule(WithdrawalRequest $r): ?string
+    {
+        if ($r->exchange_method !== ExchangeMethod::BANK_TRANSFER
+            || ! in_array($r->status, [WithdrawalRequest::STATUS_REQUESTED, WithdrawalRequest::STATUS_APPROVED], true)) {
+            return null;
+        }
+
+        return BankTransferSchedule::forRequestedAt($r->created_at)['label'];
     }
 }

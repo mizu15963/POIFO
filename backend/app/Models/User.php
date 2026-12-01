@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Services\Points\PointExpiry;
+use Carbon\CarbonInterface;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -50,6 +52,8 @@ class User extends Authenticatable
             'referral_disabled_at' => 'datetime',
             'email_verified_at' => 'datetime',
             'email_marketing_opt_in' => 'boolean',
+            'terms_agreed_at' => 'datetime',
+            'last_point_earned_at' => 'datetime',
         ];
     }
 
@@ -65,6 +69,30 @@ class User extends Authenticatable
     public function hasRegisteredEmail(): bool
     {
         return $this->email !== null || $this->emailVerifications()->exists();
+    }
+
+    /** いまの版の利用規約・プライバシーポリシーに同意しているか（機能仕様 3.5。版を上げたら同意を取り直す） */
+    public function hasAgreedCurrentTerms(): bool
+    {
+        return $this->terms_agreed_at !== null && $this->terms_version === (string) config('poifo.terms_version');
+    }
+
+    /**
+     * 初回登録（S27）に案内する会員か。メールアドレスが未登録か、いまの版の規約に同意していない。
+     * この会員は案件に進めない（/go/{id} で S27 へ移す）
+     */
+    public function needsWelcome(): bool
+    {
+        return ! $this->hasRegisteredEmail() || ! $this->hasAgreedCurrentTerms();
+    }
+
+    /**
+     * ポイントの有効期限の日（機能仕様 5.3。最後に確定ポイントを獲得した日から180日）。
+     * この日の終わりまで使え、次の日の失効処理で失効する。獲得したことがなければ null
+     */
+    public function pointsExpireOn(): ?CarbonInterface
+    {
+        return $this->last_point_earned_at?->copy()->startOfDay()->addDays(PointExpiry::VALID_DAYS);
     }
 
     /** メールアドレスを確認済みか（換金の申請に必要） */

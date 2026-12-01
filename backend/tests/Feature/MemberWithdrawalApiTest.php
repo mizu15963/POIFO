@@ -6,6 +6,7 @@ use App\Models\BankAccount;
 use App\Models\PointTransaction;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 class MemberWithdrawalApiTest extends TestCase
@@ -80,6 +81,30 @@ class MemberWithdrawalApiTest extends TestCase
             ->assertJsonPath('data.0.status', 'requested')
             ->assertJsonPath('meta.available_points', 500)
             ->assertJsonPath('meta.has_bank_account', true);
+    }
+
+    public function test_withdrawal_is_up_to_100000_points_and_shows_payment_schedule(): void
+    {
+        Carbon::setTestNow('2027-01-15 10:00:00');
+        $user = User::factory()->create();
+        PointTransaction::create(['user_id' => $user->id, 'type' => 'conversion', 'status' => 'confirmed', 'points' => 150000]);
+        BankAccount::register($user, $this->bank);
+
+        // 1回の上限は利用規約13条の 100,000P
+        $this->actingAs($user)->asApiHost()->postJson('/v1/me/withdrawals', ['points' => 100001])
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.points.0', '1回に申請できるのは 100,000 ポイントまでです。');
+
+        // 月末締め・翌月末日から5営業日以内
+        $this->actingAs($user)->asApiHost()->postJson('/v1/me/withdrawals', ['points' => 100000])
+            ->assertCreated()
+            ->assertJsonPath('data.payment_schedule', '2027年1月末締め・2027年2月28日から5営業日以内にお振込み');
+
+        $this->actingAs($user)->asApiHost()->getJson('/v1/me/withdrawals')
+            ->assertOk()
+            ->assertJsonPath('data.0.payment_schedule', '2027年1月末締め・2027年2月28日から5営業日以内にお振込み')
+            ->assertJsonPath('meta.max_points', 100000)
+            ->assertJsonPath('meta.payment_schedule_now', '2027年1月末締め・2027年2月28日から5営業日以内にお振込み');
     }
 
     public function test_withdrawal_errors_are_returned_as_validation_errors(): void
