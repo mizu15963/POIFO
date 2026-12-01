@@ -53,7 +53,15 @@ class ContactTest extends TestCase
 
             return $mail->hasTo('support@poifo.test') && $mail->hasReplyTo('taro@example.com');
         });
-        Mail::assertQueued(ContactCopyMail::class, fn (ContactCopyMail $mail) => $mail->hasTo('taro@example.com'));
+        // 送った人への知らせは定型文だけ（入力した名前・本文・案件名は載せない。他人宛ての宣伝メールの中継に使われないように）
+        Mail::assertQueued(ContactCopyMail::class, function (ContactCopyMail $mail) {
+            $mail->assertSeeInText('お問い合わせを受け付けました');
+            $mail->assertDontSeeInText('山田');
+            $mail->assertDontSeeInText('ポイントがつきません');
+            $mail->assertDontSeeInText('テスト案件');
+
+            return $mail->hasTo('taro@example.com');
+        });
     }
 
     public function test_logged_in_member_uid_is_added(): void

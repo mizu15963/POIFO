@@ -14,7 +14,7 @@ use Throwable;
  * お問い合わせフォーム（機能仕様 11.2）。内容は運営のアドレスにメールで届け、DB には保存しない。
  *
  * - 運営宛ては同期で送る（送れなかったら画面にエラーを出し、入力した内容を消さないため）
- * - 送った人への控えはキューで送る（運営宛てが届いていれば、控えが遅れても問い合わせは受け付けられている）
+ * - 送った人への受付の知らせはキューで送る。内容の写しは付けない（任意のアドレスに送れるので、迷惑メールの中継に使われないように）
  */
 class ContactService
 {
@@ -75,6 +75,7 @@ class ContactService
             throw new ContactException('送信できませんでした。時間をおいてもう一度お試しください。');
         }
 
-        Mail::to($input['email'])->queue(new ContactCopyMail($data));
+        // 受付の知らせは定型文だけ（入力内容を載せると、他人のアドレス宛ての宣伝メールの中継に使われる）
+        Mail::to($input['email'])->queue(new ContactCopyMail);
     }
 }

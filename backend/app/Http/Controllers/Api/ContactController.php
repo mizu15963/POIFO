@@ -19,7 +19,7 @@ class ContactController extends Controller
     public function __construct(private ContactService $contact) {}
 
     /**
-     * お問い合わせを送る。内容は運営のメールアドレスに届き、送った人には控えのメールが届く。
+     * お問い合わせを送る。内容は運営のメールアドレスに届き、送った人には受付の知らせ（入力内容は載せない定型文）が届く。
      *
      * ログイン中なら会員ID・登録日をメールに自動で付ける。同じ IP から1時間5回まで。
      * website は画面に見えない入力欄（ボット対策）で、値が入っていたら送ったことにして何もしない。
