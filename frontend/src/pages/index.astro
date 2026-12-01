@@ -14,11 +14,11 @@ import { LINE_LOGIN_URL, LINE_OFFICIAL_URL } from '../lib/config';
 // 案件メニューの画像（section-category-menu）の中で、5行それぞれのカードがある位置（画像の高さに対する %）。
 // 画像を差し替えたら測り直す（brand/redesign/README.md）
 const MENU_ROWS = [
-  [3.0, 16.6],
-  [23.1, 16.2],
-  [42.7, 16.5],
-  [62.2, 16.3],
-  [81.8, 15.4],
+  [1.8, 17.6],
+  [21.4, 17.7],
+  [41.1, 17.6],
+  [60.8, 17.6],
+  [80.6, 17.5],
 ];
 ---
 
@@ -35,7 +35,7 @@ const MENU_ROWS = [
     </div>
   </section>
 
-  <!-- ① ファーストビュー: キービジュアル → 主ボタン → チップ3つ。のぞき込むポイフォックスをキービジュアルの下の縁に乗せる -->
+  <!-- ① ファーストビュー: キービジュアル → 主ボタン → チップ3つ。のぞき込むポイフォックスは高画質版（2026-12-01）の KV に描き込まれているので重ねない -->
   <section class="hero" data-show="guest">
     <h1 class="sr-only">ひとりじゃない、あたらしいポイ活。</h1>
     <div class="hero__kv">
@@ -44,7 +44,6 @@ const MENU_ROWS = [
         alt="ひとりじゃない、あたらしいポイ活。ポイントを貯める楽しさに、相談できる安心と、みんなで取り組むワクワクを。LINEで相談できる。みんなでポイ活。月末締め・翌月まとめ払い。"
         eager
       />
-      <Mascot pose="peek" width={132} eager class="peek peek--kv" />
     </div>
     <div class="container hero__inner">
       <a class="btn btn--line hero__btn" href={LINE_LOGIN_URL}>LINEで無料で始める</a>
@@ -339,19 +338,7 @@ const MENU_ROWS = [
   .member-top .important-news {
     margin-bottom: 0;
   }
-  /* ファーストビュー: キービジュアル（白地）の下に、淡いアクアの帯で主ボタンとチップを置く。
-     帯の上の縁に、のぞき込むポイフォックス（下端が手で切れた絵）の手を乗せる */
-  .hero__kv {
-    position: relative;
-  }
-  .hero__kv :global(.peek--kv) {
-    position: absolute;
-    left: 50%;
-    bottom: 0;
-    width: 28%;
-    height: auto;
-    transform: translateX(-50%);
-  }
+  /* ファーストビュー: キービジュアル（下端中央にのぞき込むポイフォックス入り）の下に、淡いアクアの帯で主ボタンとチップを置く */
   .hero__inner {
     padding-top: 20px;
     padding-bottom: 24px;
@@ -388,8 +375,8 @@ const MENU_ROWS = [
   }
   .campaign-menu li {
     position: absolute;
-    left: 3.7%;
-    width: 92.5%;
+    left: 3.3%;
+    width: 93.3%;
   }
   .campaign-menu a {
     display: block;
