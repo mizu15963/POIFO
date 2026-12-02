@@ -41,7 +41,7 @@ class ContactTest extends TestCase
 
     public function test_guest_can_send_and_mail_goes_to_operator_with_reply_to_and_copy(): void
     {
-        $this->send(['category' => 'account', 'symptom' => 'lost_line', 'line_name' => 'たろう'])->assertOk()->assertJsonPath('data.sent', true);
+        $this->send(['category' => 'account', 'symptom' => 'lost_line', 'name' => 'たろう'])->assertOk()->assertJsonPath('data.sent', true);
 
         Mail::assertSent(ContactMail::class, function (ContactMail $mail) {
             $mail->assertHasSubject('【ポイフォ】お問い合わせ（アカウント・ログインについて）');
@@ -49,7 +49,6 @@ class ContactTest extends TestCase
             $mail->assertSeeInText('<確認> & お願いします');
             // 選択肢はコードではなく名前で載せる
             $mail->assertSeeInText('機種変更などで LINE を引き継げなかった');
-            $mail->assertSeeInText('たろう');
             $mail->assertSeeInText('ログインせずに送信');
 
             return $mail->hasTo('support@poifo.test') && $mail->hasReplyTo('taro@example.com');
@@ -72,7 +71,7 @@ class ContactTest extends TestCase
         $this->actingAs($user)->send([
             'category' => 'points', 'campaign' => 'テスト案件', 'used_on' => '2026-11-30', 'situation' => 'pending',
             // ほかの種類の項目は受け取らない
-            'line_name' => '無視される',
+            'symptom' => 'other', 'friend_joined' => '無視される',
         ])->assertOk();
 
         Mail::assertSent(ContactMail::class, function (ContactMail $mail) use ($user) {

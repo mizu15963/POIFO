@@ -60,12 +60,11 @@ class ContactService
             'label' => 'アカウント・ログインについて',
             'login' => false,
             'fields' => [
-                'symptom' => ['label' => '症状', 'rules' => ['required'], 'options' => [
+                'symptom' => ['label' => 'お困りの内容', 'rules' => ['required'], 'options' => [
                     'cannot_login' => 'ログインできない',
                     'lost_line' => '機種変更などで LINE を引き継げなかった',
                     'other' => 'その他',
                 ]],
-                'line_name' => ['label' => 'LINE の表示名', 'rules' => ['nullable', 'string', 'max:50']],
             ],
         ],
         'privacy' => [
