@@ -315,12 +315,14 @@ export type ContactInput = {
   name: string;
   email: string;
   category: string;
-  campaign?: string;
-  used_on?: string;
   body: string;
+  /** よくある質問・注意事項を確認した */
+  confirm_help: boolean;
   agree: boolean;
   /** 画面に見えない欄（ボット対策）。人が送るときは空 */
   website: string;
+  /** 種類ごとの項目（src/lib/contact.ts） */
+  [field: string]: string | number | boolean | null;
 };
 
 /** お問い合わせを送る（ログインしていなくても送れる） */
