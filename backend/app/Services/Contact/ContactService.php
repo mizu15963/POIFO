@@ -60,7 +60,7 @@ class ContactService
             'label' => 'アカウント・ログインについて',
             'login' => false,
             'fields' => [
-                'symptom' => ['label' => 'お困りの内容', 'rules' => ['required'], 'options' => [
+                'symptom' => ['label' => 'お困りごと', 'rules' => ['required'], 'options' => [
                     'cannot_login' => 'ログインできない',
                     'lost_line' => '機種変更などで LINE を引き継げなかった',
                     'other' => 'その他',
@@ -177,6 +177,6 @@ class ContactService
         }
 
         // 受付の知らせは定型文だけ（入力内容を載せると、他人のアドレス宛ての宣伝メールの中継に使われる）
-        Mail::to($input['email'])->queue(new ContactCopyMail);
+        Mail::to($input['email'])->queue(new ContactCopyMail($category['label'], now()->format('Y年n月j日 H:i')));
     }
 }

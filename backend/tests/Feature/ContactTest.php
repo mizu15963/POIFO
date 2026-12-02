@@ -56,6 +56,11 @@ class ContactTest extends TestCase
         // 送った人への知らせは定型文だけ（入力した名前・本文・案件名は載せない。他人宛ての宣伝メールの中継に使われないように）
         Mail::assertQueued(ContactCopyMail::class, function (ContactCopyMail $mail) {
             $mail->assertSeeInText('お問い合わせを受け付けました');
+            // 受付日時と種類（選択肢の名前）は載せる。署名は運営事務局
+            $mail->assertSeeInText('アカウント・ログインについて');
+            $mail->assertSeeInText('ポイフォ運営事務局');
+            $mail->assertSeeInText('https://poifo.test/contact/');
+            $mail->assertDontSeeInText('セキュリティのため');
             $mail->assertDontSeeInText('山田');
             $mail->assertDontSeeInText('ポイントがつきません');
             $mail->assertDontSeeInText('たろう');

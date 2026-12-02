@@ -22,7 +22,7 @@ class ContactController extends Controller
      * お問い合わせを送る。内容は運営のメールアドレスに届き、送った人には受付の知らせ（入力内容は載せない定型文）が届く。
      *
      * category ごとに追加の項目を聞く（points: campaign・used_on・situation、exchange: requested_on・requested_points、
-     * referral: friend_joined、account: symptom（お困りの内容）、privacy: request_type・is_member）。
+     * referral: friend_joined、account: symptom（お困りごと）、privacy: request_type・is_member）。
      * points・exchange・referral はログインが必要（未ログインなら category のエラー）。confirm_help は「ヘルプを確認しました」のチェック。
      * ログイン中なら会員ID・登録日をメールに自動で付ける。同じ IP から1時間5回まで。
      * website は画面に見えない入力欄（ボット対策）で、値が入っていたら送ったことにして何もしない。

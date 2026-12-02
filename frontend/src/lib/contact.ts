@@ -62,7 +62,7 @@ export const CONTACT_CATEGORIES: ContactCategory[] = [
     fields: [
       {
         key: 'symptom',
-        label: 'お困りの内容',
+        label: 'お困りごと',
         required: true,
         type: 'select',
         options: [
