@@ -102,16 +102,17 @@ S01 のファーストビューは 2026-11-27 のデザイン更新で `kv-hitor
 - 2026-11-27 yamada さん: キービジュアル以外の追加画像は、左上・左下・右下の波模様はいらない → 共有フォルダ `brand/redesign/no-wave/`（波を背景色で塗りつぶした版）を使う
 - 書き出しは共有フォルダ `brand/redesign/convert.py`（幅960px＝480px表示の2倍の WebP。セクション画像は上下の余白を詰める）
 - 2026-12-01 先方から高画質版（清書版、2244×2804）が届き、`brand/redesign/hq/original/` に差し替えた。KV 以外は最初から波がない。書き出しは `brand/redesign/convert_hq.py`（上下の余白は白以外の範囲から原寸 40px を残して詰める）。KV の下端中央にポイフォックスが描き込まれたので、KV に重ねていた `peek` は外した
+- 2026-12-03 アイコン清書版（`brand/redesign/hq-icons/original/`、アイコンを塗りのある絵に描き直した版）に差し替えた。書き出しは `convert_hq.py <redesign> <images> hq-icons/original`。「ポイントの貯め方」STEP3 のアイコンはポイフォックス（画像の一部なので、1画面1体の数には入れない扱い）
 
 | サイトのファイル | 元の画像 | S01 の場所 |
 | --- | --- | --- |
-| `visuals/kv-hitori-janai.webp` | `hq/original/kv-hitori-janai.png`（波あり、そのまま） | ファーストビュー |
-| `visuals/section-category-menu.webp` | `hq/original/section-category-menu.png` | 案件メニュー5行（画像の上に行ごとの透明なリンクを重ねる。行の位置は `src/pages/index.astro` の `MENU_ROWS` に % で持つので、画像を差し替えたら測り直す） |
-| `visuals/section-minna-de-poikatsu.webp` | `hq/original/section-minna-de-poikatsu.png` | みんなでポイ活（2026-11-29 のトップ第2版から使っていない） |
-| `visuals/section-staff-consult.webp` | `hq/original/section-staff-consult.png` | 担当スタッフに相談 |
-| `visuals/section-features.webp` | `hq/original/section-features.png` | ポイフォの特徴 |
-| `visuals/section-how-to-earn.webp` | `hq/original/section-how-to-earn.png` | ポイントの貯め方 |
-| `visuals/section-how-points-work.webp` | `hq/original/section-how-points-work.png` | ポイントがもらえるしくみ |
+| `visuals/kv-hitori-janai.webp` | `hq-icons/original/kv-hitori-janai.png`（波あり、そのまま） | ファーストビュー |
+| `visuals/section-category-menu.webp` | `hq-icons/original/section-category-menu.png` | 案件メニュー5行（画像の上に行ごとの透明なリンクを重ねる。行の位置は `src/pages/index.astro` の `MENU_ROWS` に % で持つので、画像を差し替えたら測り直す） |
+| `visuals/section-minna-de-poikatsu.webp` | `hq-icons/original/section-minna-de-poikatsu.png` | みんなでポイ活（2026-11-29 のトップ第2版から使っていない） |
+| `visuals/section-staff-consult.webp` | `hq-icons/original/section-staff-consult.png` | 担当スタッフに相談 |
+| `visuals/section-features.webp` | `hq-icons/original/section-features.png` | ポイフォの特徴 |
+| `visuals/section-how-to-earn.webp` | `hq-icons/original/section-how-to-earn.png` | ポイントの貯め方 |
+| `visuals/section-how-points-work.webp` | `hq-icons/original/section-how-points-work.png` | ポイントがもらえるしくみ |
 | `mascot/poifox-peek.webp` | `brand/mascot/original/poifox-peek.png` | ページの一番下 |
 
 - `section-point-usage.png`（貯めたポイントの使い道）は使わない（2026-11-27 yamada さん。トップから外した）
