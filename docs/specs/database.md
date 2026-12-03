@@ -82,6 +82,7 @@ erDiagram
 | `email` | VARCHAR(255) | ○ | | 連絡用メールアドレス（確認済みのもの。機能仕様 3.5）。確認済みのものの中で一意。退会で消す |
 | `email_verified_at` | TIMESTAMP | ○ | | メールアドレスを確認した日時 |
 | `email_marketing_opt_in` | TINYINT(1) | | 0 | お得情報のメールを受け取る |
+| `email_conversion_notice` | TINYINT(1) | | 1 | 成果のお知らせメールを受け取る（機能仕様 6.4） |
 | `terms_agreed_at` | TIMESTAMP | ○ | | 利用規約・プライバシーポリシーに同意した日時（機能仕様 3.5） |
 | `terms_version` | VARCHAR(16) | ○ | | 同意した規約の版（例 `1.0`。いまの版は `config/poifo.php` の `terms_version`） |
 | `last_point_earned_at` | TIMESTAMP | ○ | | 最後に確定ポイントを獲得した日時。有効期限（＋180日）の計算に使う（機能仕様 5.3）。台帳の行が確定したときに `PointTransaction` のイベントで進める |
@@ -221,6 +222,7 @@ GF Rewards の案件連携 API から15分ごとに取り込む。運営の表�
 | `cv_at` | TIMESTAMP | ○ | | 成果の発生日時 |
 | `authenticated_at` | TIMESTAMP | ○ | | 承認・否認された日時 |
 | `last_payload` | JSON | | | 最後に受けた通知の内容 |
+| `notified_status` | VARCHAR(16) | ○ | | 会員に成果のお知らせメールを送った最後の状態（機能仕様 6.4。同じ状態で二度送らない）。NULL なら未送信 |
 
 インデックス: `provider` + `cv_id`（一意。二重付与を防ぐ）、`hold_reason`
 
