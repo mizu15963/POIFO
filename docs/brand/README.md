@@ -124,7 +124,7 @@ S01 のファーストビューは 2026-11-27 のデザイン更新で `kv-hitor
 
 | サイトのファイル | 元の画像 | 使う場所 |
 | --- | --- | --- |
-| `visuals/member-support.webp` | `member-top/05-support-faq.png` のスマホ・吹き出し・人々 | 担当スタッフに相談の右 |
+| `visuals/member-support.webp` | `member-top/hq/poifo-support-final.webp`（2026-12-03 納品の高画質版、透過。前は `member-top/05-support-faq.png` から切り出し） | 担当スタッフに相談の右 |
 
 - 切り出しは共有フォルダ `brand/redesign/member_cut.py`（縁につながる白〜淡い水色を透明にする）。人々の後ろの淡い水色の丸も透明になる
 - カテゴリのアイコンは見本に寄せた線のアイコンを `src/lib/category-icon.ts` に SVG で持つ
