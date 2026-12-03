@@ -36,8 +36,9 @@ import BaseLayout from '../../../layouts/BaseLayout.astro';
               <p id="email-error" class="field-error" role="alert" hidden></p>
               <button class="btn email-btn" type="submit">確認メールを送る</button>
             </form>
+            <label class="email-optin"><input type="checkbox" id="email-notice" disabled /><span>成果のお知らせをメールで受け取る</span></label>
             <label class="email-optin"><input type="checkbox" id="email-optin" disabled /><span>お得な情報をメールで受け取る</span></label>
-            <small>ポイント交換の受付・振込の連絡や、重要なお知らせに使います。ログインはLINEのままです。</small>
+            <small>ポイント交換の受付・振込の連絡や、重要なお知らせに使います。成果のお知らせは、ポイントが判定中・確定・否認になったときに届きます。ログインはLINEのままです。</small>
           </dd>
         </div>
         <div>
@@ -94,6 +95,7 @@ import BaseLayout from '../../../layouts/BaseLayout.astro';
   const emailInput = document.getElementById('email-input') as HTMLInputElement;
   const emailError = document.getElementById('email-error')!;
   const optin = document.getElementById('email-optin') as HTMLInputElement;
+  const notice = document.getElementById('email-notice') as HTMLInputElement;
 
   const showMessage = (text: string) => {
     message.textContent = text;
@@ -127,6 +129,8 @@ import BaseLayout from '../../../layouts/BaseLayout.astro';
     change.hidden = !state.email_registered;
     optin.checked = state.email_marketing_opt_in;
     optin.disabled = false;
+    notice.checked = state.email_conversion_notice;
+    notice.disabled = false;
   }
 
   change.addEventListener('click', () => {
@@ -172,10 +176,20 @@ import BaseLayout from '../../../layouts/BaseLayout.astro';
   optin.addEventListener('change', async () => {
     optin.disabled = true;
     try {
-      renderEmail(await saveEmailSettings(optin.checked));
+      renderEmail(await saveEmailSettings({ marketing_opt_in: optin.checked }));
     } catch {
       optin.checked = !optin.checked;
       optin.disabled = false;
+    }
+  });
+
+  notice.addEventListener('change', async () => {
+    notice.disabled = true;
+    try {
+      renderEmail(await saveEmailSettings({ conversion_notice: notice.checked }));
+    } catch {
+      notice.checked = !notice.checked;
+      notice.disabled = false;
     }
   });
 </script>

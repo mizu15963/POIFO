@@ -60,12 +60,27 @@ class EmailController extends Controller
         return response()->json(['data' => self::present($request->user()->refresh())]);
     }
 
-    /** メールの受け取りの設定（お得情報のメールを受け取るか。既定は受け取らない） */
+    /**
+     * メールの受け取りの設定。送った項目だけ変える（どちらか1つは必須）。
+     *
+     * - marketing_opt_in: お得情報のメールを受け取るか（既定は受け取らない）
+     * - conversion_notice: 成果のお知らせメール（判定中・確定・否認）を受け取るか（既定は受け取る。機能仕様 6.4）
+     */
     public function settings(Request $request): JsonResponse
     {
-        $data = $request->validate(['marketing_opt_in' => ['required', 'boolean']]);
+        $data = $request->validate([
+            'marketing_opt_in' => ['required_without:conversion_notice', 'boolean'],
+            'conversion_notice' => ['required_without:marketing_opt_in', 'boolean'],
+        ]);
         $user = $request->user();
-        $user->forceFill(['email_marketing_opt_in' => (bool) $data['marketing_opt_in']])->save();
+
+        if (array_key_exists('marketing_opt_in', $data)) {
+            $user->email_marketing_opt_in = (bool) $data['marketing_opt_in'];
+        }
+        if (array_key_exists('conversion_notice', $data)) {
+            $user->email_conversion_notice = (bool) $data['conversion_notice'];
+        }
+        $user->save();
 
         return response()->json(['data' => self::present($user)]);
     }
@@ -92,7 +107,7 @@ class EmailController extends Controller
     /**
      * GET /v1/me にも入れるメールアドレスの状態。
      *
-     * @return array{email: ?string, email_verified: bool, pending_email: ?string, email_registered: bool, email_marketing_opt_in: bool}
+     * @return array{email: ?string, email_verified: bool, pending_email: ?string, email_registered: bool, email_marketing_opt_in: bool, email_conversion_notice: bool}
      */
     public static function present(User $user): array
     {
@@ -107,6 +122,8 @@ class EmailController extends Controller
             // false なら初回登録（S27）へ案内し、案件に進ませない
             'email_registered' => $user->email !== null || $pending !== null,
             'email_marketing_opt_in' => (bool) $user->email_marketing_opt_in,
+            // 成果のお知らせメールを受け取るか（機能仕様 6.4）。未設定の行は既定のオンとして返す
+            'email_conversion_notice' => (bool) ($user->email_conversion_notice ?? true),
         ];
     }
 }

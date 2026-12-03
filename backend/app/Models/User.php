@@ -52,6 +52,7 @@ class User extends Authenticatable
             'referral_disabled_at' => 'datetime',
             'email_verified_at' => 'datetime',
             'email_marketing_opt_in' => 'boolean',
+            'email_conversion_notice' => 'boolean',
             'terms_agreed_at' => 'datetime',
             'last_point_earned_at' => 'datetime',
         ];
