@@ -31,6 +31,8 @@ export type EmailState = {
   /** false なら未登録。初回登録（/welcome/）へ案内し、案件に進ませない */
   email_registered: boolean;
   email_marketing_opt_in: boolean;
+  /** 成果のお知らせメール（判定中・確定・否認）を受け取るか。既定はオン */
+  email_conversion_notice: boolean;
 };
 
 export type CampaignSummary = {
@@ -335,8 +337,9 @@ export async function resendEmailVerification(): Promise<EmailState> {
   return (await request<{ data: EmailState }>('/v1/me/email/resend', await withCsrf({ method: 'POST' }))).data;
 }
 
-export async function saveEmailSettings(marketingOptIn: boolean): Promise<EmailState> {
-  const init = await withCsrf({ method: 'PUT', body: JSON.stringify({ marketing_opt_in: marketingOptIn }), headers: { 'Content-Type': 'application/json' } });
+/** メールの受け取りの設定。渡した項目だけ変える */
+export async function saveEmailSettings(settings: { marketing_opt_in?: boolean; conversion_notice?: boolean }): Promise<EmailState> {
+  const init = await withCsrf({ method: 'PUT', body: JSON.stringify(settings), headers: { 'Content-Type': 'application/json' } });
   return (await request<{ data: EmailState }>('/v1/me/email/settings', init)).data;
 }
 

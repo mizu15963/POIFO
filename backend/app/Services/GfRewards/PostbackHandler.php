@@ -2,6 +2,7 @@
 
 namespace App\Services\GfRewards;
 
+use App\Jobs\SendConversionNotice;
 use App\Models\Campaign;
 use App\Models\Conversion;
 use App\Models\PointTransaction;
@@ -141,6 +142,7 @@ class PostbackHandler
             $this->syncPointTransaction($conversion, $user);
             // 紹介した人への紹介報酬も、成果の台帳と同じ状態にそろえる（機能仕様 15.3）
             $this->referrals->syncForConversion($conversion);
+            $this->queueNotice($conversion);
 
             if ($conversion->isHeld()) {
                 return ['result' => 'held', 'response' => self::RESPONSE_NOT_GRANTED, 'hold_reason' => $conversion->hold_reason];
@@ -188,6 +190,8 @@ class PostbackHandler
             $conversion->forceFill(['hold_reason' => null])->save();
             $this->syncPointTransaction($conversion, $user);
             $this->referrals->syncForConversion($conversion);
+            // 保留中は送っていないので、解除した時点の状態で送る（機能仕様 6.4）
+            $this->queueNotice($conversion);
 
             return [
                 'conversion' => $conversion,
@@ -256,6 +260,17 @@ class PostbackHandler
         $limit = $action['incentive_cost_limit'] ?? null;
 
         return [$limit !== null && $points * $denominator > (int) $limit * $numerator ? 'amount_over_limit' : null, null];
+    }
+
+    /**
+     * 会員への成果のお知らせメール（機能仕様 6.4）をキューに入れる。台帳の記録がコミットされてから動かし、
+     * メールの失敗で ASP への応答や台帳を変えない。送るかどうか（保留・0ポイント・送信済みなど）はジョブが決める。
+     */
+    private function queueNotice(Conversion $conversion): void
+    {
+        if (SendConversionNotice::shouldNotify($conversion)) {
+            SendConversionNotice::dispatch($conversion->id)->afterCommit();
+        }
     }
 
     private function syncPointTransaction(Conversion $conversion, User $user): void
