@@ -222,7 +222,7 @@ cron に `* * * * * cd /var/www/poifo/current && php artisan schedule:run >> /de
 1. 1台目と同じ手順でサーバを作る。デプロイエージェント・cron（`schedule:run`）・`queue:work` も同じ設定で入れる
 2. `.env` は **`APP_KEY` を含めて全台同じ**にする（口座番号などの暗号化とセッションに使う。違うと復号できない）
 3. cron と `queue:work` は全台で動かしてよい（スケジュールのタスクは `onOneServer()` で1台だけが実行する）
-4. マイグレーションは同時に1台だけが実行するようにする（`php artisan migrate --force --isolated`。共有 DB のロックで2台目以降は待たずに抜ける）
+4. マイグレーションは同時に1台だけが実行するようにする（`php artisan migrate --force --isolated`。共有 DB のロックで2台目以降は待たずに抜ける）。マイグレーションの書き方のルール（適用済みのファイルは書き換えない等）は [AGENTS.md](AGENTS.md) の「DB マイグレーション」
 5. ロードバランサを CloudFront と API サーバの間に入れ、`origin.<domain>` をロードバランサに向ける。オリジン確認ヘッダー（`X-Origin-Verify`）・`x-poifo-viewer-host`・`x-poifo-viewer-ip` はそのまま各サーバへ渡す
 6. ログは各サーバの `storage/logs` に出る。台数が増えたら CloudWatch Logs などに集める
 
