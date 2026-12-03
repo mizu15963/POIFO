@@ -29,6 +29,7 @@ class ConversionNoticeTest extends TestCase
             'external_id' => 'gfr1',
             'name' => 'テスト案件',
             'click_url' => 'https://example.com/click',
+            'external_status' => 'started',
             'conversion_actions' => [
                 ['conversion_action_id' => 'gfr100', 'incentive' => ['amount' => 300]],
                 ['conversion_action_id' => 'gfr000', 'incentive' => ['amount' => 0]],
@@ -83,6 +84,7 @@ class ConversionNoticeTest extends TestCase
             $mail->assertSeeInText('判定中のポイントは交換に使えません');
             $mail->assertSeeInText('2026年11月20日 10:00');
             $mail->assertSeeInText('/mypage/points/');
+            $mail->assertSeeInText('/campaigns/detail/?id='.Campaign::first()->id);
             $mail->assertSeeInText('ポイフォ運営事務局');
 
             return $mail->hasTo('member@example.com')
@@ -111,12 +113,15 @@ class ConversionNoticeTest extends TestCase
     {
         $user = User::factory()->create();
 
+        Campaign::first()->update(['is_hidden' => true]);
         $this->send($this->params($user, ['cv_status' => 2, 'campaign_name' => 'A&B "ゲーム"']))->assertOk();
 
         Mail::assertSent(ConversionNoticeMail::class, function (ConversionNoticeMail $mail) {
             $mail->assertSeeInText('広告主が否認しました');
             // テキストメールなので、案件名の記号を HTML エスケープしない
             $mail->assertSeeInText('A&B "ゲーム"', false);
+            // 掲載が終わった案件はリンクを出さない
+            $mail->assertDontSeeInText('/campaigns/detail/');
 
             return $mail->envelope()->subject === '【ポイフォ】ポイントが否認されました';
         });

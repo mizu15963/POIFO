@@ -31,6 +31,11 @@
 {{ $occurredAt }}
 @endif
 
+@if ($campaignUrl)
+■ 案件の詳細（成果条件・却下条件）
+{{ $campaignUrl }}
+
+@endif
 @if ($status === 'pending')
 広告主の確認が終わると確定します。判定中のポイントは交換に使えません。
 @elseif ($status === 'rejected')

@@ -2,6 +2,7 @@
 
 namespace App\Mail;
 
+use App\Models\Campaign;
 use App\Models\Conversion;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
@@ -38,6 +39,9 @@ class ConversionNoticeMail extends Mailable
 
     public ?string $occurredAt;
 
+    /** 案件詳細ページ（成果条件・却下条件はそこで見てもらう）。掲載が終わった案件は null でリンクを出さない */
+    public ?string $campaignUrl;
+
     public function __construct(Conversion $conversion)
     {
         $this->status = $conversion->status;
@@ -46,6 +50,12 @@ class ConversionNoticeMail extends Mailable
         $this->actionName = $conversion->cv_action_name ?: null;
         $this->points = (int) $conversion->points;
         $this->occurredAt = ($conversion->cv_at ?? $conversion->created_at)?->timezone(config('app.timezone'))->format('Y年n月j日 H:i');
+
+        $campaignId = $conversion->external_campaign_id === null ? null : Campaign::listed()
+            ->where('provider', $conversion->provider)
+            ->where('external_id', (string) $conversion->external_campaign_id)
+            ->value('id');
+        $this->campaignUrl = $campaignId ? config('poifo.front_url').'/campaigns/detail/?id='.$campaignId : null;
     }
 
     public function envelope(): Envelope
