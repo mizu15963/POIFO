@@ -111,10 +111,12 @@ class ConversionNoticeTest extends TestCase
     {
         $user = User::factory()->create();
 
-        $this->send($this->params($user, ['cv_status' => 2]))->assertOk();
+        $this->send($this->params($user, ['cv_status' => 2, 'campaign_name' => 'A&B "ゲーム"']))->assertOk();
 
         Mail::assertSent(ConversionNoticeMail::class, function (ConversionNoticeMail $mail) {
             $mail->assertSeeInText('広告主が否認しました');
+            // テキストメールなので、案件名の記号を HTML エスケープしない
+            $mail->assertSeeInText('A&B "ゲーム"', false);
 
             return $mail->envelope()->subject === '【ポイフォ】ポイントが否認されました';
         });

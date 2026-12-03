@@ -1,4 +1,4 @@
-{{-- 会員宛てのメールは、確認メール（email-verification）と同じ見出し・署名の形にそろえる --}}
+{{-- 会員宛てのメールは、確認メール（email-verification）と同じ見出し・署名の形にそろえる。テキストメールなので、ASP から来た案件名・成果地点名は HTML エスケープせずに出す（{!! !!}） --}}
 ━━━━━━━━━━━━━━━━━━━━
 　ポイントが{{ $statusLabel }}になりました
 ━━━━━━━━━━━━━━━━━━━━
@@ -13,11 +13,11 @@
 @endif
 
 ■ 案件名
-{{ $campaignName }}
+{!! $campaignName !!}
 @if ($actionName)
 
 ■ 成果地点
-{{ $actionName }}
+{!! $actionName !!}
 @endif
 
 ■ ポイント
