@@ -30,6 +30,7 @@ import Visual from '../../components/Visual.astro';
   import { bindFavoriteButtons } from '../../lib/favorite';
   import { campaignCard, emptyState, loadError } from '../../lib/render';
   import { campaignMenuFromSearch } from '../../lib/campaign-menu';
+  import { PRE_OPEN } from '../../lib/config';
 
   const list = document.getElementById('campaigns')!;
   const tabs = document.getElementById('categories')!;
@@ -53,7 +54,12 @@ import Visual from '../../components/Visual.astro';
   async function load() {
     try {
       const res = await fetchCampaigns({ page, perPage: 20, category: category || undefined, ...menu?.query });
-      const emptyText = menu ? `${menu.label}は準備中です。` : '現在掲載中の案件はありません。';
+      // プレオープン中は、案件が少ない・ゼロなのは「順次追加中」だからと伝える
+      const emptyText = PRE_OPEN
+        ? `プレオープン中のため、${menu ? menu.label : '案件'}は準備中です。正式オープンに向けて順次追加していきます。`
+        : menu
+          ? `${menu.label}は準備中です。`
+          : '現在掲載中の案件はありません。';
       if (page === 1) list.innerHTML = res.data.length ? '' : emptyState(emptyText, 'point');
       list.insertAdjacentHTML('beforeend', res.data.map((c) => campaignCard(c)).join(''));
       more.hidden = res.meta.current_page >= res.meta.last_page;

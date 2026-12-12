@@ -1,0 +1,74 @@
+---
+// トップに出すプレオープンの案内（キービジュアルはそのまま、その下に置く）。PRE_OPEN（src/lib/config.ts）が false なら何も出さない。
+// compact はログイン中のトップ用（説明を短く）
+import { PRE_OPEN } from '../lib/config';
+
+interface Props {
+  compact?: boolean;
+}
+const { compact = false } = Astro.props;
+---
+
+{
+  PRE_OPEN && (
+    <aside class:list={['preopen', { 'preopen--compact': compact }]} aria-label="プレオープンのお知らせ">
+      <p class="preopen__label">PRE OPEN</p>
+      <p class="preopen__title">ポイフォは、ただいまプレオープン中です</p>
+      {compact ? (
+        <p class="preopen__text">案件や機能は、正式オープンに向けて順次追加していきます。</p>
+      ) : (
+        <p class="preopen__text">
+          会員登録や案件のご利用は、すでに始められます。掲載中の案件はまだ少なめですが、正式オープンに向けて順次追加していきます。
+        </p>
+      )}
+      <a class="preopen__link" href="/guide/#preopen">プレオープンについて</a>
+    </aside>
+  )
+}
+
+<style>
+  .preopen {
+    margin: 16px 0 0;
+    padding: 14px 16px;
+    border: 2px solid var(--color-accent);
+    border-radius: 16px;
+    background: var(--color-accent-bg);
+    text-align: center;
+  }
+  .preopen--compact {
+    margin-bottom: 8px;
+    padding: 10px 14px;
+    border-width: 1px;
+  }
+  .preopen__label {
+    display: inline-block;
+    margin: 0 0 6px;
+    padding: 1px 10px;
+    border-radius: 999px;
+    background: var(--color-accent);
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+  }
+  .preopen__title {
+    margin: 0 0 6px;
+    color: var(--color-accent-strong);
+    font-size: 1.05rem;
+    font-weight: 800;
+  }
+  .preopen--compact .preopen__title {
+    font-size: 0.95rem;
+  }
+  .preopen__text {
+    margin: 0 0 8px;
+    font-size: 0.85rem;
+    text-align: left;
+  }
+  .preopen--compact .preopen__text {
+    text-align: center;
+  }
+  .preopen__link {
+    font-size: 0.85rem;
+    font-weight: 700;
+  }
+</style>

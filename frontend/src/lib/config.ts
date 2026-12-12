@@ -7,3 +7,13 @@ export const LINE_LOGIN_URL = `${API_BASE_URL}/auth/line/redirect`;
 
 /** 案件への遷移。API が計測リンクに会員IDを付けてリダイレクトする */
 export const campaignGoUrl = (id: number) => `${API_BASE_URL}/go/${id}`;
+
+/**
+ * プレオープン中か（2026-12-12 yamada さん）。true の間は、全ページ上のオレンジのお知らせバー・トップのプレオープン案内・
+ * 案件が少ないときの「順次追加中」の文言・よくある質問とガイドのプレオープンの項目を出す。
+ * 正式オープンのときは false にしてデプロイするだけで消える（ほかの場所は直さなくてよい）。
+ */
+export const PRE_OPEN = true;
+
+/** 掲載中の案件がこの件数より少ない間は「案件が少ない」とみなし、トップの案件メニュー（未ログイン）を隠す */
+export const FEW_CAMPAIGNS = 10;

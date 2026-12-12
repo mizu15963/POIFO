@@ -8,8 +8,9 @@ import Mascot from '../components/Mascot.astro';
 import Visual from '../components/Visual.astro';
 import PointCard from '../components/PointCard.astro';
 import EmailWarning from '../components/EmailWarning.astro';
+import PreOpenBanner from '../components/PreOpenBanner.astro';
 import { CAMPAIGN_MENU, campaignMenuHref } from '../lib/campaign-menu';
-import { LINE_LOGIN_URL, LINE_OFFICIAL_URL } from '../lib/config';
+import { LINE_LOGIN_URL, LINE_OFFICIAL_URL, PRE_OPEN } from '../lib/config';
 
 // 案件メニューの画像（section-category-menu）の中で、5行それぞれのカードがある位置（画像の高さに対する %）。
 // 画像を差し替えたら測り直す（brand/redesign/README.md）
@@ -32,6 +33,8 @@ const MENU_ROWS = [
       <!-- ポイントの帯: サイト共通のポイントカード（docs/brand/README.md「ポイント表示の共通カード」） -->
       <PointCard label="利用可能ポイント" valueId="member-available" sideId="member-pending" href="/mypage/" />
       <a id="important-news" class="important-news" href="#" hidden></a>
+      <!-- プレオープン中の案内（短い版） -->
+      <PreOpenBanner compact />
     </div>
   </section>
 
@@ -52,11 +55,13 @@ const MENU_ROWS = [
         <li>LINEでかんたん登録</li>
         <li>担当スタッフに相談できる</li>
       </ul>
+      <!-- プレオープン中の案内。キービジュアルは変えずに、主ボタンの下に置く（2026-12-12 yamada さん） -->
+      <PreOpenBanner />
     </div>
   </section>
 
   <!-- ② ログイン中: カテゴリから探す（ASP のカテゴリをアイコン付きのタイルで。件数の多い順に8件） -->
-  <section class="section section--tight" data-show="member">
+  <section class="section section--tight" data-show="member" id="categories-section">
     <div class="container">
       <div class="section__head">
         <h2 class="section__title">カテゴリから探す</h2>
@@ -68,8 +73,9 @@ const MENU_ROWS = [
     </div>
   </section>
 
-  <!-- ② 未ログイン: 案件メニュー（5行）。絵は1枚の画像なので、行ごとに透明なリンクを重ねる。リンクの文字は読み上げ用に sr-only で持つ -->
-  <section class="section section--tight" data-show="guest">
+  <!-- ② 未ログイン: 案件メニュー（5行）。絵は1枚の画像なので、行ごとに透明なリンクを重ねる。リンクの文字は読み上げ用に sr-only で持つ。
+       掲載中の案件が少ない間（FEW_CAMPAIGNS 未満）は、押しても空の一覧になりやすいので隠す（スクリプトで hidden を付ける） -->
+  <section class="section section--tight" data-show="guest" id="campaign-menu-section">
     <div class="container">
       <h2 class="sr-only">案件を探す</h2>
       <nav class="campaign-menu" aria-label="案件メニュー">
@@ -95,13 +101,14 @@ const MENU_ROWS = [
        未ログインは「はじめての方におすすめ」（はじめて向けの印 tag=beginner）、ログイン中は「おすすめ案件」（is_featured） -->
   <section class="section section--tight">
     <div class="container">
-      <h2 class="section__title">
+      <!-- おすすめ・はじめて向けが無く新着で代わりに出したときは、見出しを「掲載中の案件」に変える（おすすめでない案件を「おすすめ」と呼ばない） -->
+      <h2 class="section__title" id="top-campaigns-title">
         <span data-show="guest">はじめての方におすすめ</span><span data-show="member">おすすめ案件</span>
       </h2>
       <ul id="top-campaigns" class="campaign-rows" aria-live="polite">
         <li class="loading">読み込み中…</li>
       </ul>
-      <a class="btn btn--outline btn--block top-campaigns__all" href="/campaigns/">すべての案件を見る</a>
+      <a class="btn btn--outline btn--block top-campaigns__all" id="top-campaigns-all" href="/campaigns/">すべての案件を見る</a>
     </div>
   </section>
 
@@ -221,6 +228,14 @@ const MENU_ROWS = [
       <h2 class="section__title section__title--center">よくある質問</h2>
       <p class="faq-intro">はじめての方からよく聞かれることをまとめました。タップすると答えが開きます。</p>
       <div class="faq">
+        {
+          PRE_OPEN && (
+            <details>
+              <summary><span class="faq__mark faq__mark--q" aria-hidden="true">Q</span><span>プレオープンとは何ですか？</span></summary>
+              <div class="faq__answer"><span class="faq__mark faq__mark--a" aria-hidden="true">A</span><p>正式オープン前の先行公開期間です。会員登録や案件のご利用はすでにでき、貯めたポイントは正式オープン後もそのまま使えます。案件や機能は順次追加していきます。<a href="/guide/#preopen">くわしく見る</a></p></div>
+            </details>
+          )
+        }
         <details>
           <summary><span class="faq__mark faq__mark--q" aria-hidden="true">Q</span><span>登録や利用にお金はかかりますか？</span></summary>
           <div class="faq__answer"><span class="faq__mark faq__mark--a" aria-hidden="true">A</span><p>かかりません。会員登録・案件の利用・ポイント交換の申請は無料です（案件によっては、広告主のサービス自体が有料のものがあります）。</p></div>
@@ -261,6 +276,7 @@ const MENU_ROWS = [
   import { categoryIcon } from '../lib/category-icon';
   import { escapeHtml } from '../lib/format';
   import { setPointCardSide, setPointCardValue } from '../lib/point-card';
+  import { FEW_CAMPAIGNS, PRE_OPEN } from '../lib/config';
   import { campaignRow, emptyState, eventCard } from '../lib/render';
   import { whenMe } from '../lib/session';
 
@@ -287,6 +303,11 @@ const MENU_ROWS = [
     const categories = document.getElementById('campaign-categories')!;
     fetchCampaignCategories()
       .then((items) => {
+        // カテゴリが1つも無いとき（案件ゼロ）は、空の見出しを見せないようにセクションごと隠す
+        if (!items.length) {
+          document.getElementById('categories-section')!.hidden = true;
+          return;
+        }
         categories.innerHTML = items.length
           ? items
               .slice(0, 8)
@@ -301,25 +322,53 @@ const MENU_ROWS = [
   }
 
   // 案件の一覧。ログイン状態で出す案件が変わるので、ログインが分かってから読む。
-  // 見つからなければ おすすめ → 新着 の順に代わりを出す（空の見出しを見せない）
+  // 見つからなければ おすすめ → 新着 の順に代わりを出す（空の見出しを見せない）。
+  // 案件が少ない・ゼロのとき（プレオープン中など）の出し方もここで決める:
+  //   - 新着で代わりに出したら見出しを「掲載中の案件」にする
+  //   - 全部が見えている（新着で1ページに収まった）なら「すべての案件を見る」を隠す
+  //   - ゼロなら「順次追加中」の案内にし、ボタンも隠す
+  //   - 掲載中が FEW_CAMPAIGNS 件未満なら、未ログインの案件メニュー（5行の画像）を隠す
   const campaigns = document.getElementById('top-campaigns')!;
+  const allButton = document.getElementById('top-campaigns-all')!;
+  const menuSection = document.getElementById('campaign-menu-section')!;
+  const emptyCampaignsText = PRE_OPEN
+    ? 'プレオープン中のため、案件は準備中です。正式オープンに向けて順次追加していきます。'
+    : '現在掲載中の案件はありません。';
   whenMe().then(async (me) => {
     try {
       const sources = me
         ? [() => fetchCampaigns({ featured: true, perPage: 5 })]
         : [() => fetchCampaigns({ tag: 'beginner', perPage: 5 }), () => fetchCampaigns({ featured: true, perPage: 5 })];
-      sources.push(() => fetchCampaigns({ perPage: 5 }));
+      const latest = () => fetchCampaigns({ perPage: 5 });
+      sources.push(latest);
       // カテゴリの表示名（管理画面 A18）。読めなくても一覧は出す
       const labelsPromise = fetchCampaignCategories().catch(() => []);
+      // 掲載中の件数の目安（FEW_CAMPAIGNS 件まで1ページで取って数える）。読めなければメニューは出したままにする
+      fetchCampaigns({ perPage: FEW_CAMPAIGNS })
+        .then((res) => {
+          if (res.meta.last_page <= 1 && res.data.length < FEW_CAMPAIGNS) menuSection.hidden = true;
+        })
+        .catch(() => undefined);
       let items: CampaignSummary[] = [];
+      let lastPage = 1;
+      let usedLatest = false;
       for (const load of sources) {
-        items = (await load()).data;
+        const res = await load();
+        items = res.data;
+        lastPage = res.meta.last_page;
+        usedLatest = load === latest;
         if (items.length) break;
       }
       const labels = new Map((await labelsPromise).map((c) => [c.name, c.label]));
-      campaigns.innerHTML = items.length
-        ? items.map((c) => campaignRow(c, (name) => labels.get(name) || name)).join('')
-        : emptyState('現在掲載中の案件はありません。', undefined, 'li');
+      if (!items.length) {
+        campaigns.innerHTML = emptyState(emptyCampaignsText, undefined, 'li');
+        document.getElementById('top-campaigns-title')!.textContent = '掲載中の案件';
+        allButton.hidden = true;
+        return;
+      }
+      if (usedLatest) document.getElementById('top-campaigns-title')!.textContent = '掲載中の案件';
+      if (usedLatest && lastPage <= 1) allButton.hidden = true;
+      campaigns.innerHTML = items.map((c) => campaignRow(c, (name) => labels.get(name) || name)).join('');
     } catch {
       campaigns.innerHTML = emptyState('案件を読み込めませんでした。時間をおいて再度お試しください。', undefined, 'li');
     }
@@ -334,6 +383,16 @@ const MENU_ROWS = [
 <style>
   .member-top {
     padding: 16px 0 0;
+  }
+  /* 案件がゼロのときの案内（プレオープン中の「順次追加中」など）。行の一覧の代わりに淡い囲みで出す */
+  .campaign-rows :global(.empty) {
+    margin: 0;
+    padding: 20px 16px;
+    border: 1px dashed var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-page-bg);
+    text-align: center;
+    font-size: 0.9rem;
   }
   .member-top .important-news {
     margin-bottom: 0;
