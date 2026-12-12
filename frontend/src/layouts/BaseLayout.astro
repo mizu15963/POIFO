@@ -10,6 +10,7 @@ import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import SideNav from '../components/SideNav.astro';
 import SideAside from '../components/SideAside.astro';
+import PreOpenBar from '../components/PreOpenBar.astro';
 import { LINE_LOGIN_URL } from '../lib/config';
 
 interface Props {
@@ -56,6 +57,8 @@ const ogImage = new URL('/images/ogp.jpg', Astro.site).href;
     <div class="shell">
       <aside class="shell__side shell__side--left"><SideNav /></aside>
       <div class="shell__center">
+    <!-- プレオープン中だけ、ヘッダーの上にオレンジのお知らせバー -->
+    <PreOpenBar />
     <Header />
     <main>
       <slot />
