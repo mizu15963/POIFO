@@ -27,8 +27,9 @@ const { compact = false } = Astro.props;
 }
 
 <style>
+  /* 前後の見出し・ボタンと詰まって見えないよう、上下に余白をしっかり取る（2026-12-12 yamada さん） */
   .preopen {
-    margin: 16px 0 0;
+    margin: 28px 0;
     padding: 14px 16px;
     border: 2px solid var(--color-accent);
     border-radius: 16px;
@@ -36,8 +37,8 @@ const { compact = false } = Astro.props;
     text-align: center;
   }
   .preopen--compact {
-    margin-bottom: 8px;
-    padding: 10px 14px;
+    margin: 20px 0 28px;
+    padding: 12px 14px;
     border-width: 1px;
   }
   .preopen__label {
