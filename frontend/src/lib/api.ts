@@ -122,10 +122,10 @@ export type EventDetail = EventSummary & {
   participation: 'joined' | 'cancelled' | 'attended' | 'absent' | null;
   /** 担当（空なら null） */
   staff_name: string | null;
-  /** 参加した会員にだけ、開催当日（openchat_opens_at）から返る */
-  openchat_url: string | null;
-  /** オープンチャットの URL を見せ始める時刻（開始日の0時、日本時間） */
-  openchat_opens_at: string;
+  /** 参加URL（Zoom・Google Meet）。参加した会員にだけ、開催当日（join_url_opens_at）から返る */
+  join_url: string | null;
+  /** 参加URLを見せ始める時刻（開始日の0時、日本時間） */
+  join_url_opens_at: string;
 };
 
 /** name は ASP のカテゴリ名（絞り込みに使う）、label はメニューのボタンに出す表示名、in_menu はメニューに出すか（管理画面 A18） */

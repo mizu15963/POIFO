@@ -19,7 +19,7 @@
 | `/campaigns/` | 案件一覧（カテゴリのタブで絞り込み。`?category=` で共有できる） |
 | `/campaigns/detail/?id=` | 案件詳細・「この案件に進む」 |
 | `/events/` | イベント一覧 |
-| `/events/detail/?id=` | イベント詳細・参加／取り消し（要ログイン）。オープンチャットの URL は参加した会員にだけ出る |
+| `/events/detail/?id=` | イベント詳細・参加／取り消し（要ログイン）。参加URL（Zoom・Google Meet）は参加した会員にだけ、開催当日から出る |
 | `/login/` | LINEでログイン（会員登録も兼ねる） |
 | `/auth/complete/` | ログイン後の戻り先（`?new=1` で登録完了＋公式LINEの案内） |
 | `/auth/error/?reason=` | ログイン失敗 |

@@ -147,14 +147,14 @@ class EventController extends Controller
             'thumbnail_url' => ['nullable', 'url:https', 'max:1024'],
             // 画像をアップロードしたら、サムネイル URL はその画像の URL にする（jpg・png・webp、3MB まで、縦横 4000px まで）
             'thumbnail_file' => ['nullable', 'file', 'image', 'mimes:'.implode(',', EventImageStore::MIMES), 'max:'.EventImageStore::MAX_KB, 'dimensions:max_width=4000,max_height=4000'],
-            'openchat_url' => ['nullable', 'url:https', 'max:1024'],
+            'join_url' => ['nullable', 'url:https', 'max:1024'],
             'capacity' => ['nullable', 'integer', 'min:1', 'max:100000'],
             'reward_points' => ['required', 'integer', 'min:0', 'max:100000'],
             'sort_order' => ['required', 'integer', 'between:-9999,9999'],
             'status' => ['required', Rule::in(array_keys(Event::STATUS_LABELS))],
         ], [], [
             'title' => 'タイトル', 'staff_name' => '担当', 'starts_at' => '開始日時', 'ends_at' => '終了日時', 'thumbnail_url' => 'サムネイル URL', 'thumbnail_file' => 'サムネイル画像',
-            'openchat_url' => 'オープンチャット URL', 'capacity' => '参加上限人数', 'reward_points' => '参加ポイント',
+            'join_url' => '参加URL', 'capacity' => '参加上限人数', 'reward_points' => '参加ポイント',
         ]);
 
         unset($data['thumbnail_file']);

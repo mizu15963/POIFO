@@ -304,7 +304,7 @@ GF Rewards の案件連携 API から15分ごとに取り込む。運営の表�
 | `ends_at` | TIMESTAMP | ○ | | 終了日時 |
 | `format` | VARCHAR(64) | ○ | | 形式（「オンライン」など） |
 | `thumbnail_url` | VARCHAR(1024) | ○ | | サムネイル画像の URL（管理画面でアップロードした画像は `https://<domain>/media/events/<ランダムな名前>`） |
-| `openchat_url` | VARCHAR(1024) | ○ | | オープンチャットの URL（参加した会員にだけ、開始日の0時から見せる） |
+| `join_url` | VARCHAR(1024) | ○ | | 参加URL（Zoom・Google Meet など。参加した会員にだけ、開始日の0時から見せる）。2026-12-12 `openchat_url` から名前を変更 |
 | `capacity` | INT UNSIGNED | ○ | | 参加上限人数。NULL なら上限なし |
 | `reward_points` | INT UNSIGNED | | 0 | 参加ポイント。0 なら付与しない |
 | `notes` | TEXT | ○ | | 注意事項 |

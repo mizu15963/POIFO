@@ -21,7 +21,7 @@ class EventParticipationTest extends TestCase
             'title' => 'みんなでポイ活',
             'starts_at' => now()->addDays(3),
             'status' => Event::STATUS_PUBLISHED,
-            'openchat_url' => 'https://line.me/ti/g2/example',
+            'join_url' => 'https://zoom.us/j/1234567890',
             'capacity' => 2,
             'reward_points' => 100,
         ], $attrs));
@@ -32,7 +32,7 @@ class EventParticipationTest extends TestCase
         return $this->actingAs($user)->asApiHost()->postJson("/v1/events/{$event->id}/participation");
     }
 
-    public function test_member_joins_and_sees_the_openchat_url_only_after_joining(): void
+    public function test_member_joins_and_sees_the_join_url_only_after_joining(): void
     {
         // 開催当日（開始日の0時を過ぎた）の開始前
         $event = $this->event(['starts_at' => now()->startOfDay()->addHours(23)]);
@@ -40,11 +40,11 @@ class EventParticipationTest extends TestCase
         $user = User::factory()->create();
 
         $this->asApiHost()->getJson("/v1/events/{$event->id}")
-            ->assertOk()->assertJsonPath('data.openchat_url', null)->assertJsonPath('data.remaining_seats', 2)->assertJsonPath('data.accepting', true);
+            ->assertOk()->assertJsonPath('data.join_url', null)->assertJsonPath('data.remaining_seats', 2)->assertJsonPath('data.accepting', true);
 
         $this->join($user, $event)->assertOk()
             ->assertJsonPath('data.participation', 'joined')
-            ->assertJsonPath('data.openchat_url', 'https://line.me/ti/g2/example')
+            ->assertJsonPath('data.join_url', 'https://zoom.us/j/1234567890')
             ->assertJsonPath('data.remaining_seats', 1);
 
         // 二度押ししても1人分
@@ -52,7 +52,7 @@ class EventParticipationTest extends TestCase
         $this->assertSame(1, EventParticipant::count());
     }
 
-    public function test_openchat_url_is_hidden_until_the_event_day(): void
+    public function test_join_url_is_hidden_until_the_event_day(): void
     {
         // 開始は 3日後の 21:00。参加しても前日までは URL を返さない（2026-11-29 yamada さん）
         $this->travelTo(now()->startOfDay()->addHours(10));
@@ -61,17 +61,17 @@ class EventParticipationTest extends TestCase
 
         $this->join($user, $event)->assertOk()
             ->assertJsonPath('data.participation', 'joined')
-            ->assertJsonPath('data.openchat_url', null)
+            ->assertJsonPath('data.join_url', null)
             ->assertJsonPath('data.staff_name', 'しんじ')
-            ->assertJsonPath('data.openchat_opens_at', $event->starts_at->copy()->startOfDay()->toIso8601String());
+            ->assertJsonPath('data.join_url_opens_at', $event->starts_at->copy()->startOfDay()->toIso8601String());
 
         // 前日の 23:59 はまだ出さない
         $this->travelTo($event->starts_at->copy()->startOfDay()->subMinute());
-        $this->actingAs($user)->asApiHost()->getJson("/v1/events/{$event->id}")->assertJsonPath('data.openchat_url', null);
+        $this->actingAs($user)->asApiHost()->getJson("/v1/events/{$event->id}")->assertJsonPath('data.join_url', null);
 
         // 当日の 0:00 から出す
         $this->travelTo($event->starts_at->copy()->startOfDay());
-        $this->actingAs($user)->asApiHost()->getJson("/v1/events/{$event->id}")->assertJsonPath('data.openchat_url', 'https://line.me/ti/g2/example');
+        $this->actingAs($user)->asApiHost()->getJson("/v1/events/{$event->id}")->assertJsonPath('data.join_url', 'https://zoom.us/j/1234567890');
     }
 
     public function test_capacity_is_enforced_and_cancelling_frees_a_seat(): void
@@ -84,7 +84,7 @@ class EventParticipationTest extends TestCase
         $this->join($c, $event)->assertStatus(422)->assertJsonPath('errors.event.0', '満員のため参加できません。');
 
         $this->actingAs($a)->asApiHost()->deleteJson("/v1/events/{$event->id}/participation")
-            ->assertOk()->assertJsonPath('data.participation', 'cancelled')->assertJsonPath('data.openchat_url', null);
+            ->assertOk()->assertJsonPath('data.participation', 'cancelled')->assertJsonPath('data.join_url', null);
         $this->join($c, $event)->assertOk();
         $this->join($a, $event)->assertStatus(422);
     }

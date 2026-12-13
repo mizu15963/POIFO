@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * イベント（みんなでポイ活）。参加は event_participants で受け付け、オープンチャットは参加した会員にだけ見せる。
+ * イベント（みんなでポイ活）。参加は event_participants で受け付け、参加URL（Zoom・Google Meet）は参加した会員にだけ見せる。
  */
 class Event extends Model
 {
@@ -74,10 +74,10 @@ class Event extends Model
     }
 
     /**
-     * オープンチャットの URL を参加者に見せ始める時刻（開始日の0時、アプリのタイムゾーン＝日本時間）。
+     * 参加URL（Zoom・Google Meet）を参加者に見せ始める時刻（開始日の0時、アプリのタイムゾーン＝日本時間）。
      * 前もって広まらないよう、当日まではボタンも URL も出さない（2026-11-29 yamada さん）
      */
-    public function openchatOpensAt(): CarbonInterface
+    public function joinUrlOpensAt(): CarbonInterface
     {
         return $this->starts_at->copy()->startOfDay();
     }
