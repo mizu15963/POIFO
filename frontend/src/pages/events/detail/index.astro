@@ -61,7 +61,7 @@ import BaseLayout from '../../../layouts/BaseLayout.astro';
       const today = Date.now() >= new Date(e.join_url_opens_at).getTime();
       // 当日: 「本日開催です」＋参加URLのボタン。前日まで: 「参加予定です」＋いつボタンが出るか
       const status = today
-        ? `<div class="event-status">${ICON.check}<div><p class="event-status__title">本日開催です</p><p>${joinUrl ? '開始時刻になったら、下のボタンから Zoom・Google Meet に入ってください。' : '参加URLは準備中です。開始までにこのページに表示します。'}</p></div></div>`
+        ? `<div class="event-status">${ICON.check}<div><p class="event-status__title">本日開催です</p><p>${joinUrl ? '開始時刻になったら、下のボタンから参加してください。' : '参加URLは準備中です。開始までにこのページに表示します。'}</p></div></div>`
         : `<div class="event-status">${ICON.check}<div><p class="event-status__title">参加予定です</p><p>${escapeHtml(formatMonthDay(e.join_url_opens_at))}に、このページに参加URLのボタンが表示されます。</p></div></div>`;
       const joinUrlBtn =
         today && joinUrl
