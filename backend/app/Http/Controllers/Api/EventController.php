@@ -14,7 +14,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * イベント。サイトは静的なので、一覧・詳細はブラウザから API で取得して表示する（管理画面の更新がすぐ反映される）。
- * 参加は event_participants で受け付け、オープンチャットの URL は参加した会員にだけ、開催当日（開始日の0時）から返す。
+ * 参加は event_participants で受け付け、参加URL（Zoom・Google Meet）は参加した会員にだけ、開催当日（開始日の0時）から返す。
  */
 class EventController extends Controller
 {
@@ -33,7 +33,7 @@ class EventController extends Controller
     /**
      * イベント詳細。ログイン中なら自分の参加状況も返す。
      *
-     * staff_name は担当（空なら null）。openchat_url は参加した会員にだけ、openchat_opens_at（開始日の0時）を過ぎてから返す。
+     * staff_name は担当（空なら null）。join_url は参加した会員にだけ、join_url_opens_at（開始日の0時）を過ぎてから返す。
      */
     public function show(Request $request, Event $event): JsonResponse
     {
@@ -48,9 +48,9 @@ class EventController extends Controller
             'notes' => $event->notes,
             'staff_name' => $event->staff_name,
             'participation' => $participation?->status,
-            // オープンチャットは参加した会員にだけ、開催当日から見せる（終了後は出さない）
-            'openchat_url' => $joined && $event->displayStatus() === Event::STATUS_PUBLISHED && ! $event->openchatOpensAt()->isFuture() ? $event->openchat_url : null,
-            'openchat_opens_at' => $event->openchatOpensAt()->toIso8601String(),
+            // 参加URLは参加した会員にだけ、開催当日から見せる（終了後は出さない）
+            'join_url' => $joined && $event->displayStatus() === Event::STATUS_PUBLISHED && ! $event->joinUrlOpensAt()->isFuture() ? $event->join_url : null,
+            'join_url_opens_at' => $event->joinUrlOpensAt()->toIso8601String(),
         ]]);
     }
 

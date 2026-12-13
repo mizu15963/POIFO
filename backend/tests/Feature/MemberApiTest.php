@@ -75,7 +75,7 @@ class MemberApiTest extends TestCase
 
     public function test_events_hide_drafts(): void
     {
-        Event::create(['title' => '公開', 'starts_at' => now()->addDay(), 'status' => 'published', 'openchat_url' => 'https://line.me/ti/g2/x']);
+        Event::create(['title' => '公開', 'starts_at' => now()->addDay(), 'status' => 'published', 'join_url' => 'https://meet.google.com/abc-defg-hij']);
         $draft = Event::create(['title' => '下書き', 'starts_at' => now()->addDay(), 'status' => 'draft']);
 
         $this->asApiHost()->getJson('/v1/events?upcoming=1')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.title', '公開');

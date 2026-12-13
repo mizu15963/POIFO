@@ -56,8 +56,8 @@
     @endif
     <label for="thumbnail_url">サムネイル URL（https。画像をアップロードしないときに直接入れる）</label>
     <input id="thumbnail_url" type="url" name="thumbnail_url" value="{{ old('thumbnail_url', $event->thumbnail_url) }}">
-    <label for="openchat_url">オープンチャット URL（https。参加した会員にだけ、開催当日（開始日の0時）から表示）</label>
-    <input id="openchat_url" type="url" name="openchat_url" value="{{ old('openchat_url', $event->openchat_url) }}">
+    <label for="join_url">参加URL（Zoom・Google Meet などの https の URL。参加した会員にだけ、開催当日（開始日の0時）から表示）</label>
+    <input id="join_url" type="url" name="join_url" value="{{ old('join_url', $event->join_url) }}">
     <p class="muted">公開中のイベントは、終了日時（なければ開始日の終わり）を過ぎると自動で「終了」として表示されます。参加は開始日時まで受け付けます。</p>
     <p><button type="submit">保存</button> <a class="btn btn-outline" href="{{ $event->exists ? route('admin.events.show', $event) : route('admin.events.index') }}">戻る</a></p>
 </form>

@@ -69,7 +69,7 @@ class AdminManagementTest extends TestCase
     {
         $this->admin()->post('/events', [
             'title' => '新しいイベント', 'starts_at' => now()->addDays(2)->format('Y-m-d\TH:i'), 'status' => 'published',
-            'reward_points' => 50, 'sort_order' => 0, 'capacity' => 10, 'openchat_url' => 'https://line.me/ti/g2/x', 'staff_name' => 'しんじ',
+            'reward_points' => 50, 'sort_order' => 0, 'capacity' => 10, 'join_url' => 'https://meet.google.com/abc-defg-hij', 'staff_name' => 'しんじ',
         ])->assertRedirect();
         $event = Event::firstWhere('title', '新しいイベント');
         $this->assertSame(10, $event->capacity);
@@ -77,8 +77,8 @@ class AdminManagementTest extends TestCase
 
         $this->admin()->post('/events', [
             'title' => 'だめ', 'starts_at' => now()->format('Y-m-d\TH:i'), 'status' => 'draft', 'reward_points' => 0, 'sort_order' => 0,
-            'openchat_url' => 'http://insecure.example.com', 'ends_at' => now()->subDay()->format('Y-m-d\TH:i'),
-        ])->assertSessionHasErrors(['openchat_url', 'ends_at']);
+            'join_url' => 'http://insecure.example.com', 'ends_at' => now()->subDay()->format('Y-m-d\TH:i'),
+        ])->assertSessionHasErrors(['join_url', 'ends_at']);
 
         $this->admin()->delete("/events/{$event->id}")->assertSessionHasErrors('event');
         $this->assertModelExists($event);

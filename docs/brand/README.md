@@ -110,7 +110,7 @@ S01 のファーストビューは 2026-11-27 のデザイン更新で `kv-hitor
 | `visuals/section-category-menu.webp` | `hq-icons/original/section-category-menu.png` | 案件メニュー5行（画像の上に行ごとの透明なリンクを重ねる。行の位置は `src/pages/index.astro` の `MENU_ROWS` に % で持つので、画像を差し替えたら測り直す） |
 | `visuals/section-minna-de-poikatsu.webp` | `hq-icons/original/section-minna-de-poikatsu.png` | みんなでポイ活（2026-11-29 のトップ第2版から使っていない） |
 | `visuals/section-staff-consult.webp` | `hq-icons/original/section-staff-consult.png` | 担当スタッフに相談 |
-| `visuals/section-features.webp` | `hq-icons/original/section-features.png` | ポイフォの特徴 |
+| `visuals/section-features.webp` | `hq-icons/original/section-features.png` | ポイフォの特徴（2026-12-12 から使っていない。3行目に「オープンチャット」が入っているため、S01 は同じ見た目を HTML で組んでいる） |
 | `visuals/section-how-to-earn.webp` | `hq-icons/original/section-how-to-earn.png` | ポイントの貯め方 |
 | `visuals/section-how-points-work.webp` | `hq-icons/original/section-how-points-work.png` | ポイントがもらえるしくみ |
 | `mascot/poifox-peek.webp` | `brand/mascot/original/poifox-peek.png` | ページの一番下 |

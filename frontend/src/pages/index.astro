@@ -112,15 +112,58 @@ const MENU_ROWS = [
     </div>
   </section>
 
-  <!-- ④ 未ログイン: ポイフォの特徴（画像） -->
+  <!-- ④ 未ログイン: ポイフォの特徴。納品画像 section-features と同じ見た目を HTML で組む
+       （画像の3行目に「オープンチャット」が入っていたため。オンラインイベント形式への変更、2026-12-12 yamada さん） -->
   <section class="section section--tight" data-show="guest">
     <div class="container">
-      <h2 class="sr-only">ポイフォの特徴</h2>
-      <Visual
-        name="section-features"
-        class="section-visual"
-        alt="ポイフォの特徴。自由にポイ活：興味のある案件を、自分のペースで利用できます。担当者に相談：公式LINEで気軽にサポートを受けられます。みんなで楽しむ：イベントやオープンチャットで一緒に取り組めます。"
-      />
+      <h2 class="features__title">ポイフォの<span>特徴</span></h2>
+      <ul class="features">
+        <li class="features__item">
+          <span class="features__art" aria-hidden="true">
+            <svg viewBox="0 0 48 48">
+              <rect x="13" y="5" width="22" height="38" rx="4" class="features__fill-white" />
+              <path d="M21 37h6" />
+              <text x="24" y="21" text-anchor="middle" class="features__logo">POIFO</text>
+              <circle cx="35" cy="33" r="7" class="features__fill-accent" />
+              <path d="m31.8 33 2.2 2.2 4-4.2" class="features__check" />
+            </svg>
+          </span>
+          <span class="features__body">
+            <span class="features__label">自由にポイ活</span>
+            <span class="features__text">興味のある案件を、<br />自分のペースで利用できます。</span>
+          </span>
+        </li>
+        <li class="features__item">
+          <span class="features__art" aria-hidden="true">
+            <svg viewBox="0 0 48 48">
+              <path d="M5 14c0-4 3-7 7-7h14c4 0 7 3 7 7v6c0 4-3 7-7 7H15l-6 5 1-5.6C7 25 5 22.6 5 20z" class="features__fill-strong" />
+              <path d="M17 31v1c0 4 3 7 7 7h9l6 4-1-4.6c3-1 5-3.6 5-6.4v-5c0-4-3-7-7-7h-1" class="features__fill-soft" />
+              <path d="M12.5 17h.01M19 17h.01M25.5 17h.01" class="features__dots" />
+            </svg>
+          </span>
+          <span class="features__body">
+            <span class="features__label">担当者に相談</span>
+            <span class="features__text">公式LINEで気軽に<br />サポートを受けられます。</span>
+          </span>
+        </li>
+        <li class="features__item">
+          <span class="features__art" aria-hidden="true">
+            <svg viewBox="0 0 48 48">
+              <circle cx="24" cy="17" r="6" class="features__fill-strong" />
+              <path d="M13 41v-3c0-6 5-10 11-10s11 4 11 10v3z" class="features__fill-strong" />
+              <circle cx="11" cy="22" r="4.5" class="features__fill-strong" />
+              <path d="M3 39v-2c0-4.5 3.4-8 8-8 1.4 0 2.6.3 3.6.8" class="features__fill-strong" />
+              <circle cx="37" cy="22" r="4.5" class="features__fill-strong" />
+              <path d="M45 39v-2c0-4.5-3.4-8-8-8-1.4 0-2.6.3-3.6.8" class="features__fill-strong" />
+              <path d="M31 9l2-3.5M35 12l3.5-2M28 7.5V4" class="features__spark" />
+            </svg>
+          </span>
+          <span class="features__body">
+            <span class="features__label">みんなで楽しむ</span>
+            <span class="features__text">オンラインイベントで<br />一緒に取り組めます。</span>
+          </span>
+        </li>
+      </ul>
     </div>
   </section>
 
@@ -163,7 +206,7 @@ const MENU_ROWS = [
               <path d="M21 29.5c1.3 3.6 5 6 9.5 6h3l6 5-1.2-5.6c3-1.4 5.2-4.3 5.2-7.4 0-4.3-3.5-7.7-8.2-8.4" class="minna__icon-fill" />
               <path d="M12.5 16h.01M17.5 16h.01M22.5 16h.01M29 28h.01M33.5 28h.01M38 28h.01" class="minna__icon-dots" />
             </svg>
-            <span class="minna__label">チャットで交流</span>
+            <span class="minna__label">オンライン交流</span>
           </li>
           <li class="minna__tile">
             <svg class="minna__icon" viewBox="0 0 48 48" aria-hidden="true">
@@ -460,6 +503,101 @@ const MENU_ROWS = [
   .section-btn {
     display: flex;
     margin-top: 8px;
+  }
+  /* ④ ポイフォの特徴（納品画像 section-features を HTML にしたもの）。中央の見出し → 淡いアクアのカード3枚（左に丸いアイコン、右に札と説明） */
+  .features__title {
+    margin: 0 0 16px;
+    font-size: 1.6rem;
+    font-weight: 800;
+    text-align: center;
+  }
+  .features__title span {
+    color: var(--color-brand-strong);
+  }
+  .features {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .features__item {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px;
+    border: 1px solid var(--color-brand-soft);
+    border-radius: 14px;
+    background: var(--color-brand-bg);
+  }
+  .features__art {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 76px;
+    height: 76px;
+    border-radius: 50%;
+    background: #fff;
+  }
+  .features__art svg {
+    width: 50px;
+    height: 50px;
+    fill: none;
+    stroke: var(--color-brand-strong);
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .features__art .features__fill-white {
+    fill: #fff;
+  }
+  .features__art .features__fill-strong {
+    fill: var(--color-brand);
+    stroke: var(--color-brand-strong);
+  }
+  .features__art .features__fill-soft {
+    fill: var(--color-brand-soft);
+  }
+  .features__art .features__fill-accent {
+    fill: #f5c400;
+    stroke: none;
+  }
+  .features__art .features__check {
+    stroke: #fff;
+    stroke-width: 2;
+  }
+  .features__art .features__dots {
+    stroke: #fff;
+    stroke-width: 3.2;
+  }
+  .features__art .features__spark {
+    stroke: #f5c400;
+  }
+  .features__logo {
+    fill: var(--color-text);
+    stroke: none;
+    font-size: 5.5px;
+    font-weight: 800;
+  }
+  .features__body {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+  }
+  /* 札は濃い緑に白文字（ティファニーブルーには白文字を載せない） */
+  .features__label {
+    justify-self: start;
+    padding: 2px 14px;
+    border-radius: 999px;
+    background: var(--color-brand-strong);
+    color: #fff;
+    font-size: 0.95rem;
+    font-weight: 800;
+  }
+  .features__text {
+    font-size: 0.9rem;
+    font-weight: 700;
+    line-height: 1.6;
   }
   /* ④ みんなでポイ活（トップ第2版）。水色の囲み・中央の見出し・タイル3つ・イベントカード・白枠のボタン */
   .minna {

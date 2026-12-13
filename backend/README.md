@@ -30,7 +30,7 @@ GF Rewards ─ https://api.<domain>/postback/<秘密の文字列>/gf-rewards（�
 | `GET /v1/campaigns/{id}` | api. | — | 案件詳細（成果地点ごとのポイント） |
 | `GET /v1/events` | api. | — | イベント一覧（`?upcoming=1`、`?limit=`） |
 | `GET /v1/campaign-categories` | api. | — | 掲載中の案件のカテゴリと件数（一覧のタブ用） |
-| `GET /v1/events/{id}` | api. | — | イベント詳細（残りの枠、ログイン中なら自分の参加状況。オープンチャット URL は参加した会員にだけ返す） |
+| `GET /v1/events/{id}` | api. | — | イベント詳細（残りの枠、ログイン中なら自分の参加状況。参加URL（Zoom・Google Meet）は参加した会員にだけ、開催当日から返す） |
 | `POST/DELETE /v1/events/{id}/participation` | api. | 会員 | イベントに参加・参加を取り消す（開始前だけ。上限人数まで） |
 | `GET /v1/news` / `GET /v1/news/{id}` | api. | — | お知らせの一覧（`?important=1`）・詳細 |
 | `GET /v1/me` | api. | 会員 | 会員ID・表示名・登録日・ポイント（利用可能／判定中）・お知らせの未読の数・公式LINE の友だち追加URL |

@@ -50,30 +50,30 @@ import BaseLayout from '../../../layouts/BaseLayout.astro';
       ? '<button type="button" class="btn btn--outline btn--block event-cancel" data-action="cancel">参加を取り消す</button><p class="event-note">開始前まで取り消せます。</p>'
       : '';
 
-  // 参加の欄（参加は開始前まで。オープンチャットの URL は参加した会員にだけ、開催当日から API が返す）
+  // 参加の欄（参加は開始前まで。参加URL（Zoom・Google Meet）は参加した会員にだけ、開催当日から API が返す）
   function entryHtml(e: EventDetail, loggedIn: boolean, message = ''): string {
     const note = message ? `<p class="form-errors" role="alert">${escapeHtml(message)}</p>` : '';
     if (e.status === 'ended') return '<p class="lead">このイベントは終了しました。</p>';
 
     const joined = e.participation === 'joined' || e.participation === 'attended';
     if (joined) {
-      const openchat = safeUrl(e.openchat_url);
-      const today = Date.now() >= new Date(e.openchat_opens_at).getTime();
-      // 当日: 「本日開催です」＋オープンチャット。前日まで: 「参加予定です」＋いつボタンが出るか
+      const joinUrl = safeUrl(e.join_url);
+      const today = Date.now() >= new Date(e.join_url_opens_at).getTime();
+      // 当日: 「本日開催です」＋参加URLのボタン。前日まで: 「参加予定です」＋いつボタンが出るか
       const status = today
-        ? `<div class="event-status">${ICON.check}<div><p class="event-status__title">本日開催です</p><p>${openchat ? 'オープンチャットで当日の案内を確認できます。' : 'オープンチャットの案内は準備中です。'}</p></div></div>`
-        : `<div class="event-status">${ICON.check}<div><p class="event-status__title">参加予定です</p><p>${escapeHtml(formatMonthDay(e.openchat_opens_at))}に、このページにオープンチャットのボタンが表示されます。</p></div></div>`;
-      const openchatBtn =
-        today && openchat
-          ? `<a class="btn btn--block event-openchat" href="${escapeHtml(openchat)}" target="_blank" rel="noopener">オープンチャットを開く</a>`
+        ? `<div class="event-status">${ICON.check}<div><p class="event-status__title">本日開催です</p><p>${joinUrl ? '開始時刻になったら、下のボタンから参加してください。' : '参加URLは準備中です。開始までにこのページに表示します。'}</p></div></div>`
+        : `<div class="event-status">${ICON.check}<div><p class="event-status__title">参加予定です</p><p>${escapeHtml(formatMonthDay(e.join_url_opens_at))}に、このページに参加URLのボタンが表示されます。</p></div></div>`;
+      const joinUrlBtn =
+        today && joinUrl
+          ? `<a class="btn btn--block event-join-url" href="${escapeHtml(joinUrl)}" target="_blank" rel="noopener">オンラインで参加する</a>`
           : '';
-      return `${note}${status}${openchatBtn}${cancelHtml(e)}`;
+      return `${note}${status}${joinUrlBtn}${cancelHtml(e)}`;
     }
     if (!e.accepting) return `${note}<p class="lead">参加の受付は終了しました。</p>`;
     if (e.remaining_seats === 0) return `${note}<p class="lead">満員のため、参加を受け付けていません。</p>`;
     if (!loggedIn) return `${note}<a class="btn btn--line btn--block" href="${LINE_LOGIN_URL}">LINEでログインして参加する</a>`;
     return `${note}<button type="button" class="btn btn--block event-join" data-action="join">このイベントに参加する</button>
-      <p class="event-note">参加すると、オープンチャットの参加リンクが表示されます。開始前なら取り消せます。</p>`;
+      <p class="event-note">参加すると、開催当日にこのページで参加URL（Zoom・Google Meet）が表示されます。開始前なら取り消せます。</p>`;
   }
 
   function render(e: EventDetail, loggedIn: boolean, message = '') {
@@ -237,14 +237,14 @@ import BaseLayout from '../../../layouts/BaseLayout.astro';
     gap: 10px;
   }
   .event-join,
-  .event-openchat {
+  .event-join-url {
     min-height: 52px;
     background: var(--color-brand-strong);
     border-color: var(--color-brand-strong);
     font-size: 1.1rem;
   }
-  /* オープンチャットは LINE のアプリ・ブラウザで開くので、外部リンクの印 */
-  .event-openchat::after {
+  /* 参加URLは Zoom・Google Meet のアプリやページを新しいタブで開くので、外部リンクの印 */
+  .event-join-url::after {
     content: '';
     width: 16px;
     height: 16px;

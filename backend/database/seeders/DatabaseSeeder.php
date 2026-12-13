@@ -38,11 +38,11 @@ class DatabaseSeeder extends Seeder
         }
 
         Event::updateOrCreate(['title' => 'みんなでゲーム案件に挑戦（サンプル）'], [
-            'summary' => 'オープンチャットでみんなで進めるイベントのサンプルです。',
+            'summary' => 'Zoom でみんなで進めるオンラインイベントのサンプルです。',
             'starts_at' => now()->addDays(7)->setTime(20, 0),
             'ends_at' => now()->addDays(7)->setTime(21, 0),
-            'format' => 'オンライン（LINEオープンチャット）',
-            'openchat_url' => 'https://line.me/ti/g2/sample',
+            'format' => 'オンライン（Zoom）',
+            'join_url' => 'https://zoom.us/j/0000000000',
             'capacity' => 20,
             'reward_points' => 100,
             'status' => Event::STATUS_PUBLISHED,
