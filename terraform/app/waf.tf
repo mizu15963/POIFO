@@ -10,19 +10,36 @@
 # API 用（2個）: コアルール / 全体のレート制限
 #   ポストバックの送信元 IP の確認はアプリ（POIFO_POSTBACK_ALLOWED_IPS と x-poifo-viewer-ip）が行う。
 #   ログインの回数制限もアプリ側
-# 管理画面用（2〜3個）: 送信元 IP 制限（ADMIN_ALLOWED_CIDRS があるときだけ） / コアルール / レート制限
+# 管理画面用（2〜4個）: レート制限 / コアルール / 許可する IP（IPv4・IPv6 それぞれ、ADMIN_ALLOWED_CIDRS にあるときだけ）
+#   IP 制限ありのときは既定の動作を「ブロック」にし、許可 IP のルールに合ったものだけ通す
+#   （論理文 OR を使わず、IP セットの参照だけで組む。Free の範囲で確実に動く形にするため）
 # フロント用（2個）: コアルール / レート制限
 locals {
-  waf_admin_ip_enabled = nonsensitive(length(var.admin_allowed_cidrs) > 0)
+  # sensitive のままだと count・for_each に使えないので、件数と振り分けだけを外に出す
+  admin_cidrs_v4       = [for c in var.admin_allowed_cidrs : trimspace(c) if !strcontains(c, ":")]
+  admin_cidrs_v6       = [for c in var.admin_allowed_cidrs : lower(trimspace(c)) if strcontains(c, ":")]
+  waf_admin_v4_enabled = nonsensitive(length(local.admin_cidrs_v4) > 0)
+  waf_admin_v6_enabled = nonsensitive(length(local.admin_cidrs_v6) > 0)
+  waf_admin_ip_enabled = local.waf_admin_v4_enabled || local.waf_admin_v6_enabled
 }
 
-resource "aws_wafv2_ip_set" "admin" {
-  count              = local.custom_domain && local.waf_admin_ip_enabled ? 1 : 0
+# WAF の IP セットは IPv4 と IPv6 で別々に作る必要がある
+resource "aws_wafv2_ip_set" "admin_v4" {
+  count              = local.custom_domain && local.waf_admin_v4_enabled ? 1 : 0
   provider           = aws.us_east_1
-  name               = "${var.project}-admin-allowed"
+  name               = "${var.project}-admin-allowed-v4"
   scope              = "CLOUDFRONT"
   ip_address_version = "IPV4"
-  addresses          = var.admin_allowed_cidrs
+  addresses          = local.admin_cidrs_v4
+}
+
+resource "aws_wafv2_ip_set" "admin_v6" {
+  count              = local.custom_domain && local.waf_admin_v6_enabled ? 1 : 0
+  provider           = aws.us_east_1
+  name               = "${var.project}-admin-allowed-v6"
+  scope              = "CLOUDFRONT"
+  ip_address_version = "IPV6"
+  addresses          = local.admin_cidrs_v6
 }
 
 resource "aws_wafv2_web_acl" "api" {
@@ -96,38 +113,42 @@ resource "aws_wafv2_web_acl" "admin" {
   name     = "${var.project}-admin"
   scope    = "CLOUDFRONT"
 
+  # IP 制限ありのときは、下の許可ルールに合わないものをすべてブロックする。
+  # 未設定なら全体を通す（二要素認証とレート制限で守る）
   default_action {
-    allow {}
-  }
-
-  # 1. 送信元 IP の制限: ADMIN_ALLOWED_CIDRS 以外をブロック（IP セットだけで判定し、ヘッダーは見ない）。
-  #    未設定ならこのルールは作らない（二要素認証とレート制限で守る）
-  dynamic "rule" {
-    for_each = local.waf_admin_ip_enabled ? [1] : []
-    content {
-      name     = "admin-source-ip"
-      priority = 10
-      action {
-        block {}
-      }
-      statement {
-        not_statement {
-          statement {
-            ip_set_reference_statement {
-              arn = aws_wafv2_ip_set.admin[0].arn
-            }
-          }
-        }
-      }
-      visibility_config {
-        cloudwatch_metrics_enabled = true
-        metric_name                = "${var.project}-admin-source-ip"
-        sampled_requests_enabled   = true
-      }
+    dynamic "allow" {
+      for_each = local.waf_admin_ip_enabled ? [] : [1]
+      content {}
+    }
+    dynamic "block" {
+      for_each = local.waf_admin_ip_enabled ? [1] : []
+      content {}
     }
   }
 
-  # 2. AWS マネージドルール（コアルール）
+  # 1. レート制限（管理画面はログインの総当たりを早めに止めたいので、全体より厳しい値）。
+  #    許可ルールで評価が終わる前に数えるため、いちばん先に置く
+  rule {
+    name     = "rate-limit"
+    priority = 10
+    action {
+      block {}
+    }
+    statement {
+      rate_based_statement {
+        limit                 = var.waf_admin_rate_limit
+        aggregate_key_type    = "IP"
+        evaluation_window_sec = 300
+      }
+    }
+    visibility_config {
+      cloudwatch_metrics_enabled = true
+      metric_name                = "${var.project}-admin-rate"
+      sampled_requests_enabled   = true
+    }
+  }
+
+  # 2. AWS マネージドルール（コアルール）。許可ルールより先に評価する
   rule {
     name     = "AWSManagedRulesCommonRuleSet"
     priority = 20
@@ -154,24 +175,47 @@ resource "aws_wafv2_web_acl" "admin" {
     }
   }
 
-  # 3. レート制限（管理画面はログインの総当たりを早めに止めたいので、全体より厳しい値）
-  rule {
-    name     = "rate-limit"
-    priority = 30
-    action {
-      block {}
-    }
-    statement {
-      rate_based_statement {
-        limit                 = var.waf_admin_rate_limit
-        aggregate_key_type    = "IP"
-        evaluation_window_sec = 300
+  # 3. 許可する送信元 IP（IPv4）。IP セットだけで判定し、ヘッダーは見ない
+  dynamic "rule" {
+    for_each = local.waf_admin_v4_enabled ? [1] : []
+    content {
+      name     = "admin-allow-ipv4"
+      priority = 30
+      action {
+        allow {}
+      }
+      statement {
+        ip_set_reference_statement {
+          arn = aws_wafv2_ip_set.admin_v4[0].arn
+        }
+      }
+      visibility_config {
+        cloudwatch_metrics_enabled = true
+        metric_name                = "${var.project}-admin-allow-ipv4"
+        sampled_requests_enabled   = true
       }
     }
-    visibility_config {
-      cloudwatch_metrics_enabled = true
-      metric_name                = "${var.project}-admin-rate"
-      sampled_requests_enabled   = true
+  }
+
+  # 4. 許可する送信元 IP（IPv6）。自宅回線は IPv6 のプレフィックス（/64 など）で登録する
+  dynamic "rule" {
+    for_each = local.waf_admin_v6_enabled ? [1] : []
+    content {
+      name     = "admin-allow-ipv6"
+      priority = 40
+      action {
+        allow {}
+      }
+      statement {
+        ip_set_reference_statement {
+          arn = aws_wafv2_ip_set.admin_v6[0].arn
+        }
+      }
+      visibility_config {
+        cloudwatch_metrics_enabled = true
+        metric_name                = "${var.project}-admin-allow-ipv6"
+        sampled_requests_enabled   = true
+      }
     }
   }
 

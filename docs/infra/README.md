@@ -172,7 +172,7 @@ gh variable set PROJECT --body "poifo"
 | `DOMAIN_NAME` | Variables | `example.jp` | サイトのドメイン。base がホストゾーンを作る |
 | `ENABLE_CUSTOM_DOMAIN` | Variables | `true` | ネームサーバの委任が済んでから `true` にする |
 | `ORIGIN_VERIFY_SECRET` | Secrets | 48文字のランダム値 | CloudFront → Lightsail の秘密ヘッダー。nginx にも同じ値を設定 |
-| `ADMIN_ALLOWED_CIDRS` | Secrets | `["203.0.113.10/32"]` | admin. を許可する IP（管理画面用 CloudFront の WAF）。空なら IP 制限ルールなし |
+| `ADMIN_ALLOWED_CIDRS` | Secrets | `["2001:db8:1:2::/64"]` | admin. を許可する IP（管理画面用 CloudFront の WAF）。IPv4 と IPv6 を混ぜて書ける。空なら IP 制限ルールなし。下の「管理画面の IP 制限」 |
 | `WAF_COUNT_MODE` | Variables | `true` / `false` | AWS マネージドルールを検知のみにするか。既定 `true`。提携先とのテストで誤検知がないのを確かめてから `false`。管理画面はコアルールの `SizeRestrictions_BODY`（本文 8KB 超）でフォーム送信が止まることがあるので、検知のみの間に WAF のサンプルリクエストで `poifo-admin` に該当がないか確かめる |
 
 リストの値（`["..."]`）は、Windows PowerShell から `gh` に渡すと `"` が消えることがあるので、
@@ -280,11 +280,37 @@ WAF のルール（定額プラン Free の範囲。マネージドルールは 
 | Web ACL | ルール |
 |---|---|
 | `poifo-api`（api.） | AWS マネージドのコアルール / 同一 IP から5分に1,000回まで（`waf_rate_limit`） |
-| `poifo-admin`（admin.） | `ADMIN_ALLOWED_CIDRS` 以外をブロック（IP セットだけで判定。未設定ならルールなし） / コアルール / 同一 IP から5分に500回まで（`waf_admin_rate_limit`） |
+| `poifo-admin`（admin.） | 同一 IP から5分に500回まで（`waf_admin_rate_limit`） / コアルール / `ADMIN_ALLOWED_CIDRS` の IPv4・IPv6 を許可（IP セットだけで判定）。IP 制限ありのときは既定の動作がブロックになり、許可 IP 以外は止まる。未設定なら許可ルールを作らず全体を通す |
 | `poifo-front`（フロント） | コアルール / 同一 IP から5分に1,000回まで |
 
 成果通知（`/postback/`）の送信元 IP の確認と、ログイン関連の回数制限は WAF ではなくアプリで行う
 （Free では URI パスで絞り込むルールが使えないため。送信元 IP は `POIFO_POSTBACK_ALLOWED_IPS` と `x-poifo-viewer-ip`、backend/README.md の「成果通知の受信」）。
+
+### 管理画面の IP 制限
+
+`ADMIN_ALLOWED_CIDRS` に、管理画面に入る人の回線の範囲を書く。IPv4 と IPv6 で別々の IP セット（`poifo-admin-allowed-v4` / `-v6`）が作られる。
+
+- 自宅などの IPv6 回線（IPoE。v6プラス・transix など）は、IPv6 のプレフィックス（`/64` など）で登録する。範囲はその回線の契約専用なので、他人と重ならない
+- そうした回線の IPv4 は、ほかの利用者と共有されている（MAP-E・DS-Lite）。他人も通れてしまうので、IPv4 は登録しない
+- IPv6 だけを登録すると、IPv4 でしかつながらない端末や回線からは入れなくなる
+
+範囲の調べ方（外から見える IPv6 アドレスを出し、前半4つの区切りに `::/64` を付ける）:
+
+Windows（PowerShell）:
+
+```powershell
+curl.exe -6 https://ifconfig.co
+```
+
+Mac（ターミナル）:
+
+```bash
+curl -6 https://ifconfig.co
+```
+
+例: `2001:db8:1:2:aaaa:bbbb:cccc:dddd` と出たら `2001:db8:1:2::/64`。複数の人・場所は並べて書く（`["2001:db8:1:2::/64","2001:db8:9:8::/64"]`）。
+
+登録・変更したら **更新（Terraform）** を main で手動実行する。回線の範囲が変わって入れなくなったときも、Secret を直して同じように実行すれば戻せる（GitHub 側の作業なので、管理画面に入れなくても直せる）。
 
 ### 公開前のベーシック認証
 

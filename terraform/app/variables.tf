@@ -147,10 +147,17 @@ variable "front_basic_auth" {
 
 # ---------------- WAF ----------------
 variable "admin_allowed_cidrs" {
-  description = "admin.（管理画面用の CloudFront）へのアクセスを許可する IP。空ならルールを作らない（二要素認証とレート制限で守る）。GitHub Secrets: ADMIN_ALLOWED_CIDRS"
+  description = "admin.（管理画面用の CloudFront）へのアクセスを許可する IP。IPv4（203.0.113.10/32）と IPv6（2001:db8:1:2::/64）を混ぜて書ける。空ならルールを作らない（二要素認証とレート制限で守る）。GitHub Secrets: ADMIN_ALLOWED_CIDRS"
   type        = list(string)
   default     = []
   sensitive   = true
+
+  validation {
+    condition = alltrue([
+      for c in var.admin_allowed_cidrs : can(cidrhost(trimspace(c), 0)) && strcontains(c, "/")
+    ])
+    error_message = "ADMIN_ALLOWED_CIDRS は [\"203.0.113.10/32\", \"2001:db8:1:2::/64\"] のように、/ 付きの範囲で書いてください。"
+  }
 }
 
 variable "waf_managed_rules_count_mode" {
