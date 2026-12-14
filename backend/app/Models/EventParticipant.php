@@ -59,6 +59,24 @@ class EventParticipant extends Model
         return $this->start_checked_at !== null && $this->end_checked_at !== null;
     }
 
+    protected static function booted(): void
+    {
+        // コードなしで作られても必ず振る（参加の受付は EventParticipationService で、そこではイベントの行をロックしてから作る）
+        static::creating(function (self $participant) {
+            $participant->attendance_code ??= self::newCode($participant->event_id);
+        });
+    }
+
+    /** イベントの中で重ならない数字6桁の参加認証コード（乱数） */
+    public static function newCode(int $eventId): string
+    {
+        do {
+            $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        } while (self::query()->where('event_id', $eventId)->where('attendance_code', $code)->exists());
+
+        return $code;
+    }
+
     public function event(): BelongsTo
     {
         return $this->belongsTo(Event::class);

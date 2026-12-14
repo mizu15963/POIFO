@@ -45,7 +45,7 @@ class EventParticipationService
 
             $participant ??= new EventParticipant(['event_id' => $event->id, 'user_id' => $user->id]);
             // 参加認証コードは最初の参加で決め、取り消して参加し直しても変えない（イベントの行をロック中なので重複の確認と保存の間に割り込まれない）
-            $participant->attendance_code ??= $this->newCode($event);
+            $participant->attendance_code ??= EventParticipant::newCode($event->id);
             $participant->fill([
                 'status' => EventParticipant::STATUS_JOINED,
                 'joined_at' => now(),
@@ -54,16 +54,6 @@ class EventParticipationService
 
             return $participant;
         });
-    }
-
-    /** イベントの中で重ならない数字6桁の参加認証コード（乱数） */
-    private function newCode(Event $event): string
-    {
-        do {
-            $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-        } while (EventParticipant::query()->where('event_id', $event->id)->where('attendance_code', $code)->exists());
-
-        return $code;
     }
 
     public function cancel(Event $event, User $user): void
