@@ -126,6 +126,8 @@ export type EventDetail = EventSummary & {
   join_url: string | null;
   /** 参加URLを見せ始める時刻（開始日の0時、日本時間） */
   join_url_opens_at: string;
+  /** 参加認証コード（数字6桁）。参加予定の本人にだけ、申し込んだ直後から返る。ミーティングのチャットに送ってもらう */
+  attendance_code: string | null;
 };
 
 /** name は ASP のカテゴリ名（絞り込みに使う）、label はメニューのボタンに出す表示名、in_menu はメニューに出すか（管理画面 A18） */

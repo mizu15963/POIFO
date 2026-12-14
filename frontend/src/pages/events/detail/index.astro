@@ -50,13 +50,23 @@ import BaseLayout from '../../../layouts/BaseLayout.astro';
       ? '<button type="button" class="btn btn--outline btn--block event-cancel" data-action="cancel">参加を取り消す</button><p class="event-note">開始前まで取り消せます。</p>'
       : '';
 
+  // 参加認証コード（参加予定の本人にだけ API が返す）。ミーティングのチャットに送ってもらい、スタッフが開始時・終了時に確認する
+  const codeHtml = (e: EventDetail) =>
+    e.attendance_code
+      ? `<div class="event-code"><p class="event-code__label">参加認証コード</p>
+          <p class="event-code__value">${escapeHtml(e.attendance_code.slice(0, 3))}<span>${escapeHtml(e.attendance_code.slice(3))}</span></p>
+          <p class="event-code__note">ミーティングに入ったら、チャットにこのコードを送ってください。開始時と終了時にスタッフが確認します。ニックネームで参加して大丈夫です。</p></div>`
+      : '';
+
   // 参加の欄（参加は開始前まで。参加URL（Zoom・Google Meet）は参加した会員にだけ、開催当日から API が返す）
   function entryHtml(e: EventDetail, loggedIn: boolean, message = ''): string {
     const note = message ? `<p class="form-errors" role="alert">${escapeHtml(message)}</p>` : '';
+    if (e.participation === 'attended') {
+      return `<div class="event-status">${ICON.check}<div><p class="event-status__title">参加を確認しました</p>${e.reward_points > 0 ? '<p>参加特典のポイントを付与しました。</p>' : ''}</div></div>`;
+    }
     if (e.status === 'ended') return '<p class="lead">このイベントは終了しました。</p>';
 
-    const joined = e.participation === 'joined' || e.participation === 'attended';
-    if (joined) {
+    if (e.participation === 'joined') {
       const joinUrl = safeUrl(e.join_url);
       const today = Date.now() >= new Date(e.join_url_opens_at).getTime();
       // 当日: 「本日開催です」＋参加URLのボタン。前日まで: 「参加予定です」＋いつボタンが出るか
@@ -67,13 +77,13 @@ import BaseLayout from '../../../layouts/BaseLayout.astro';
         today && joinUrl
           ? `<a class="btn btn--block event-join-url" href="${escapeHtml(joinUrl)}" target="_blank" rel="noopener">オンラインで参加する</a>`
           : '';
-      return `${note}${status}${joinUrlBtn}${cancelHtml(e)}`;
+      return `${note}${status}${joinUrlBtn}${codeHtml(e)}${cancelHtml(e)}`;
     }
     if (!e.accepting) return `${note}<p class="lead">参加の受付は終了しました。</p>`;
     if (e.remaining_seats === 0) return `${note}<p class="lead">満員のため、参加を受け付けていません。</p>`;
     if (!loggedIn) return `${note}<a class="btn btn--line btn--block" href="${LINE_LOGIN_URL}">LINEでログインして参加する</a>`;
     return `${note}<button type="button" class="btn btn--block event-join" data-action="join">このイベントに参加する</button>
-      <p class="event-note">参加すると、開催当日にこのページで参加URL（Zoom・Google Meet）が表示されます。開始前なら取り消せます。</p>`;
+      <p class="event-note">参加すると参加認証コードが表示され、開催当日にこのページで参加URL（Zoom・Google Meet）が表示されます。開始前なら取り消せます。</p>`;
   }
 
   function render(e: EventDetail, loggedIn: boolean, message = '') {
@@ -271,6 +281,37 @@ import BaseLayout from '../../../layouts/BaseLayout.astro';
     padding: 16px;
     border-radius: 14px;
     background: var(--color-brand-bg);
+  }
+  /* 参加認証コード（白地に緑の枠、数字は大きく3桁ずつ少し空ける） */
+  .event-code {
+    padding: 14px 16px;
+    border: 2px solid var(--color-brand-strong);
+    border-radius: 14px;
+    text-align: center;
+  }
+  .event-code p {
+    margin: 0;
+  }
+  .event-code__label {
+    font-weight: 700;
+    font-size: 0.92rem;
+  }
+  .event-code__value {
+    font-weight: 800;
+    font-size: 2rem;
+    letter-spacing: 0.12em;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-brand-strong);
+    user-select: all;
+  }
+  .event-code__value span {
+    margin-left: 0.35em;
+  }
+  .event-code__note {
+    font-size: 0.85rem;
+    line-height: 1.6;
+    color: var(--color-muted);
+    text-align: left;
   }
   .event-status__check {
     flex-shrink: 0;

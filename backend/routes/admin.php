@@ -50,6 +50,7 @@ Route::name('admin.')->group(function () {
         // イベントと参加者
         Route::resource('events', EventController::class);
         Route::post('/events/{event}/participants/check', [EventController::class, 'check'])->name('events.check');
+        Route::post('/events/{event}/participants/check-by-code', [EventController::class, 'checkByCode'])->name('events.check-by-code');
         Route::get('/events/{event}/participants/export', [EventController::class, 'export'])->name('events.export');
 
         // お知らせ（docs/specs/functional-spec.md 11.1）
