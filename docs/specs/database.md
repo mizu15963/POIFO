@@ -324,12 +324,15 @@ GF Rewards の案件連携 API から15分ごとに取り込む。運営の表�
 | `event_id` | BIGINT UNSIGNED | | | イベント（→ `events`） |
 | `user_id` | BIGINT UNSIGNED | | | 会員（→ `users`） |
 | `status` | VARCHAR(16) | | | `joined`（参加予定）／`cancelled`（取り消し）／`attended`（参加済み）／`absent`（不参加） |
+| `attendance_code` | CHAR(6) | | | 参加認証コード（数字6桁、乱数）。ミーティングのチャットで送ってもらい会員と紐付ける。取り消して参加し直しても変えない |
 | `joined_at` | TIMESTAMP | | | 参加した日時（取り消し後にもう一度参加したら更新） |
 | `cancelled_at` | TIMESTAMP | ○ | | 取り消した日時 |
+| `start_checked_at` | TIMESTAMP | ○ | | 開始時の参加確認を付けた日時（付けた管理者は操作ログ） |
+| `end_checked_at` | TIMESTAMP | ○ | | 終了時の参加確認を付けた日時（付けた管理者は操作ログ） |
 | `checked_at` | TIMESTAMP | ○ | | 管理者が参加済み／不参加を付けた日時 |
 | `checked_by` | BIGINT UNSIGNED | ○ | | 付けた管理者（→ `admins`） |
 
-インデックス: `event_id` + `user_id`（一意）、`event_id` + `status`
+インデックス: `event_id` + `user_id`（一意）、`event_id` + `attendance_code`（一意）、`event_id` + `status`
 
 ### 4.13 `favorites`（お気に入り）
 

@@ -34,6 +34,7 @@ class EventController extends Controller
      * イベント詳細。ログイン中なら自分の参加状況も返す。
      *
      * staff_name は担当（空なら null）。join_url は参加した会員にだけ、join_url_opens_at（開始日の0時）を過ぎてから返す。
+     * attendance_code は参加認証コード（数字6桁）。参加予定の本人にだけ、申し込んだ直後から返す（終了後は null）。
      */
     public function show(Request $request, Event $event): JsonResponse
     {
@@ -51,6 +52,8 @@ class EventController extends Controller
             // 参加URLは参加した会員にだけ、開催当日から見せる（終了後は出さない）
             'join_url' => $joined && $event->displayStatus() === Event::STATUS_PUBLISHED && ! $event->joinUrlOpensAt()->isFuture() ? $event->join_url : null,
             'join_url_opens_at' => $event->joinUrlOpensAt()->toIso8601String(),
+            // 参加認証コード（ミーティングのチャットに送ってもらい、会員と紐付ける）。参加予定の本人にだけ、申し込んだ直後から返す
+            'attendance_code' => $participation?->status === EventParticipant::STATUS_JOINED && $event->displayStatus() === Event::STATUS_PUBLISHED ? $participation->attendance_code : null,
         ]]);
     }
 

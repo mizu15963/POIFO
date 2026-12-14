@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 /**
  * イベントの参加（イベントと会員の組で1行）。参加したかどうかはこの表で判定する。
  * 状態は EventParticipationService だけで変える。
+ * ミーティングにはニックネームで入ってよいので、参加認証コード（attendance_code）をチャットに送ってもらって会員と紐付ける。
  */
 class EventParticipant extends Model
 {
@@ -34,7 +35,28 @@ class EventParticipant extends Model
 
     protected function casts(): array
     {
-        return ['joined_at' => 'datetime', 'cancelled_at' => 'datetime', 'checked_at' => 'datetime'];
+        return [
+            'joined_at' => 'datetime', 'cancelled_at' => 'datetime', 'checked_at' => 'datetime',
+            'start_checked_at' => 'datetime', 'end_checked_at' => 'datetime',
+        ];
+    }
+
+    /** 開始時の確認の種類（管理画面でコードを入れて付ける。docs/specs/functional-spec.md 8.2） */
+    public const PRESENCE_START = 'start';
+
+    public const PRESENCE_END = 'end';
+
+    public const PRESENCE_LABELS = [self::PRESENCE_START => '開始時', self::PRESENCE_END => '終了時'];
+
+    public static function presenceColumn(string $point): string
+    {
+        return $point === self::PRESENCE_START ? 'start_checked_at' : 'end_checked_at';
+    }
+
+    /** 開始時・終了時の確認がそろっている（参加済みにできる） */
+    public function isPresenceConfirmed(): bool
+    {
+        return $this->start_checked_at !== null && $this->end_checked_at !== null;
     }
 
     public function event(): BelongsTo

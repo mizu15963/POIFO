@@ -132,6 +132,15 @@ class EventParticipationTest extends TestCase
         $pa = EventParticipant::firstWhere('user_id', $a->id);
         $pb = EventParticipant::firstWhere('user_id', $b->id);
 
+        // 開始時・終了時の確認がそろうまでは参加済みにできない
+        $this->actingAs($admin, 'admin')->asAdminHost()
+            ->post("/events/{$event->id}/participants/check", ['action' => 'start', 'ids' => [$pa->id]])->assertRedirect();
+        $this->actingAs($admin, 'admin')->asAdminHost()
+            ->post("/events/{$event->id}/participants/check", ['action' => 'attended', 'ids' => [$pa->id]])->assertRedirect();
+        $this->assertSame('joined', $pa->fresh()->status);
+        $this->actingAs($admin, 'admin')->asAdminHost()
+            ->post("/events/{$event->id}/participants/check", ['action' => 'end', 'ids' => [$pa->id]])->assertRedirect();
+
         $this->actingAs($admin, 'admin')->asAdminHost()
             ->post("/events/{$event->id}/participants/check", ['action' => 'attended', 'ids' => [$pa->id]])->assertRedirect();
         $this->actingAs($admin, 'admin')->asAdminHost()
@@ -151,5 +160,57 @@ class EventParticipationTest extends TestCase
         // テストではアプリが使い回されて認証の結果が残るので、いったん捨ててから会員として呼ぶ
         $this->app['auth']->forgetGuards();
         $this->actingAs($a, 'web')->asApiHost()->getJson('/v1/me/points')->assertJsonPath('data.0.type_label', 'イベント参加');
+    }
+
+    public function test_each_participant_gets_an_own_code_that_survives_rejoining(): void
+    {
+        $event = $this->event(['capacity' => null]);
+        $other = $this->event(['capacity' => null]);
+        [$a, $b] = User::factory()->count(2)->create();
+
+        $codeA = $this->join($a, $event)->assertOk()->json('data.attendance_code');
+        $codeB = $this->join($b, $event)->assertOk()->json('data.attendance_code');
+        $this->assertMatchesRegularExpression('/^\d{6}$/', $codeA);
+        $this->assertNotSame($codeA, $codeB);
+
+        // 他の人・未ログインには見せない
+        $this->app['auth']->forgetGuards();
+        $this->asApiHost()->getJson("/v1/events/{$event->id}")->assertJsonPath('data.attendance_code', null);
+
+        // 取り消して参加し直しても同じコード。取り消し中は見せない
+        $this->actingAs($a)->asApiHost()->deleteJson("/v1/events/{$event->id}/participation")->assertOk()->assertJsonPath('data.attendance_code', null);
+        $this->join($a, $event)->assertOk()->assertJsonPath('data.attendance_code', $codeA);
+
+        // 別のイベントでは別に発行する
+        $this->assertNotNull($this->join($a, $other)->json('data.attendance_code'));
+        $this->assertSame(1, EventParticipant::where('event_id', $event->id)->where('attendance_code', $codeA)->count());
+    }
+
+    public function test_staff_checks_presence_by_code_and_is_warned_about_duplicates(): void
+    {
+        $admin = Admin::factory()->create();
+        $event = $this->event();
+        $user = User::factory()->create();
+        $code = $this->join($user, $event)->json('data.attendance_code');
+        $p = EventParticipant::firstWhere('user_id', $user->id);
+        $url = "/events/{$event->id}/participants/check-by-code";
+
+        // 全角・空白まじりでも探せる
+        $wide = mb_convert_kana(substr($code, 0, 3).' '.substr($code, 3), 'N');
+        $this->actingAs($admin, 'admin')->asAdminHost()->post($url, ['code' => $wide, 'point' => 'start'])
+            ->assertRedirect()->assertSessionHas('status')->assertSessionHasNoErrors();
+        $this->assertNotNull($p->fresh()->start_checked_at);
+        $this->assertNull($p->fresh()->end_checked_at);
+        $this->assertDatabaseHas('admin_audit_logs', ['action' => 'event_participant.start', 'target_id' => $p->id]);
+
+        // 同じコードがもう一度届いたら知らせる
+        $this->actingAs($admin, 'admin')->asAdminHost()->post($url, ['code' => $code, 'point' => 'start'])->assertSessionHasErrors('code');
+        // 見つからないコード
+        $this->actingAs($admin, 'admin')->asAdminHost()->post($url, ['code' => $code === '000000' ? '000001' : '000000', 'point' => 'end'])->assertSessionHasErrors('code');
+
+        $this->actingAs($admin, 'admin')->asAdminHost()->post($url, ['code' => $code, 'point' => 'end'])->assertSessionHasNoErrors();
+        $this->assertTrue($p->fresh()->isPresenceConfirmed());
+
+        $this->actingAs($admin, 'admin')->asAdminHost()->get("/events/{$event->id}")->assertOk()->assertSee($code);
     }
 }

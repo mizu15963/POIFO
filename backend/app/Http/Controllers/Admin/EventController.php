@@ -56,6 +56,10 @@ class EventController extends Controller
                 ->orderBy('joined_at')->get(),
             'counted' => $event->countedParticipants(),
             'status' => $status,
+            // 一覧の上の集計（申込者・開始時と終了時の確認がそろった人・参加済み）
+            'confirmedCount' => $event->participants()->where('status', EventParticipant::STATUS_JOINED)
+                ->whereNotNull('start_checked_at')->whereNotNull('end_checked_at')->count(),
+            'attendedCount' => $event->participants()->where('status', EventParticipant::STATUS_ATTENDED)->count(),
         ]);
     }
 
@@ -86,33 +90,89 @@ class EventController extends Controller
         return redirect()->route('admin.events.index')->with('status', 'イベントを削除しました。');
     }
 
-    /** 参加者に「参加済み（参加ポイントを付与）」か「不参加」を付ける */
+    /**
+     * 選んだ参加者に、開始時・終了時の確認を付ける／外す、または「参加済み（参加ポイントを付与）」「不参加」を付ける。
+     * 参加済みにできるのは開始時・終了時の確認がそろった人だけ（docs/specs/functional-spec.md 8.2）
+     */
     public function check(Request $request, Event $event, EventParticipationService $service): RedirectResponse
     {
         $data = $request->validate([
-            'action' => ['required', Rule::in(['attended', 'absent'])],
+            'action' => ['required', Rule::in(['attended', 'absent', 'start', 'end', 'start_off', 'end_off'])],
             'ids' => ['required', 'array', 'min:1'],
             'ids.*' => ['integer'],
         ], ['ids.required' => '対象の参加者を選んでください。']);
 
         $admin = Auth::guard('admin')->user();
+        $action = $data['action'];
         $done = 0;
 
         foreach ($event->participants()->whereIn('id', $data['ids'])->orderBy('id')->get() as $participant) {
-            if ($service->check($participant, $admin, $data['action'] === 'attended')) {
-                $this->audit->log($admin, 'event_participant.'.$data['action'], 'event_participant', $participant->id, [
-                    'event_id' => $event->id, 'reward_points' => $data['action'] === 'attended' ? $event->reward_points : 0,
-                ]);
+            if (in_array($action, ['attended', 'absent'], true)) {
+                $changed = $service->check($participant, $admin, $action === 'attended');
+                $context = ['event_id' => $event->id, 'reward_points' => $action === 'attended' ? $event->reward_points : 0];
+            } else {
+                $changed = $service->markPresence($participant, str_replace('_off', '', $action), ! str_ends_with($action, '_off'));
+                $context = ['event_id' => $event->id];
+            }
+            if ($changed) {
+                $this->audit->log($admin, 'event_participant.'.$action, 'event_participant', $participant->id, $context);
                 $done++;
             }
         }
 
-        $label = $data['action'] === 'attended' ? '参加済みに' : '不参加に';
+        $message = match ($action) {
+            'attended' => "{$done} 人を参加済みにしました（参加予定で、開始時・終了時の確認がそろった人だけが対象です）。",
+            'absent' => "{$done} 人を不参加にしました（参加予定の人だけが対象です）。",
+            'start' => "{$done} 人に開始時の確認を付けました。",
+            'end' => "{$done} 人に終了時の確認を付けました。",
+            'start_off' => "{$done} 人の開始時の確認を外しました。",
+            'end_off' => "{$done} 人の終了時の確認を外しました。",
+        };
 
-        return back()->with('status', "{$done} 人を{$label}しました（参加予定の人だけが対象です）。");
+        return back()->with('status', $message);
     }
 
-    /** 参加者一覧の CSV（会員ID・表示名・状態・日時。個人情報は含めない） */
+    /**
+     * ミーティングのチャットに届いた参加認証コードで参加者を探し、開始時か終了時の確認を付ける。
+     * すでに同じ確認が付いていれば、他人のコードの使用もありうるので知らせる
+     */
+    public function checkByCode(Request $request, Event $event, EventParticipationService $service): RedirectResponse
+    {
+        $data = $request->validate([
+            'code' => ['required', 'string'],
+            'point' => ['required', Rule::in(array_keys(EventParticipant::PRESENCE_LABELS))],
+        ], [], ['code' => '認証コード', 'point' => '確認の種類']);
+
+        // 全角数字や空白まじりで貼られても探せるようにする
+        $code = preg_replace('/\D/', '', mb_convert_kana($data['code'], 'n'));
+        $back = redirect()->route('admin.events.show', $event)->with('point', $data['point']);
+        $participant = strlen($code) === 6
+            ? $event->participants()->with('user')->where('attendance_code', $code)->first()
+            : null;
+
+        if (! $participant) {
+            return $back->withErrors(['code' => "認証コード「{$data['code']}」の参加者は見つかりません。"]);
+        }
+
+        $who = ($participant->user?->uid ?? '').' '.($participant->user?->display_name ?? '（表示名なし）');
+        $label = EventParticipant::PRESENCE_LABELS[$data['point']];
+
+        if ($participant->status !== EventParticipant::STATUS_JOINED) {
+            $state = EventParticipant::STATUS_LABELS[$participant->status] ?? $participant->status;
+
+            return $back->withErrors(['code' => "{$code}（{$who}）は「{$state}」のため確認を付けられません。"]);
+        }
+        if ($participant->{EventParticipant::presenceColumn($data['point'])} !== null) {
+            return $back->withErrors(['code' => "{$code}（{$who}）はすでに{$label}の確認済みです。同じコードが2回届いた場合は、他人のコードの使用の可能性があります。チャットの名前を確かめてください。"]);
+        }
+
+        $service->markPresence($participant, $data['point'], true);
+        $this->audit->log(Auth::guard('admin')->user(), 'event_participant.'.$data['point'], 'event_participant', $participant->id, ['event_id' => $event->id, 'by' => 'code']);
+
+        return $back->with('status', "{$code}（{$who}）に{$label}の確認を付けました。");
+    }
+
+    /** 参加者一覧の CSV（会員ID・表示名・認証コード・状態・確認・日時。個人情報は含めない） */
     public function export(Event $event): StreamedResponse
     {
         $this->audit->log(Auth::guard('admin')->user(), 'event.export_participants', 'event', $event->id);
@@ -122,10 +182,11 @@ class EventController extends Controller
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF");
             $row = fn (array $cols) => fwrite($out, implode(',', array_map(fn ($v) => '"'.str_replace('"', '""', WithdrawalController::csvCell((string) $v)).'"', $cols))."\r\n");
-            $row(['会員ID', '表示名', '状態', '参加日時', '取り消し日時', '確認日時']);
+            $row(['会員ID', '表示名', '認証コード', '状態', '開始時の確認', '終了時の確認', '参加日時', '取り消し日時', '承認日時']);
             foreach ($participants as $p) {
                 $row([
-                    $p->user?->uid, $p->user?->display_name, EventParticipant::STATUS_LABELS[$p->status] ?? $p->status,
+                    $p->user?->uid, $p->user?->display_name, $p->attendance_code, EventParticipant::STATUS_LABELS[$p->status] ?? $p->status,
+                    $p->start_checked_at?->format('Y-m-d H:i'), $p->end_checked_at?->format('Y-m-d H:i'),
                     $p->joined_at?->format('Y-m-d H:i'), $p->cancelled_at?->format('Y-m-d H:i'), $p->checked_at?->format('Y-m-d H:i'),
                 ]);
             }
