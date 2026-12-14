@@ -148,7 +148,9 @@ resource "aws_wafv2_web_acl" "admin" {
     }
   }
 
-  # 2. AWS マネージドルール（コアルール）。許可ルールより先に評価する
+  # 2. AWS マネージドルール（コアルール）。許可ルールより先に評価する。
+  #    SizeRestrictions_BODY（本文 8KB 超）は、イベント画像のアップロードやフォーム送信を止めてしまうので、
+  #    WAF_COUNT_MODE=false にした後も検知のみにする（管理画面は IP 制限と二要素認証で守る）
   rule {
     name     = "AWSManagedRulesCommonRuleSet"
     priority = 20
@@ -166,6 +168,13 @@ resource "aws_wafv2_web_acl" "admin" {
       managed_rule_group_statement {
         vendor_name = "AWS"
         name        = "AWSManagedRulesCommonRuleSet"
+
+        rule_action_override {
+          name = "SizeRestrictions_BODY"
+          action_to_use {
+            count {}
+          }
+        }
       }
     }
     visibility_config {
