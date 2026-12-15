@@ -45,7 +45,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  TF_VERSION: "1.13.4"
+  TF_VERSION: "1.17.3"
   AWS_REGION: ap-northeast-1
   TF_IN_AUTOMATION: "true"
   TF_INPUT: "false"
