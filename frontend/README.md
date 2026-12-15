@@ -37,7 +37,7 @@
 
 ## 開発
 
-必要なもの: Node.js 22.23 以上。
+必要なもの: Node.js 24 以上。
 
 ```sh
 cd frontend
