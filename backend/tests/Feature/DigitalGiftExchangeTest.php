@@ -252,7 +252,9 @@ class DigitalGiftExchangeTest extends TestCase
 
         Http::assertSent(fn (Request $r) => $r['prices'] === [500, 1000, 3000, 5000]
             && in_array('amazon', $r['brands'], true)
-            && $r['is_strict'] === true
+            && in_array('allbank', $r['brands'], true)
+            && ! in_array('paypal', $r['brands'], true)
+            && $r['is_strict'] === false
             && str_starts_with($r->header('x-realpay-gift-api-request-id')[0], 'poifo-purchase-'));
     }
 }
