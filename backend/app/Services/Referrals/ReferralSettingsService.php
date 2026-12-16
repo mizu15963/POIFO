@@ -14,7 +14,7 @@ class ReferralSettingsService
 {
     /**
      * @param  array<int, array{id?: int|string|null, name: string, rate: string|float, min_valid_referrals: int|string, delete?: bool}>  $ranks  特別パートナー以外のランク（id がなければ追加）
-     * @param  array{name: string, rate: string|float}  $partner  特別パートナー（rate は率の上限）
+     * @param  array{name: string}  $partner  特別パートナー（名前だけ。率は会員ごとに決める）
      * @param  array{initial_bonus_points: int, initial_threshold_points: int, initial_days: int}  $settings
      * @return array{before: array, after: array} 操作ログに残す変更前後
      */
@@ -62,12 +62,12 @@ class ReferralSettingsService
                     : ReferralRank::whereKey($id)->update($values);
             }
 
+            // 特別パートナーの率は会員ごと。ランクの rate は使わないので、新しく作るときだけ0を入れる
             ReferralRank::updateOrCreate(['code' => ReferralRank::PARTNER], [
                 'name' => $partner['name'],
-                'rate' => ReferralRank::toBps($partner['rate']) / 100,
                 'min_valid_referrals' => 0,
                 'sort_order' => 99999,
-            ]);
+            ] + (ReferralRank::where('code', ReferralRank::PARTNER)->exists() ? [] : ['rate' => 0]));
 
             ReferralSetting::current()->update([
                 'initial_bonus_points' => (int) $settings['initial_bonus_points'],
@@ -85,7 +85,7 @@ class ReferralSettingsService
 
         return [
             'ranks' => ReferralRank::orderBy('sort_order')->get()
-                ->map(fn (ReferralRank $r) => [$r->code, $r->name, ReferralRank::formatBps($r->rateBps()), $r->min_valid_referrals])->all(),
+                ->map(fn (ReferralRank $r) => $r->isPartner() ? [$r->code, $r->name] : [$r->code, $r->name, ReferralRank::formatBps($r->rateBps()), $r->min_valid_referrals])->all(),
             'initial' => [$s->initial_bonus_points, $s->initial_threshold_points, $s->initial_days],
         ];
     }

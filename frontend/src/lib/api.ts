@@ -403,8 +403,9 @@ export type ReferralInfo = {
   rank: { code: string; name: string; rate: number; is_partner: boolean };
   next_rank: { name: string; rate: number; min_valid_referrals: number; remaining: number } | null;
   summary: { total: number; valid: number; this_month: number; confirmed_this_month: number; pending: number };
-  /** 一般のランク（必要な人数の少ない順）のあとに特別パートナー（min_valid_referrals は null、rate は上限） */
-  ranks: { code: string; name: string; rate: number; min_valid_referrals: number | null }[];
+  /** 一般のランク（必要な人数の少ない順）のあとに特別パートナー（min_valid_referrals と rate は null。率は会員ごと） */
+  ranks: { code: string; name: string; rate: number | null; min_valid_referrals: number | null }[];
+  /** 一般のランクの率の範囲（特別パートナーは含まない）。画面には最小値だけ出す */
   rate_range: { min: number; max: number };
   initial_bonus: { points: number; threshold_points: number; days: number };
 };

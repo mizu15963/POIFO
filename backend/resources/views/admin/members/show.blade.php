@@ -75,7 +75,7 @@
                 <p><button type="submit" class="btn-outline" onclick="return confirm('特別パートナーを外します。よろしいですか？')">特別パートナーを外す</button></p>
             @else
                 <input type="hidden" name="partner" value="1">
-                <label for="partner_rate">特別パートナーにする（率 %、上限 {{ $referral['partner_cap'] !== null ? \App\Models\ReferralRank::formatBps($referral['partner_cap']) : '-' }}%）</label>
+                <label for="partner_rate">特別パートナーにする（率 %。会員ごとに自由に決める）</label>
                 <input id="partner_rate" type="number" name="rate" min="0" max="{{ \App\Models\ReferralRank::MAX_RATE }}" step="0.01" required value="{{ old('rate') }}">
                 <label for="partner_reason">理由</label>
                 <input id="partner_reason" type="text" name="reason" maxlength="255" required>

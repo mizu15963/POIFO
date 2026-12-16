@@ -46,7 +46,6 @@ class MemberController extends Controller
                 'rank' => $referrals->rankFor($member),
                 'total' => $member->referees()->count(),
                 'referees' => $member->referees()->latest('id')->limit(20)->get(),
-                'partner_cap' => $referrals->partnerRank()?->rateBps(),
             ],
             'member' => $member,
             'balance' => $balance->for($member),

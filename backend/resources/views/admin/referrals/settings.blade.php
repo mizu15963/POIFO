@@ -34,11 +34,9 @@
     <div class="grid2">
         <div class="card">
             <h2>特別パートナー</h2>
-            <p class="muted">運営が会員詳細で指定する招待制のランクです。率は会員ごとに決め、ここで決めた上限を超えません（上限を下げると、上限を超える率の会員は上限の率になります）。</p>
+            <p class="muted">運営が会員詳細で指定する招待制のランクです。率は会員詳細で会員ごとに決めます（上限はありません）。会員サイトのランク一覧では率を出さず「個別」と表示します。</p>
             <label for="partner_name">名前</label>
             <input id="partner_name" type="text" name="partner[name]" value="{{ old('partner.name', $partner?->name ?? '特別パートナー') }}" maxlength="32" required>
-            <label for="partner_rate">率の上限（%）</label>
-            <input id="partner_rate" type="number" name="partner[rate]" value="{{ old('partner.rate', $partner ? $fmt($partner->rate) : 15) }}" min="0" max="{{ \App\Models\ReferralRank::MAX_RATE }}" step="0.01" required>
         </div>
         <div class="card">
             <h2>初回特典</h2>

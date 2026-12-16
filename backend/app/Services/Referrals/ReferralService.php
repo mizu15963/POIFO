@@ -139,12 +139,11 @@ class ReferralService
 
         if ($user->referral_partner_rate !== null) {
             $partner = $this->partnerRank();
-            $cap = $partner?->rateBps() ?? PHP_INT_MAX;
 
             return [
                 'code' => ReferralRank::PARTNER,
                 'name' => $partner?->name ?? '特別パートナー',
-                'rate_bps' => min(ReferralRank::toBps($user->referral_partner_rate), $cap),
+                'rate_bps' => ReferralRank::toBps($user->referral_partner_rate),
                 'is_partner' => true,
                 'valid_referrals' => $valid,
                 'next' => null,
@@ -213,7 +212,7 @@ class ReferralService
         $status = $eligible ? $source->status : PointTransaction::STATUS_REJECTED;
 
         $rank = $this->rankFor($referrer);
-        // 規約の上限（15%）を超えないよう、計算の手前でも抑える（設定はバリデーションで15%までにしている）
+        // 友達の確定ポイントを超えないよう、計算の手前でも抑える（設定はバリデーションで100%までにしている）
         $rateBps = min($rank['rate_bps'], ReferralRank::toBps(ReferralRank::MAX_RATE));
         if ($campaign?->referral_rate_cap !== null) {
             $rateBps = min($rateBps, ReferralRank::toBps($campaign->referral_rate_cap));
@@ -346,11 +345,11 @@ class ReferralService
         });
     }
 
-    /** 特別パートナーにする（率 %）・外す（null）。率は特別パートナーのランクの上限まで */
+    /** 特別パートナーにする（率 %）・外す（null）。率は会員ごとに自由に決める（0〜100%） */
     public function setPartnerRate(User $user, ?string $rate): void
     {
         if ($rate !== null) {
-            $cap = $this->partnerRank()?->rateBps() ?? 10000;
+            $cap = ReferralRank::toBps(ReferralRank::MAX_RATE);
             $bps = ReferralRank::toBps($rate);
             if ($bps < 0 || $bps > $cap) {
                 throw new ReferralException('特別パートナーの率は0〜'.ReferralRank::formatBps($cap).'%で指定してください。');
