@@ -215,7 +215,8 @@ const svg = (name: keyof typeof icon, size = 28) =>
 
     const ib = d.initial_bonus;
     $('h-initial').textContent = formatPoints(ib.points);
-    $('h-range').textContent = d.rate_range.min === d.rate_range.max ? `${rate(d.rate_range.max)}%` : `${rate(d.rate_range.min)}%〜${rate(d.rate_range.max)}%`;
+    // 最大値は書かない（2026-12-17。特別パートナーの率に上限がないため）
+    $('h-range').textContent = `${rate(d.rate_range.min)}%〜`;
     const cond = `紹介した友達が、登録から${ib.days}日以内に案件で${formatPoints(ib.threshold_points)}以上確定したとき`;
     $('h-initial-note').textContent = `初回特典は、${cond}に一度だけ${formatPoints(ib.points)}もらえます。`;
     $('faq-valid').textContent = `${cond}に「有効紹介」になります（初回特典が付くのと同じ条件です）。退会・利用停止になった友達は数えません。`;
@@ -228,7 +229,7 @@ const svg = (name: keyof typeof icon, size = 28) =>
           ${current ? '<span class="ref-ranks__now">現在</span>' : ''}
           <span class="ref-ranks__name">${escapeHtml(r.name)}</span>
           <span class="ref-ranks__label">紹介料率</span>
-          <span class="ref-ranks__rate">${partner ? '<em>最大</em>' : ''}${rate(r.rate)}<small>%</small></span>
+          <span class="ref-ranks__rate">${partner || r.rate === null ? '個別' : `${rate(r.rate)}<small>%</small>`}</span>
           <span class="ref-ranks__cond">${partner ? '<span class="ref-ranks__invite">招待制</span>' : r.min_valid_referrals ? `有効${r.min_valid_referrals.toLocaleString('ja-JP')}人〜` : '全会員'}</span>
         </li>`;
       })

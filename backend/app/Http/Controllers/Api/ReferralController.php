@@ -32,7 +32,8 @@ class ReferralController extends Controller
         $settings = ReferralSetting::current();
         $general = $this->referrals->generalRanks();
         $partner = $this->referrals->partnerRank();
-        $rates = $general->map(fn (ReferralRank $r) => $r->rateBps())->push($partner?->rateBps() ?? 0);
+        // 特別パートナーは会員ごとの率なので、範囲には入れない（会員サイトには最大値を書かない。2026-12-17）
+        $rates = $general->map(fn (ReferralRank $r) => $r->rateBps());
 
         return response()->json([
             'data' => [
@@ -60,11 +61,11 @@ class ReferralController extends Controller
                 ])->values()->push([
                     'code' => ReferralRank::PARTNER,
                     'name' => $partner?->name ?? '特別パートナー',
-                    // 特別パートナーは個別の率。ここは上限
-                    'rate' => ($partner?->rateBps() ?? 0) / 100,
+                    // 特別パートナーは会員ごとの率なので null（画面では「個別」）
+                    'rate' => null,
                     'min_valid_referrals' => null,
                 ]),
-                'rate_range' => ['min' => $rates->min() / 100, 'max' => $rates->max() / 100],
+                'rate_range' => ['min' => ($rates->min() ?? 0) / 100, 'max' => ($rates->max() ?? 0) / 100],
                 'initial_bonus' => [
                     'points' => $settings->initial_bonus_points,
                     'threshold_points' => $settings->initial_threshold_points,

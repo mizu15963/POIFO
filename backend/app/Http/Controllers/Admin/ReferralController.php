@@ -90,7 +90,6 @@ class ReferralController extends Controller
 
     public function updateSettings(Request $request, ReferralSettingsService $service): RedirectResponse
     {
-        $rate = ['required', 'numeric', 'between:0,'.ReferralRank::MAX_RATE, 'decimal:0,2'];
         $data = $request->validate([
             'ranks' => ['required', 'array', 'max:20'],
             'ranks.*.id' => ['nullable', 'integer'],
@@ -99,7 +98,6 @@ class ReferralController extends Controller
             'ranks.*.rate' => ['required_unless:ranks.*.delete,1', 'nullable', 'numeric', 'between:0,'.ReferralRank::MAX_RATE, 'decimal:0,2'],
             'ranks.*.min_valid_referrals' => ['required_unless:ranks.*.delete,1', 'nullable', 'integer', 'between:0,1000000'],
             'partner.name' => ['required', 'string', 'max:32'],
-            'partner.rate' => $rate,
             'initial_bonus_points' => ['required', 'integer', 'between:0,100000'],
             'initial_threshold_points' => ['required', 'integer', 'between:0,10000000'],
             'initial_days' => ['required', 'integer', 'between:1,3650'],
@@ -108,7 +106,6 @@ class ReferralController extends Controller
             'ranks.*.rate' => 'ランクの率',
             'ranks.*.min_valid_referrals' => '必要な有効紹介人数',
             'partner.name' => '特別パートナーの名前',
-            'partner.rate' => '特別パートナーの率の上限',
             'initial_bonus_points' => '初回特典のポイント',
             'initial_threshold_points' => '初回特典の条件のポイント',
             'initial_days' => '初回特典の期限の日数',

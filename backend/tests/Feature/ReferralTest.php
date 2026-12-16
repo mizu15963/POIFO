@@ -216,14 +216,15 @@ class ReferralTest extends TestCase
         $this->assertSame(0, ReferralReward::where('type', 'initial')->count());
     }
 
-    public function test_partner_rate_is_capped(): void
+    public function test_partner_rate_has_no_rank_cap(): void
     {
         [$referrer, $friend] = $this->pair();
-        $referrer->forceFill(['referral_partner_rate' => 12])->save();
+        // 特別パートナーの率は会員ごとに自由に決める。ランクの rate（以前の上限）や15%には抑えない（2026-12-17）
+        $referrer->forceFill(['referral_partner_rate' => 20])->save();
         ReferralRank::where('code', 'partner')->update(['rate' => 10]);
 
         $this->postback($friend, 1000, 1);
-        $this->assertSame(100, $this->referralRows($referrer)->sole()->points);
+        $this->assertSame(200, $this->referralRows($referrer)->sole()->points);
         $this->assertTrue($this->service()->rankFor($referrer->fresh())['is_partner']);
     }
 
@@ -256,7 +257,11 @@ class ReferralTest extends TestCase
             ->assertJsonPath('data.summary.total', 1)
             ->assertJsonPath('data.summary.pending', 50)
             ->assertJsonPath('data.initial_bonus.points', 100)
-            ->assertJsonPath('data.rate_range.max', 15);
+            ->assertJsonPath('data.rate_range.min', 5)
+            // 特別パートナーは会員ごとの率なので、範囲に入れず一覧の率も null（2026-12-17）
+            ->assertJsonPath('data.rate_range.max', 10)
+            ->assertJsonPath('data.ranks.3.code', 'partner')
+            ->assertJsonPath('data.ranks.3.rate', null);
         $this->assertStringNotContainsString((string) $friend->display_name, $res->getContent());
 
         $this->actingAs($referrer)->asApiHost()->getJson('/v1/me/referral/rewards')
@@ -285,7 +290,7 @@ class ReferralTest extends TestCase
                 ['id' => $platinum->id, 'name' => 'プラチナ', 'rate' => '10', 'min_valid_referrals' => 100, 'delete' => '1'],
                 ['name' => 'ダイヤ', 'rate' => '12', 'min_valid_referrals' => 50],
             ],
-            'partner' => ['name' => '特別パートナー', 'rate' => '15'],
+            'partner' => ['name' => '特別パートナー'],
             'initial_bonus_points' => 200, 'initial_threshold_points' => 500, 'initial_days' => 90,
         ])->assertRedirect()->assertSessionHasNoErrors();
 
@@ -297,17 +302,17 @@ class ReferralTest extends TestCase
         // 0人のランクがなくなる変更は受け付けない
         $this->actingAs($admin, 'admin')->asAdminHost()->put('/referral-settings', [
             'ranks' => [['id' => $regular->id, 'name' => 'ブロンズ', 'rate' => '4.5', 'min_valid_referrals' => 0, 'delete' => '1'], ['id' => $gold->id, 'name' => 'ゴールド', 'rate' => '8', 'min_valid_referrals' => 20]],
-            'partner' => ['name' => '特別パートナー', 'rate' => '15'],
+            'partner' => ['name' => '特別パートナー'],
             'initial_bonus_points' => 200, 'initial_threshold_points' => 500, 'initial_days' => 90,
         ])->assertSessionHasErrors('ranks');
         $this->assertNotNull(ReferralRank::find($regular->id));
 
-        // 率は利用規約16条4項の「最大15％」まで（ランクも特別パートナーも）
+        // 率は100%まで（規約の「最大15％」は2026-12-17に外した）
         $this->actingAs($admin, 'admin')->asAdminHost()->put('/referral-settings', [
-            'ranks' => [['id' => $regular->id, 'name' => 'ブロンズ', 'rate' => '15.01', 'min_valid_referrals' => 0]],
-            'partner' => ['name' => '特別パートナー', 'rate' => '16'],
+            'ranks' => [['id' => $regular->id, 'name' => 'ブロンズ', 'rate' => '100.01', 'min_valid_referrals' => 0]],
+            'partner' => ['name' => '特別パートナー'],
             'initial_bonus_points' => 200, 'initial_threshold_points' => 500, 'initial_days' => 90,
-        ])->assertSessionHasErrors(['ranks.0.rate', 'partner.rate']);
+        ])->assertSessionHasErrors(['ranks.0.rate']);
         $this->assertSame(450, ReferralRank::firstWhere('code', 'regular')->rateBps());
         $this->assertNotNull(ReferralRank::find($regular->id));
     }
@@ -326,12 +331,12 @@ class ReferralTest extends TestCase
         $csv = $this->actingAs($admin, 'admin')->asAdminHost()->get('/referral-rewards/export?status=pending')->assertOk()->streamedContent();
         $this->assertStringContainsString($friend->uid, $csv);
 
-        // 15%（規約の上限）を超える率は付けられない
-        $this->actingAs($admin, 'admin')->asAdminHost()->post("/members/{$referrer->id}/referral/partner", ['partner' => '1', 'rate' => '20', 'reason' => '契約'])
+        // 特別パートナーの率は15%を超えても付けられる（100%まで。2026-12-17）
+        $this->actingAs($admin, 'admin')->asAdminHost()->post("/members/{$referrer->id}/referral/partner", ['partner' => '1', 'rate' => '100.5', 'reason' => '契約'])
             ->assertSessionHasErrors('rate');
-        $this->actingAs($admin, 'admin')->asAdminHost()->post("/members/{$referrer->id}/referral/partner", ['partner' => '1', 'rate' => '12', 'reason' => '契約'])
+        $this->actingAs($admin, 'admin')->asAdminHost()->post("/members/{$referrer->id}/referral/partner", ['partner' => '1', 'rate' => '20', 'reason' => '契約'])
             ->assertSessionHasNoErrors();
-        $this->assertSame(1200, ReferralRank::toBps($referrer->fresh()->referral_partner_rate));
+        $this->assertSame(2000, ReferralRank::toBps($referrer->fresh()->referral_partner_rate));
 
         // 紹介を無効にすると判定中の紹介報酬は否認になり、そのあとは付かない
         $this->actingAs($admin, 'admin')->asAdminHost()->post("/members/{$referrer->id}/referral/disable", ['reason' => '不正の疑い'])->assertSessionHasNoErrors();
