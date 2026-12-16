@@ -124,7 +124,7 @@ sudo /opt/poifo-src/deploy/backend/server/setup-server.sh
 
 1. `/etc/poifo/server.env` に `DIGITAL_GIFT_WORKER=true` を入れてスクリプトを再実行する（`poifo-queue-gift` が動く）。2台目以降と入れ替え中の待機側は `false`
 2. `/var/www/poifo/shared/.env` に接続情報（`DIGITAL_GIFT_BASE_URL`・`DIGITAL_GIFT_ACCESS_KEY`・`DIGITAL_GIFT_SECRET`）を入れ、デプロイ後に疎通を確かめる: `sudo -u www-data php /var/www/poifo/current/artisan digital-gift:brands`
-3. 交換先ごとに購入 ID を作る: `sudo -u www-data php /var/www/poifo/current/artisan digital-gift:create-purchase dg_bank`（`digital_gift` も）。出た行を `.env` に入れ、`sudo -u www-data php /var/www/poifo/current/artisan config:cache` を実行すると会員サイトに交換先が出る
+3. 交換先ごとに購入 ID を作る: `sudo -u www-data php /var/www/poifo/current/artisan digital-gift:create-purchase dg_bank`（`digital_gift` も）。出た行を `.env` に入れ、`sudo -u www-data php /var/www/poifo/current/artisan config:cache`・`sudo systemctl reload php8.4-fpm`・`sudo -u www-data php /var/www/poifo/current/artisan queue:restart` を実行すると会員サイトに交換先が出る（PHP-FPM はデプロイのとき以外ファイルを読み直さないので、`.env` を変えたら reload が要る）
 4. 本番に切り替えるときは、先に固定 IP を先方に登録してもらう（1週間ほど）。`timedatectl` で `System clock synchronized: yes` を確かめる（ワンタイムパスワードは時刻がずれると通らない）
 
 発行できないときは管理画面の申請一覧に理由が出て、管理者にメールが届く。承認済みのまま30分ごとにやり直す。

@@ -41,8 +41,9 @@ class DigitalGiftClient
                 'name' => $name,
                 'issuer' => $issuer,
                 'brands' => array_values($brands),
-                // 組み合わせられない額面と受取先があれば作らない（会員が選んだ額面で受取先が消えないように）
-                'is_strict' => true,
+                // 組み合わせられない額面と受取先があっても作る。その額面のギフトでは、その受取先が出ないだけ
+                // （例: 銀行振込・セブン銀行ATM は4,000円から。500円のギフトでは選べない）。2026-12-17
+                'is_strict' => false,
             ]);
         $this->ensureSuccessful($response, 'POST /purchases');
 
