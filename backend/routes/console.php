@@ -3,6 +3,7 @@
 use App\Models\Admin;
 use App\Models\AdminAuditLog;
 use App\Models\Conversion;
+use App\Services\DigitalGift\DigitalGiftClient;
 use App\Services\GfRewards\CampaignSynchronizer;
 use App\Services\GfRewards\PostbackHandler;
 use App\Services\Points\PointExpiry;
@@ -124,3 +125,18 @@ Artisan::command('postback:release {conversion : 成果のID（postback:held の
 
     $this->info('保留を解除しました（台帳: '.$result['transaction_status'].'）。');
 })->purpose('保留中の成果を確認のうえ解除する');
+
+// デジタルギフトの疎通確認。受取先一覧（GET /brands）を取って表示する。表示されればアクセスキー・TOTP・送信元IPがすべて正しい
+Artisan::command('digital-gift:brands', function (DigitalGiftClient $client) {
+    $rows = array_map(fn (array $b) => [
+        $b['code'] ?? '',
+        $b['name'] ?? '',
+        ($b['price']['type'] ?? '') === 'range'
+            ? ($b['price']['range']['min'] ?? '').'〜'.($b['price']['range']['max'] ?? '').'円'
+            : implode(', ', $b['price']['enums'] ?? []).'円',
+    ], $client->brands());
+
+    $this->info('接続先: '.config('poifo.digital_gift.base_url'));
+    $this->table(['コード', '受取先', '金額'], $rows);
+    $this->info('受取先 '.count($rows).' 件。疎通確認OKです');
+})->purpose('デジタルギフトの受取先一覧を取得して疎通を確認する');

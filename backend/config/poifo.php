@@ -90,6 +90,21 @@ return [
      * - fee: type が none（なし）／ fixed（1回 amount_yen 円）／ percent（交換額の percent %、円未満切り捨て）
      * - handler: 交換先ごとの処理（受け取り情報の控えなど）。App\Services\Exchange\ExchangeMethodHandler を実装する
      */
+    /*
+     * デジタルギフト（パートナー企業専用API）。換金の交換先として使う予定（機能仕様 7 章）。
+     * base_url はデモ https://demo.digital-gift.jp/api/partner、本番 https://digital-gift.jp/api/partner。
+     * 本番は送信元IP（1台目の固定IP、IPv4）を先方に登録したサーバからだけ呼べる
+     */
+    'digital_gift' => [
+        'base_url' => env('DIGITAL_GIFT_BASE_URL'),
+        'access_key' => env('DIGITAL_GIFT_ACCESS_KEY'),
+        'secret' => env('DIGITAL_GIFT_SECRET'),
+        // 共通鍵の形式。base32（TOTP の一般的な形式）か raw（文字列をそのまま鍵にする）
+        'secret_encoding' => env('DIGITAL_GIFT_SECRET_ENCODING', 'base32'),
+        // ギフト購入APIは先方の処理に最大55秒ほどかかるので、それより長くする
+        'timeout' => (int) env('DIGITAL_GIFT_TIMEOUT', 70),
+    ],
+
     'exchange_methods' => [
         'bank_transfer' => [
             'name' => '銀行振込（現金）',
