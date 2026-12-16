@@ -29,8 +29,8 @@ class DigitalGiftTotpTest extends TestCase
     public function test_code_changes_every_15_seconds_and_has_8_digits(): void
     {
         $a = Totp::generate('GEZDGNBVGY3TQOJQ', 1_700_000_010);
-        $this->assertSame($a, Totp::generate('GEZDGNBVGY3TQOJQ', 1_700_000_014));
-        $this->assertNotSame($a, Totp::generate('GEZDGNBVGY3TQOJQ', 1_700_000_015));
+        $this->assertSame($a, Totp::generate('GEZDGNBVGY3TQOJQ', 1_700_000_024));
+        $this->assertNotSame($a, Totp::generate('GEZDGNBVGY3TQOJQ', 1_700_000_025));
         $this->assertMatchesRegularExpression('/^\d{8}$/', $a);
     }
 }
