@@ -109,7 +109,7 @@ return [
         'gift_name' => env('DIGITAL_GIFT_GIFT_NAME', 'ポイフォ ポイント交換'),
         'issuer' => env('DIGITAL_GIFT_ISSUER', 'ポイフォ運営事務局'),
         // 交換先ごとに購入IDに入れる受取先（GET /brands のコード。php artisan digital-gift:brands で一覧）。2026-12-17 yamada:
-        // デジタルギフトは PayPal を外し、銀行振込・セブン銀行ATM を入れた12種類（この2つは4,000円分以上のギフトでだけ選べる）
+        // デジタルギフトは PayPal を外し、銀行振込・セブン銀行ATM を入れた12種類（この2つは4,000円からなので、額面のうち10,000円分でだけ選べる）
         'brands' => [
             'dg_bank' => explode(',', (string) env('DIGITAL_GIFT_BRANDS_DG_BANK', 'allbank')),
             'digital_gift' => explode(',', (string) env('DIGITAL_GIFT_BRANDS_DIGITAL_GIFT', 'amazon,paypay,rakuten_stock,dpoint,nttcs_ponta,vpoint,aupay,nttcs_waon_point,google,apple,allbank,sevenbank')),
@@ -170,7 +170,7 @@ return [
         'digital_gift' => [
             'name' => 'デジタルギフト',
             'short_name' => 'デジタルギフト',
-            'description' => 'Amazonギフトカード・PayPayマネーライト・各種ポイントなどから、受け取るときに選べます（銀行振込・セブン銀行ATMは4,000円分以上で選べます）。手数料は無料です。',
+            'description' => 'Amazonギフトカード・PayPayマネーライト・各種ポイントなどから、受け取るときに選べます（銀行振込・セブン銀行ATMは10,000円分のときだけ選べます）。手数料は無料です。',
             'category' => 'ギフト券・ポイント',
             'delivery_note' => '審査のあと、受け取り用のURLをメールでお届け',
             'icon' => null,
@@ -178,8 +178,8 @@ return [
             'logo' => env('POIFO_EXCHANGE_DIGITAL_GIFT_LOGO'),
             'status' => env('POIFO_EXCHANGE_DIGITAL_GIFT_STATUS') ?: (env('DIGITAL_GIFT_PURCHASE_ID_DIGITAL_GIFT') ? 'open' : 'hidden'),
             'sort' => 2,
-            'denominations' => env('POIFO_EXCHANGE_DIGITAL_GIFT_DENOMINATIONS', '500,1000,3000,5000'),
-            'min_points' => 500,
+            'denominations' => env('POIFO_EXCHANGE_DIGITAL_GIFT_DENOMINATIONS', '1000,3000,5000,10000'),
+            'min_points' => 1000,
             'step_points' => 1,
             'max_points' => null,
             'yen_per_point' => 1,
