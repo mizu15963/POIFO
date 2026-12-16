@@ -16,3 +16,8 @@ export function exchangeYen(m: ExchangeMethod, points: number): { amount: number
   fee = Math.min(Math.max(0, fee), amount);
   return { amount, fee, receive: amount - fee };
 }
+
+/** デジタルギフトで発行する交換先か（機能仕様 7.7） */
+export const DIGITAL_GIFT_CODES = ['dg_bank', 'digital_gift'];
+
+export const isDigitalGift = (code: string | null | undefined): boolean => DIGITAL_GIFT_CODES.includes(code ?? '');

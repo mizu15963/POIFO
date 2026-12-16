@@ -16,7 +16,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
- * 会員のポイント交換（換金）の申請。いまの交換先は銀行振込だけで、振込は月1回、運営が申請を確認してから行う。
+ * 会員のポイント交換（換金）の申請。交換先はデジタルギフトで発行する「銀行振込」「デジタルギフト」（機能仕様 7.7）。
  * 交換先の一覧と条件は GET /v1/exchange-methods。
  */
 class WithdrawalController extends Controller
@@ -46,6 +46,8 @@ class WithdrawalController extends Controller
                 'created_at' => $r->created_at->toIso8601String(),
                 'paid_at' => $r->paid_at?->toIso8601String(),
                 'payment_schedule' => self::schedule($r),
+                // デジタルギフトの受け取り用URLと有効期限（発行済みのものだけ。本人にだけ返す）
+                'gift' => self::gift($r),
             ]),
             'meta' => [
                 'available_points' => $balance->for($user)['available'],
@@ -85,6 +87,16 @@ class WithdrawalController extends Controller
             'status' => $withdrawal->status,
             'payment_schedule' => self::schedule($withdrawal),
         ]], 201);
+    }
+
+    /** @return array{url: string, expires_at: string|null}|null */
+    private static function gift(WithdrawalRequest $r): ?array
+    {
+        if (! $r->isDigitalGift() || $r->status !== WithdrawalRequest::STATUS_PAID || ! $r->gift_url) {
+            return null;
+        }
+
+        return ['url' => $r->gift_url, 'expires_at' => $r->gift_expires_at?->toIso8601String()];
     }
 
     /** 銀行振込の手続き中の申請の振込日程（完了・取り消し・ほかの交換先は null） */

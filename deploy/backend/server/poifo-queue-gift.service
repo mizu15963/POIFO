@@ -1,0 +1,17 @@
+# デジタルギフトの発行だけを処理するキューワーカー（機能仕様 7.7）。
+# 先方が送信元IPを制限しているので、固定IPを付けた1台目だけで動かす（/etc/poifo/server.env の DIGITAL_GIFT_WORKER=true）。
+# 発行 API は応答に最大55秒ほどかかるので、制限時間を長めにしている
+[Unit]
+Description=POIFO Laravel queue worker (digital gift)
+After=network-online.target
+
+[Service]
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/poifo/current
+ExecStart=/usr/bin/php /var/www/poifo/current/artisan queue:work --queue=digital-gift --sleep=5 --tries=1 --timeout=160 --max-time=3600
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -1,9 +1,13 @@
 <?php
 
+use App\Jobs\IssueDigitalGift;
 use App\Models\Admin;
 use App\Models\AdminAuditLog;
 use App\Models\Conversion;
+use App\Models\WithdrawalRequest;
 use App\Services\DigitalGift\DigitalGiftClient;
+use App\Services\Exchange\ExchangeMethod;
+use App\Services\Exchange\ExchangeMethods;
 use App\Services\GfRewards\CampaignSynchronizer;
 use App\Services\GfRewards\PostbackHandler;
 use App\Services\Points\PointExpiry;
@@ -140,3 +144,48 @@ Artisan::command('digital-gift:brands', function (DigitalGiftClient $client) {
     $this->table(['コード', '受取先', '金額'], $rows);
     $this->info('受取先 '.count($rows).' 件。疎通確認OKです');
 })->purpose('デジタルギフトの受取先一覧を取得して疎通を確認する');
+
+// デジタルギフトの購入IDを作る（交換先ごとに1つ。機能仕様 7.7）。額面は交換先の設定、受取先は config の digital_gift.brands。
+// 出た ID をサーバの .env（DIGITAL_GIFT_PURCHASE_ID_<交換先コードの大文字>）に入れる。作った後は額面・受取先を変えられない
+Artisan::command('digital-gift:create-purchase {method : 交換先コード（dg_bank か digital_gift）}', function (DigitalGiftClient $client, ExchangeMethods $methods) {
+    $code = (string) $this->argument('method');
+    $method = $methods->find($code);
+
+    if (! $method || ! in_array($code, ExchangeMethod::DIGITAL_GIFT_CODES, true) || ! $method->denominations) {
+        $this->error('Unknown method: '.$code.'（dg_bank か digital_gift）');
+
+        return 1;
+    }
+
+    $brands = array_values(array_filter(array_map('trim', (array) config("poifo.digital_gift.brands.{$code}"))));
+    $this->line('Base URL: '.config('poifo.digital_gift.base_url'));
+    $this->line('Prices: '.implode(', ', $method->denominations));
+    $this->line('Brands: '.implode(', ', $brands));
+
+    if (! $this->confirm('Create a purchase ID with these settings?', true)) {
+        return 1;
+    }
+
+    $id = $client->createPurchase($method->denominations, $brands, (string) config('poifo.digital_gift.gift_name'), (string) config('poifo.digital_gift.issuer'), 'poifo-purchase-'.Str::lower(Str::random(24)));
+
+    $this->info('Purchase ID: '.$id);
+    $this->line('Put this line in .env: DIGITAL_GIFT_PURCHASE_ID_'.strtoupper($code).'='.$id);
+})->purpose('デジタルギフトの購入IDを作る');
+
+// 承認済みでまだ発行できていないデジタルギフトの申請を、発行のキューに入れ直す（デポジット不足・先方のメンテナンス・通信断などのやり直し）
+Artisan::command('digital-gift:issue-pending', function () {
+    $ids = WithdrawalRequest::query()
+        ->where('status', WithdrawalRequest::STATUS_APPROVED)
+        ->whereIn('exchange_method', ExchangeMethod::DIGITAL_GIFT_CODES)
+        ->whereNull('gift_url')
+        ->orderBy('id')
+        ->pluck('id');
+
+    foreach ($ids as $id) {
+        IssueDigitalGift::dispatch($id);
+    }
+
+    $this->info('Queued: '.$ids->count());
+})->purpose('発行できていないデジタルギフトの申請を発行のキューに入れ直す');
+
+Schedule::command('digital-gift:issue-pending')->everyThirtyMinutes()->withoutOverlapping()->onOneServer();

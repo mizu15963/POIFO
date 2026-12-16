@@ -34,6 +34,7 @@ ORIGIN_HOST=${ORIGIN_HOST:-}
 ISSUE_CERT=${ISSUE_CERT:-false}
 CERTBOT_EMAIL=${CERTBOT_EMAIL:-}
 SWAP_SIZE=${SWAP_SIZE:-2G}
+DIGITAL_GIFT_WORKER=${DIGITAL_GIFT_WORKER:-false}
 ORIGIN_VERIFY_SECRET=${ORIGIN_VERIFY_SECRET:-}
 if [[ ${#missing[@]} -eq 0 ]]; then
   [[ -n "$ORIGIN_VERIFY_SECRET" ]] || missing+=("$CONF_DIR/server.env（ORIGIN_VERIFY_SECRET）")
@@ -162,12 +163,20 @@ chmod 755 /etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh
 log "deploy agent・キュー・cron"
 install -m 755 "$HERE/poifo-deploy-agent.sh" /usr/local/bin/poifo-deploy-agent
 install -m 755 "$HERE/poifo-db-backup.sh" /usr/local/bin/poifo-db-backup
-install -m 644 "$HERE/poifo-deploy-agent.service" "$HERE/poifo-deploy-agent.timer" "$HERE/poifo-queue.service" /etc/systemd/system/
+install -m 644 "$HERE/poifo-deploy-agent.service" "$HERE/poifo-deploy-agent.timer" "$HERE/poifo-queue.service" "$HERE/poifo-queue-gift.service" /etc/systemd/system/
 install -m 644 "$HERE/poifo.cron" /etc/cron.d/poifo
 systemctl daemon-reload
 systemctl enable -q --now poifo-deploy-agent.timer
 if [[ -e $APP_DIR/current ]]; then
   systemctl enable -q --now poifo-queue
+  # デジタルギフトの発行は、先方に登録した固定IPの台だけ（server.env の DIGITAL_GIFT_WORKER=true）
+  if [[ "$DIGITAL_GIFT_WORKER" == "true" ]]; then
+    systemctl enable -q --now poifo-queue-gift
+    echo "デジタルギフトの発行のワーカー: この台で動かします"
+  else
+    systemctl disable -q --now poifo-queue-gift 2>/dev/null || true
+    echo "デジタルギフトの発行のワーカー: この台では動かしません（DIGITAL_GIFT_WORKER=false）"
+  fi
 else
   echo "まだデプロイされていないので、キューのワーカーは最初のデプロイの後に起動します（もう一度このスクリプトを実行する）"
 fi

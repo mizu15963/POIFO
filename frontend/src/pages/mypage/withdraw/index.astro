@@ -26,16 +26,27 @@ import PointCard from '../../../components/PointCard.astro';
 
   const root = document.getElementById('methods')!;
 
+  // サイト内のパス（/images/...）か http(s) の URL だけを画像に使う
+  const imageUrl = (u: string | null) => (u && /^\/(?!\/)/.test(u) ? u : safeUrl(u));
+
   const card = (m: ExchangeMethod) => {
-    const icon = safeUrl(m.icon);
+    const icon = imageUrl(m.icon);
+    // 商標ロゴ（デジタルギフト）があれば、アイコンの代わりに横長のロゴを出す（機能仕様 7.7）
+    const logo = imageUrl(m.logo);
+    const mark = logo
+      ? `<img class="method-card__logo" src="${escapeHtml(logo)}" alt="${escapeHtml(m.name)}">`
+      : icon
+        ? `<img src="${escapeHtml(icon)}" alt="" width="48" height="48">`
+        : `<span class="method-card__icon" aria-hidden="true">${m.category === '現金' ? '¥' : '🎁'}</span>`;
+    const minimum = m.denominations ? `${m.denominations.map((p) => `${p.toLocaleString('ja-JP')}円`).join('・')}分` : `最低 ${escapeHtml(formatPoints(m.min_points))}`;
     return `
-      <a class="card method-card" href="/mypage/withdraw/detail/?method=${encodeURIComponent(m.code)}">
-        ${icon ? `<img src="${escapeHtml(icon)}" alt="" width="48" height="48">` : '<span class="method-card__icon" aria-hidden="true">¥</span>'}
+      <a class="card method-card${logo ? ' method-card--logo' : ''}" href="/mypage/withdraw/detail/?method=${encodeURIComponent(m.code)}">
+        ${mark}
         <span class="method-card__body">
           <span class="method-card__name">${escapeHtml(m.name)}${m.accepting ? '' : '<span class="badge badge--muted">受付停止中</span>'}</span>
           <span class="method-card__desc">${escapeHtml(m.description)}</span>
           <span class="method-card__terms">
-            <span>最低 ${escapeHtml(formatPoints(m.min_points))}</span>
+            <span>${minimum}</span>
             <span>手数料 ${escapeHtml(exchangeFeeText(m))}</span>
             ${m.delivery_note ? `<span>${escapeHtml(m.delivery_note)}</span>` : ''}
           </span>
@@ -88,6 +99,19 @@ import PointCard from '../../../components/PointCard.astro';
     background: var(--color-brand-bg);
     font-size: 1.3rem;
     font-weight: 700;
+  }
+  /* ロゴのある交換先は、ロゴを上に置いて本文を下に並べる */
+  #methods :global(.method-card--logo) {
+    flex-direction: column;
+  }
+  #methods :global(.method-card img.method-card__logo) {
+    display: block;
+    border-radius: 0;
+    max-width: 180px;
+    max-height: 40px;
+    width: auto;
+    height: auto;
+    object-fit: contain;
   }
   #methods :global(.method-card__body) {
     display: grid;

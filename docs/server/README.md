@@ -90,7 +90,7 @@ CloudFront のオリジン（`origin.<domain>`）は固定 IP を指したまま
    `poifo-api-b` ができる（固定 IP はまだ a）。ジョブサマリーの outputs の `standby_instance` で確かめる
 2. **新しいサーバを準備する**: `poifo-api-b` に SSH で入り、上の「手順」の1・3を行う（DB ユーザーは作らない）。
    - `/var/www/poifo/shared/.env` は a と同じ内容（a の `sudo cat` をコピー）
-   - `/etc/poifo/server.env` も a と同じ（`ISSUE_CERT=true` なら、DNS で確認するのでこの時点で証明書を取れる）
+   - `/etc/poifo/server.env` も a と同じ（`ISSUE_CERT=true` なら、DNS で確認するのでこの時点で証明書を取れる）。ただし **`DIGITAL_GIFT_WORKER=false`**（固定 IP がまだ a なので、b からデジタルギフトを発行させない）
    - `/etc/poifo/deploy-agent.env` は `SERVER_NAME=api-b`、**`MIGRATE=false`**（migrate は a が行う）
    - Actions → **デプロイ（バックエンド）** を手動実行する（a が migrate し、b はそれを待ってから同じリリースに切り替える）。
      `curl -s -o /dev/null -w '%{http_code}\n' http://localhost/up` が 200 になり、`sudo journalctl -u poifo-deploy-agent` にエラーがないことを確かめる。
@@ -98,7 +98,8 @@ CloudFront のオリジン（`origin.<domain>`）は固定 IP を指したまま
      秘密ヘッダー付きで主な API を叩いて確かめてもよい（`curl -H "X-Origin-Verify: <値>" -H "x-poifo-viewer-host: api.<domain>" http://localhost/v1/campaigns`）
 3. **固定 IP を移す**: `API_ACTIVE_SLOT` を `b` にして **更新（Terraform）** を手動実行。数秒〜数十秒で CloudFront からのリクエストが b に届く。
    サイトと管理画面で動作を確かめる。**問題があれば `API_ACTIVE_SLOT` を `a` に戻して更新するだけで元に戻る**
-4. **役割を移す**: b の `deploy-agent.env` を `MIGRATE=true`（`SERVER_NAME` は `api-b` のままでよい）、a の deploy agent を止める（`sudo systemctl disable --now poifo-deploy-agent.timer poifo-queue`）。
+4. **役割を移す**: b の `deploy-agent.env` を `MIGRATE=true`（`SERVER_NAME` は `api-b` のままでよい）、a の deploy agent を止める（`sudo systemctl disable --now poifo-deploy-agent.timer poifo-queue poifo-queue-gift`）。
+   デジタルギフトの発行も b に移す: b の `/etc/poifo/server.env` を `DIGITAL_GIFT_WORKER=true` にしてスクリプトを再実行する（固定 IP は同じなので先方への連絡は要らない）
    DB のバックアップをしているなら `backup.env` と `backup.pass` も b に移して、b でスクリプトを再実行する
 5. **古いサーバを消す**: 数時間〜1日ようすを見てから、`API_STANDBY` を `false` にして **更新（Terraform）** を手動実行。`poifo-api-a` が消える。
    サイズを変えたなら、次の入れ替えに備えて `API_B_BUNDLE` はそのまま残す（a を作り直すときは `API_A_BUNDLE` を使う）
@@ -116,6 +117,17 @@ sudo /opt/poifo-src/deploy/backend/server/setup-server.sh
 ```
 
 `server.env` を直したとき（秘密ヘッダーの値の変更など）も、再実行すれば nginx の設定が作り直される。nginx の設定ファイルは手で直さない。
+
+## デジタルギフトの発行（1台目だけ）
+
+換金の交換先（銀行振込・デジタルギフト）は、デジタルギフトの API でギフトを発行する（機能仕様 7.7）。先方は送信元 IP（IPv4）を制限しているので、**固定 IP を付けた1台目だけ**が発行のキュー（`digital-gift`）を処理する。
+
+1. `/etc/poifo/server.env` に `DIGITAL_GIFT_WORKER=true` を入れてスクリプトを再実行する（`poifo-queue-gift` が動く）。2台目以降と入れ替え中の待機側は `false`
+2. `/var/www/poifo/shared/.env` に接続情報（`DIGITAL_GIFT_BASE_URL`・`DIGITAL_GIFT_ACCESS_KEY`・`DIGITAL_GIFT_SECRET`）を入れ、デプロイ後に疎通を確かめる: `sudo -u www-data php /var/www/poifo/current/artisan digital-gift:brands`
+3. 交換先ごとに購入 ID を作る: `sudo -u www-data php /var/www/poifo/current/artisan digital-gift:create-purchase dg_bank`（`digital_gift` も）。出た行を `.env` に入れ、`sudo -u www-data php /var/www/poifo/current/artisan config:cache` を実行すると会員サイトに交換先が出る
+4. 本番に切り替えるときは、先に固定 IP を先方に登録してもらう（1週間ほど）。`timedatectl` で `System clock synchronized: yes` を確かめる（ワンタイムパスワードは時刻がずれると通らない）
+
+発行できないときは管理画面の申請一覧に理由が出て、管理者にメールが届く。承認済みのまま30分ごとにやり直す。
 
 ## DB のバックアップ
 

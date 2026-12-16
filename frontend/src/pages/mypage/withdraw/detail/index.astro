@@ -20,6 +20,8 @@ import PointCard from '../../../../components/PointCard.astro';
         <a class="btn btn--block" href="/mypage/?tab=exchanges">交換履歴を見る</a>
       </div>
       <div id="content" hidden>
+        <!-- デジタルギフトの商標ロゴ（機能仕様 7.7）。設定にロゴがあるときだけ出す -->
+        <img id="logo" class="method-logo" alt="" hidden />
         <p id="description"></p>
         <dl class="terms card" id="terms"></dl>
         <p id="stopped" class="notice" hidden>現在、受付を停止しています。</p>
@@ -40,12 +42,24 @@ import PointCard from '../../../../components/PointCard.astro';
           <!-- ポイント表示はほかの画面と同じ共通カード（2026-11-29 yamada さん） -->
           <PointCard label="利用可能ポイント" valueId="available" sideId="pending" />
           <div id="form-errors" class="form-errors" role="alert" hidden></div>
-          <label>交換するポイント<input name="points" type="number" inputmode="numeric" min="1" step="1" required /></label>
+          <label id="points-field">交換するポイント<input name="points" type="number" inputmode="numeric" min="1" step="1" required /></label>
+          <!-- 額面のある交換先（デジタルギフト）は、入力欄の代わりに額面から1つ選ぶ -->
+          <fieldset id="denominations" class="denominations" hidden>
+            <legend>受け取る金額</legend>
+            <div id="denomination-list" class="denominations__list"></div>
+          </fieldset>
           <p class="lead" id="rule"></p>
           <p class="lead" id="preview" aria-live="polite"></p>
           <button class="btn btn--block" type="submit">申請する</button>
           <p id="bank-change" hidden><a class="more-link" href="/mypage/bank/">振込先口座を確認・変更する</a></p>
         </form>
+
+        <ul class="lead guide-list" id="gift-notes" hidden>
+          <li>審査のあと、ギフトの受け取り用URLをメールでお届けします。交換履歴からも受け取れます。</li>
+          <li id="gift-bank-note" hidden>届いたURLを開いて「銀行振込」を選び、ご本人名義の口座を入力してください。</li>
+          <li>ギフトの有効期限は発行から90日です。期限を過ぎると受け取れません。</li>
+          <li>申請したポイントは、申請の時点で残高から差し引かれます。審査の結果お渡しできない場合は、ポイントをお戻しします。</li>
+        </ul>
 
         <ul class="lead guide-list" id="notes" hidden>
           <li>申請は毎月末日で締め、翌月末日から5営業日以内（金融機関の営業日）にお振込みします。</li>
@@ -60,8 +74,8 @@ import PointCard from '../../../../components/PointCard.astro';
 
 <script>
   import { ApiError, fetchBankAccount, fetchExchangeMethods, requestWithdrawal } from '../../../../lib/api';
-  import { exchangeFeeText, exchangeYen } from '../../../../lib/exchange';
-  import { escapeHtml, formatPoints } from '../../../../lib/format';
+  import { exchangeFeeText, exchangeYen, isDigitalGift } from '../../../../lib/exchange';
+  import { escapeHtml, formatPoints, safeUrl } from '../../../../lib/format';
   import { setPointCardSide, setPointCardValue } from '../../../../lib/point-card';
   import { emptyState, loadError } from '../../../../lib/render';
   import { whenMe } from '../../../../lib/session';
@@ -87,9 +101,18 @@ import PointCard from '../../../../components/PointCard.astro';
       document.title = `${method.name}｜ポイント交換｜ポイフォ`;
       document.getElementById('title')!.textContent = method.name;
       document.getElementById('description')!.textContent = method.description;
+      const logoUrl = method.logo && /^\/(?!\/)/.test(method.logo) ? method.logo : safeUrl(method.logo);
+      if (logoUrl) {
+        const logo = document.getElementById('logo') as HTMLImageElement;
+        logo.src = logoUrl;
+        logo.alt = method.name;
+        logo.hidden = false;
+      }
+      const yen = (p: number) => `${p.toLocaleString('ja-JP')}円`;
       document.getElementById('terms')!.innerHTML = [
-        ['最低交換ポイント', formatPoints(method.min_points)],
-        ...(method.max_points ? [['1回の上限', formatPoints(method.max_points)]] : []),
+        ...(method.denominations
+          ? [['選べる金額', method.denominations.map(yen).join('・')]]
+          : [['最低交換ポイント', formatPoints(method.min_points)], ...(method.max_points ? [['1回の上限', formatPoints(method.max_points)]] : [])]),
         ['交換レート', `1P＝${method.yen_per_point}円`],
         ['手数料', exchangeFeeText(method)],
         ...(method.delivery_note ? [['受け取りまでの目安', method.delivery_note]] : []),
@@ -101,7 +124,10 @@ import PointCard from '../../../../components/PointCard.astro';
       setPointCardSide(document.getElementById('pending')!, me.points.pending);
 
       const isBank = method.code === 'bank_transfer';
+      const isGift = isDigitalGift(method.code);
       document.getElementById('notes')!.hidden = !isBank;
+      document.getElementById('gift-notes')!.hidden = !isGift;
+      document.getElementById('gift-bank-note')!.hidden = method.code !== 'dg_bank';
 
       if (!method.accepting) {
         document.getElementById('stopped')!.hidden = false;
@@ -120,6 +146,26 @@ import PointCard from '../../../../components/PointCard.astro';
         }
       } else {
         form.hidden = false;
+      }
+
+      // 額面のある交換先: ボタンから1つ選ぶ。選んだ額面を points の入力欄（隠す）に入れて、同じ送り方で申請する
+      const denominations = method.denominations;
+      if (denominations) {
+        document.getElementById('points-field')!.hidden = true;
+        document.getElementById('rule')!.hidden = true;
+        document.getElementById('denominations')!.hidden = false;
+        document.getElementById('denomination-list')!.innerHTML = denominations
+          .map((p) => {
+            const short = p > me.points.available;
+            return `<label class="denomination${short ? ' denomination--disabled' : ''}"><input type="radio" name="denomination" value="${p}"${short ? ' disabled' : ''}><span class="denomination__yen">${escapeHtml(yen(p))}分</span><span class="denomination__points">${escapeHtml(formatPoints(p))}${short ? '（ポイント不足）' : ''}</span></label>`;
+          })
+          .join('');
+        form.querySelectorAll<HTMLInputElement>('input[name="denomination"]').forEach((radio) =>
+          radio.addEventListener('change', () => {
+            input.value = radio.value;
+            input.dispatchEvent(new Event('input'));
+          }),
+        );
       }
 
       input.min = String(method.min_points);
@@ -142,13 +188,22 @@ import PointCard from '../../../../components/PointCard.astro';
         e.preventDefault();
         errors.hidden = true;
         const points = Number(input.value);
+        if (!points) {
+          errors.innerHTML = `<ul><li>${denominations ? '受け取る金額を選んでください。' : '交換するポイントを入れてください。'}</li></ul>`;
+          errors.hidden = false;
+          return;
+        }
         if (!confirm(`${formatPoints(points)}を「${method.name}」に交換申請します。よろしいですか？`)) return;
         const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
         button.disabled = true;
         try {
           const result = await requestWithdrawal(points, method.code);
           // 完了をこの画面で見せてから、交換履歴（S09）へ進んでもらう
-          const schedule = result.payment_schedule ? `${result.payment_schedule}します。` : '審査のあと、受け取りまで日数がかかります。';
+          const schedule = result.payment_schedule
+            ? `${result.payment_schedule}します。`
+            : isGift
+              ? '審査のあと、ギフトの受け取り用URLをメールでお届けします。'
+              : '審査のあと、受け取りまで日数がかかります。';
           document.getElementById('done-text')!.textContent = `${formatPoints(points)}を「${method.name}」に交換申請しました。${schedule}状況は交換履歴で確認できます。`;
           content.hidden = true;
           document.getElementById('done')!.hidden = false;
@@ -199,6 +254,61 @@ import PointCard from '../../../../components/PointCard.astro';
     margin: 0;
     font-weight: 700;
     text-align: right;
+  }
+  .method-logo {
+    display: block;
+    max-width: 220px;
+    max-height: 48px;
+    margin: 0 0 12px;
+    object-fit: contain;
+  }
+  .denominations {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .denominations legend {
+    margin-bottom: 8px;
+    font-weight: 700;
+  }
+  .denominations__list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .denominations__list :global(.denomination) {
+    display: grid;
+    gap: 2px;
+    padding: 12px;
+    border: 2px solid var(--color-border);
+    border-radius: 12px;
+    cursor: pointer;
+    text-align: center;
+  }
+  .denominations__list :global(.denomination input) {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .denominations__list :global(.denomination:has(input:checked)) {
+    border-color: var(--color-brand);
+    background: var(--color-brand-bg);
+  }
+  .denominations__list :global(.denomination:has(input:focus-visible)) {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+  .denominations__list :global(.denomination--disabled) {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .denominations__list :global(.denomination__yen) {
+    font-weight: 700;
+    font-size: 1.05rem;
+  }
+  .denominations__list :global(.denomination__points) {
+    font-size: 0.8rem;
+    color: var(--color-muted);
   }
   .recipient {
     display: grid;

@@ -2,6 +2,7 @@
 
 namespace App\Services\Withdrawals;
 
+use App\Jobs\IssueDigitalGift;
 use App\Models\Admin;
 use App\Models\PointTransaction;
 use App\Models\User;
@@ -18,7 +19,8 @@ use Illuminate\Support\Facades\DB;
  *        └──────────── 却下（rejected）<────┘   ※却下するとポイントを戻す
  *
  * ポイントは申請の時点で台帳から引く（二重に申請・利用されないように）。
- * 銀行振込は月1回、管理者が申請を確認して CSV を出し、人の手で振り込む。
+ * 人の手の銀行振込（bank_transfer）は月1回、管理者が申請を確認して CSV を出し、人の手で振り込む。
+ * デジタルギフトの交換先（dg_bank・digital_gift）は、承認するとキューで自動に発行して完了になる（機能仕様 7.7）。
  */
 class WithdrawalService
 {
@@ -87,6 +89,11 @@ class WithdrawalService
             }
 
             $r->update(['status' => WithdrawalRequest::STATUS_APPROVED, 'reviewed_by' => $admin->id, 'reviewed_at' => now()]);
+
+            if ($r->isDigitalGift()) {
+                // 承認を記録したトランザクションのコミット後に発行する
+                IssueDigitalGift::dispatch($r->id)->afterCommit();
+            }
         });
     }
 
@@ -118,6 +125,10 @@ class WithdrawalService
     public function markPaid(WithdrawalRequest $request, Admin $admin): void
     {
         $this->transition($request, [WithdrawalRequest::STATUS_APPROVED], function (WithdrawalRequest $r) use ($admin) {
+            if ($r->isDigitalGift()) {
+                throw new WithdrawalException("申請 #{$r->id} はデジタルギフトのため、発行すると自動で完了になります。");
+            }
+
             $r->update(['status' => WithdrawalRequest::STATUS_PAID, 'paid_at' => now(), 'paid_by' => $admin->id]);
         });
     }
