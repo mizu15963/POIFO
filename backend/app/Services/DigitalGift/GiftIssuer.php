@@ -8,7 +8,6 @@ use App\Services\Alerts\AdminAlerter;
 use App\Services\Exchange\ExchangeMethod;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\ConnectionException;
-use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
