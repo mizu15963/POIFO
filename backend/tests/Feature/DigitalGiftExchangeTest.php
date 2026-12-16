@@ -42,7 +42,7 @@ class DigitalGiftExchangeTest extends TestCase
             'poifo.digital_gift.secret' => 'GEZDGNBVGY3TQOJQ',
             'poifo.exchange_methods.digital_gift.status' => 'open',
             'poifo.exchange_methods.digital_gift.purchase_id' => self::PURCHASE,
-            'poifo.exchange_methods.digital_gift.denominations' => '500,1000,3000,5000',
+            'poifo.exchange_methods.digital_gift.denominations' => '1000,3000,5000,10000',
             'poifo.exchange_methods.digital_gift.logo' => '/images/exchange/digital-gift.png',
         ]);
     }
@@ -80,7 +80,7 @@ class DigitalGiftExchangeTest extends TestCase
         $this->asApiHost()->getJson('/v1/exchange-methods')
             ->assertOk()
             ->assertJsonMissing(['code' => 'dg_bank'])
-            ->assertJsonFragment(['code' => 'digital_gift', 'denominations' => [500, 1000, 3000, 5000], 'min_points' => 500, 'logo' => '/images/exchange/digital-gift.png', 'requires_recipient' => false]);
+            ->assertJsonFragment(['code' => 'digital_gift', 'denominations' => [1000, 3000, 5000, 10000], 'min_points' => 1000, 'logo' => '/images/exchange/digital-gift.png', 'requires_recipient' => false]);
     }
 
     public function test_manual_bank_transfer_is_hidden_by_default(): void
@@ -250,7 +250,7 @@ class DigitalGiftExchangeTest extends TestCase
             ->expectsOutputToContain('DIGITAL_GIFT_PURCHASE_ID_DIGITAL_GIFT='.self::PURCHASE)
             ->assertSuccessful();
 
-        Http::assertSent(fn (Request $r) => $r['prices'] === [500, 1000, 3000, 5000]
+        Http::assertSent(fn (Request $r) => $r['prices'] === [1000, 3000, 5000, 10000]
             && in_array('amazon', $r['brands'], true)
             && in_array('allbank', $r['brands'], true)
             && ! in_array('paypal', $r['brands'], true)
