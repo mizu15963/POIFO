@@ -46,6 +46,7 @@ import PointCard from '../../components/PointCard.astro';
   import { setPointCardSide, setPointCardValue } from '../../lib/point-card';
   import { emptyState, loadError } from '../../lib/render';
   import { whenMe } from '../../lib/session';
+  import { isDigitalGift } from '../../lib/exchange';
 
   type Tab = 'history' | 'exchanges' | 'clicks';
   const TABS: Tab[] = ['history', 'exchanges', 'clicks'];
@@ -58,6 +59,20 @@ import PointCard from '../../components/PointCard.astro';
     approved: '振込準備中',
     paid: '振込済み',
     rejected: 'お振込みできませんでした（ポイント返却済み）',
+  };
+  // デジタルギフトで発行する交換先（機能仕様 7.7）
+  const giftStatus: Record<WithdrawalItem['status'], string> = {
+    requested: '審査中',
+    approved: '発行準備中',
+    paid: '発行済み',
+    rejected: 'お渡しできませんでした（ポイント返却済み）',
+  };
+
+  const giftLink = (w: WithdrawalItem) => {
+    const url = w.gift ? safeUrl(w.gift.url) : null;
+    if (!url) return '';
+    const expires = w.gift?.expires_at ? `<span class="history__note">有効期限 ${escapeHtml(formatDateTime(w.gift.expires_at))}</span>` : '';
+    return `<a class="btn history__gift" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">ギフトを受け取る</a>${expires}`;
   };
 
   const list = document.getElementById('list')!;
@@ -79,8 +94,9 @@ import PointCard from '../../components/PointCard.astro';
       <span class="history__date">${escapeHtml(formatDate(w.created_at))} 申請</span>
       <span class="history__desc">${escapeHtml(w.exchange_method_name ?? 'ポイント交換')}（${w.amount_yen.toLocaleString('ja-JP')}円）</span>
       <span class="history__points">${escapeHtml(formatPoints(w.points))}</span>
-      <span class="badge">${escapeHtml(exchangeStatus[w.status])}</span>
+      <span class="badge">${escapeHtml((isDigitalGift(w.exchange_method) ? giftStatus : exchangeStatus)[w.status])}</span>
       ${w.payment_schedule ? `<span class="history__note">${escapeHtml(w.payment_schedule)}</span>` : ''}
+      ${giftLink(w)}
     </li>`;
 
   const clickRow = (c: ClickItem) => {
@@ -200,6 +216,13 @@ import PointCard from '../../components/PointCard.astro';
     font-size: 0.85rem;
     font-weight: 700;
     color: var(--color-accent-strong);
+  }
+  /* 交換履歴の「ギフトを受け取る」（デジタルギフト）。行は innerHTML で作るので :global にする */
+  :global(.history__gift) {
+    grid-column: 1 / -1;
+    justify-self: start;
+    padding: 6px 16px;
+    font-size: 0.85rem;
   }
   .history__note {
     grid-column: 1 / -1;

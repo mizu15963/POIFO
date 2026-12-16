@@ -77,6 +77,10 @@ export type ExchangeMethod = {
   /** 受け取りまでの目安 */
   delivery_note: string;
   icon: string | null;
+  /** 商標ロゴ（デジタルギフト）。あればアイコンの代わりに出す */
+  logo: string | null;
+  /** 額面（ポイント数）。あればこの中から1つ選んで申請する（入力欄は出さない） */
+  denominations: number[] | null;
   status: 'open' | 'suspended' | 'hidden';
   accepting: boolean;
   min_points: number;
@@ -180,6 +184,8 @@ export type WithdrawalItem = {
   paid_at: string | null;
   /** 銀行振込の振込日程（手続き中のものだけ。例「2027年1月末締め・2027年2月28日から5営業日以内にお振込み」） */
   payment_schedule: string | null;
+  /** デジタルギフトの受け取り用URLと有効期限（発行済みのものだけ） */
+  gift: { url: string; expires_at: string | null } | null;
 };
 
 export type WithdrawalList = {

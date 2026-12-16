@@ -288,9 +288,16 @@ GF Rewards の案件連携 API から15分ごとに取り込む。運営の表�
 | `review_note` | VARCHAR(255) | ○ | | 審査のメモ |
 | `export_batch` | VARCHAR(32) | ○ | | 振込用 CSV を出したときのまとまりの番号 |
 | `paid_at` | TIMESTAMP | ○ | | 完了にした日時 |
-| `paid_by` | BIGINT UNSIGNED | ○ | | 完了にした管理者（→ `admins`） |
+| `paid_by` | BIGINT UNSIGNED | ○ | | 完了にした管理者（→ `admins`）。デジタルギフトの自動発行は空 |
+| `gift_request_id` | VARCHAR(40) | ○ | | デジタルギフトの発行のリクエストID（冪等キー。一意）。デポジット不足などで作り直すときは空に戻す |
+| `gift_url` | TEXT | ○ | | 発行したギフトのURL。暗号化 |
+| `gift_resource_id` | VARCHAR(64) | ○ | | 先方のギフトの識別子（問い合わせ用） |
+| `gift_expires_at` | TIMESTAMP | ○ | | ギフトの有効期限 |
+| `gift_payment_total` | INT UNSIGNED | ○ | | デポジットから払った額（額面＋手数料＋税）。照会 API で回収したときは空 |
+| `gift_error` | VARCHAR(255) | ○ | | 発行できなかった理由（発行できたら空） |
+| `gift_error_at` | TIMESTAMP | ○ | | 発行できなかった日時 |
 
-インデックス: `status` + `created_at`、`exchange_method` + `created_at`、`export_batch`
+インデックス: `status` + `created_at`、`exchange_method` + `created_at`、`export_batch`、`gift_request_id`（一意）
 
 ### 4.11 `events`（イベント）
 

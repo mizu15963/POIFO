@@ -55,7 +55,7 @@
                     <td>{{ $r->created_at->format('n/j H:i') }}</td>
                     <td>{{ $r->exchangeMethodName() }}</td>
                     <td>
-                        <span class="badge badge-{{ $r->status }}">{{ $r->statusLabel() }}</span>
+                        <span class="badge badge-{{ $r->status }}">{{ $r->displayStatusLabel() }}</span>
                         @if ($r->status === 'requested' && ! $r->isReviewable())
                             <div class="muted">審査期間中（{{ $r->reviewable_after->format('n/j H:i') }} まで）</div>
                         @endif
@@ -71,8 +71,22 @@
                             {{ $bank['branch_name'] ?? '' }}（{{ $bank['branch_code'] ?? '' }}）<br>
                             {{ \App\Models\BankAccount::accountTypeLabel($bank['account_type'] ?? null) }} {{ $bank['account_number'] ?? '' }}
                         </td>
+                    @elseif ($r->isDigitalGift())
+                        {{-- デジタルギフト（機能仕様 7.7）。承認すると自動で発行する。URL は会員だけが見るので出さない --}}
+                        <td colspan="2">
+                            @if ($r->status === 'paid')
+                                発行済み<br><span class="muted">{{ $r->gift_resource_id }}@if ($r->gift_expires_at)　期限 {{ $r->gift_expires_at->format('Y/n/j') }}@endif</span>
+                            @elseif ($r->status === 'approved')
+                                @if ($r->gift_error)
+                                    <span style="color: var(--danger)">⚠ 発行できていません: {{ $r->gift_error }}</span><br><span class="muted">{{ $r->gift_error_at?->format('n/j H:i') }}。30分ごとにやり直します</span>
+                                @else
+                                    <span class="muted">発行の処理を待っています</span>
+                                @endif
+                            @else
+                                <span class="muted">承認すると自動で発行します</span>
+                            @endif
+                        </td>
                     @else
-                        {{-- 銀行振込以外の交換先は、受け取り情報の出し方を交換先を足すときに決める --}}
                         <td colspan="2" class="muted">—</td>
                     @endif
                     <td class="num">{{ number_format($r->points) }}</td>
@@ -92,7 +106,7 @@
             <input id="note" type="text" name="note" maxlength="255">
         </div>
         <div><button type="submit" name="action" value="approve">選んだ申請を承認</button></div>
-        <div><button type="submit" name="action" value="paid" class="btn-outline">選んだ申請を振込済みにする</button></div>
+        <div><button type="submit" name="action" value="paid" class="btn-outline">選んだ申請を振込済みにする（手作業の銀行振込だけ）</button></div>
         <div><button type="submit" name="action" value="reject" class="btn-danger" onclick="return confirm('選んだ申請を却下し、ポイントを会員に戻します。よろしいですか？')">選んだ申請を却下</button></div>
     </div>
 </form>

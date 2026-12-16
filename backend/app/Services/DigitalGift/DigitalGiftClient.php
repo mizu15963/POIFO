@@ -26,6 +26,53 @@ class DigitalGiftClient
         return $response->json('brands') ?? [];
     }
 
+    /**
+     * 購入IDを作る（POST /purchases）。額面・受取先は作った後に変えられない。
+     *
+     * @param  list<int>  $prices
+     * @param  list<string>  $brands
+     */
+    public function createPurchase(array $prices, array $brands, string $name, string $issuer, string $requestId): string
+    {
+        $response = $this->request()
+            ->withHeaders(['x-realpay-gift-api-request-id' => $requestId])
+            ->post('/purchases', [
+                'prices' => array_values($prices),
+                'name' => $name,
+                'issuer' => $issuer,
+                'brands' => array_values($brands),
+                // 組み合わせられない額面と受取先があれば作らない（会員が選んだ額面で受取先が消えないように）
+                'is_strict' => true,
+            ]);
+        $this->ensureSuccessful($response, 'POST /purchases');
+
+        return (string) $response->json('purchase.id');
+    }
+
+    /**
+     * ギフトを1件発行する（POST /purchases/{id}/gifts）。結果の見方は GiftIssuer が決めるので、応答をそのまま返す。
+     * タイムアウト・通信断は Illuminate\Http\Client\ConnectionException になる。
+     */
+    public function issueGift(string $purchaseId, int $price, string $requestId): Response
+    {
+        return $this->request()
+            ->withHeaders(['x-realpay-gift-api-request-id' => $requestId])
+            ->withQueryParameters(['show_resource_id' => 1])
+            ->post('/purchases/'.rawurlencode($purchaseId).'/gifts', ['price' => $price]);
+    }
+
+    /**
+     * 発行時のリクエストIDで発行済みのギフトを探す（GET /purchases/{id}/gifts?request_id=）。
+     * 通信断・409・503 のあとに、発行されたかを確かめて回収するのに使う。リクエストIDはヘッダーに入れない（入れると 409）。
+     */
+    public function findGift(string $purchaseId, string $requestId): Response
+    {
+        return $this->request()->get('/purchases/'.rawurlencode($purchaseId).'/gifts', [
+            'request_id' => $requestId,
+            'show_resource_id' => 1,
+        ]);
+    }
+
     private function request(): PendingRequest
     {
         $config = config('poifo.digital_gift');

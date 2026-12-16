@@ -1,6 +1,8 @@
 <?php
 
 use App\Services\Exchange\BankTransferHandler;
+use App\Services\Exchange\DigitalGiftBankHandler;
+use App\Services\Exchange\DigitalGiftGiftHandler;
 
 // POIFO 固有の設定。値は .env で与える（秘密の値はコミットしない）。
 return [
@@ -101,13 +103,21 @@ return [
         'secret' => env('DIGITAL_GIFT_SECRET'),
         // 共通鍵の形式。base32（TOTP の一般的な形式）か raw（文字列をそのまま鍵にする）
         'secret_encoding' => env('DIGITAL_GIFT_SECRET_ENCODING', 'base32'),
-        // ギフト購入APIは先方の処理に最大55秒ほどかかるので、それより長くする
-        'timeout' => (int) env('DIGITAL_GIFT_TIMEOUT', 70),
+        // ギフト購入APIは先方の処理に最大55秒ほどかかるので、それより長くする（キューのジョブの制限時間 85 秒より短く）
+        'timeout' => (int) env('DIGITAL_GIFT_TIMEOUT', 60),
+        // 購入IDを作るとき（digital-gift:create-purchase）に入れる、ギフトの名前と送付者名（各128文字まで）
+        'gift_name' => env('DIGITAL_GIFT_GIFT_NAME', 'ポイフォ ポイント交換'),
+        'issuer' => env('DIGITAL_GIFT_ISSUER', 'ポイフォ運営事務局'),
+        // 交換先ごとに購入IDに入れる受取先（GET /brands のコード。php artisan digital-gift:brands で一覧）
+        'brands' => [
+            'dg_bank' => explode(',', (string) env('DIGITAL_GIFT_BRANDS_DG_BANK', 'allbank')),
+            'digital_gift' => explode(',', (string) env('DIGITAL_GIFT_BRANDS_DIGITAL_GIFT', 'amazon,paypay,rakuten_stock,dpoint,nttcs_ponta,vpoint,aupay,nttcs_waon_point,google,apple,paypal')),
+        ],
     ],
 
     'exchange_methods' => [
         'bank_transfer' => [
-            'name' => '銀行振込（現金）',
+            'name' => '銀行振込（手作業）',
             // ポイント履歴に「ポイント交換（銀行振込）」と出す名前
             'short_name' => '銀行振込',
             'description' => '登録した口座（ご本人名義の国内の口座）に、毎月末締めで翌月末から5営業日以内にお振込みします。',
@@ -115,7 +125,9 @@ return [
             'category' => '現金',
             'delivery_note' => '毎月末締め、翌月末から5営業日以内に振込',
             'icon' => null,
-            'status' => env('POIFO_EXCHANGE_BANK_TRANSFER_STATUS', 'open'),
+            // 人の手で月1回振り込む方式。デジタルギフトの銀行振込（dg_bank）に置き換えたので、会員サイトには出さない（2026-12-17 yamada）。
+            // 管理画面の申請一覧・CSV は当面残す
+            'status' => env('POIFO_EXCHANGE_BANK_TRANSFER_STATUS', 'hidden'),
             'sort' => 1,
             // 環境変数の名前は交換先を分ける前のまま（既存の .env をそのまま使う）
             'min_points' => (int) env('POIFO_MIN_WITHDRAWAL_POINTS', 1000),
@@ -128,6 +140,52 @@ return [
             // 申請から承認できるまでの審査期間（日）
             'review_days' => (int) env('POIFO_WITHDRAWAL_REVIEW_DAYS', 7),
             'handler' => BankTransferHandler::class,
+        ],
+
+        // デジタルギフトで発行する交換先（機能仕様 7.7）。購入ID（php artisan digital-gift:create-purchase <コード> で作る）が
+        // 未設定なら会員サイトに出さない。額面を変えたら購入IDを作り直して入れ替える（購入IDの額面は後から変えられない）
+        'dg_bank' => [
+            'name' => '銀行振込',
+            'short_name' => '銀行振込',
+            'description' => 'お届けするデジタルギフトのURLから、ご本人名義の口座を入力して受け取ります。手数料は無料です。',
+            'category' => '現金',
+            'delivery_note' => '審査のあと、受け取り用のURLをメールでお届け',
+            'icon' => null,
+            'logo' => null,
+            'status' => env('POIFO_EXCHANGE_DG_BANK_STATUS') ?: (env('DIGITAL_GIFT_PURCHASE_ID_DG_BANK') ? 'open' : 'hidden'),
+            'sort' => 1,
+            'denominations' => env('POIFO_EXCHANGE_DG_BANK_DENOMINATIONS', '5000,10000,30000'),
+            // 額面がある交換先は、いちばん小さい額面が最低ポイントになる（この値は使わない）
+            'min_points' => 5000,
+            'step_points' => 1,
+            'max_points' => null,
+            'yen_per_point' => 1,
+            // 手数料は運営負担（2026-12-16 yamada）
+            'fee' => ['type' => 'none'],
+            'review_days' => (int) env('POIFO_EXCHANGE_DG_BANK_REVIEW_DAYS', 7),
+            'purchase_id' => env('DIGITAL_GIFT_PURCHASE_ID_DG_BANK'),
+            'handler' => DigitalGiftBankHandler::class,
+        ],
+        'digital_gift' => [
+            'name' => 'デジタルギフト',
+            'short_name' => 'デジタルギフト',
+            'description' => 'Amazonギフトカード・PayPayマネーライト・各種ポイントなどから、受け取るときに選べます。手数料は無料です。',
+            'category' => 'ギフト券・ポイント',
+            'delivery_note' => '審査のあと、受け取り用のURLをメールでお届け',
+            'icon' => null,
+            // 専用の商標ロゴ（yamada）。フロントの public に置いた画像のパス（例 /images/exchange/digital-gift.png）を入れる
+            'logo' => env('POIFO_EXCHANGE_DIGITAL_GIFT_LOGO'),
+            'status' => env('POIFO_EXCHANGE_DIGITAL_GIFT_STATUS') ?: (env('DIGITAL_GIFT_PURCHASE_ID_DIGITAL_GIFT') ? 'open' : 'hidden'),
+            'sort' => 2,
+            'denominations' => env('POIFO_EXCHANGE_DIGITAL_GIFT_DENOMINATIONS', '500,1000,3000,5000'),
+            'min_points' => 500,
+            'step_points' => 1,
+            'max_points' => null,
+            'yen_per_point' => 1,
+            'fee' => ['type' => 'none'],
+            'review_days' => (int) env('POIFO_EXCHANGE_DIGITAL_GIFT_REVIEW_DAYS', 7),
+            'purchase_id' => env('DIGITAL_GIFT_PURCHASE_ID_DIGITAL_GIFT'),
+            'handler' => DigitalGiftGiftHandler::class,
         ],
     ],
 

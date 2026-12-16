@@ -41,6 +41,8 @@
         <env name="POIFO_CLIENT_IP_HEADER" value="x-poifo-viewer-ip"/>
         <env name="POIFO_CLIENT_IP_FALLBACK" value="false"/>
         <env name="POIFO_ALERT_EMAILS" value="alerts@poifo.test"/>
+        <!-- 人の手で振り込む銀行振込は本番では会員サイトに出さない（既定 hidden）が、テストでは今までの申請の流れを確かめるため出す -->
+        <env name="POIFO_EXCHANGE_BANK_TRANSFER_STATUS" value="open"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>

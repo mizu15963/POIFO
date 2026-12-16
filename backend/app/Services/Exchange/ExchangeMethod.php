@@ -11,6 +11,13 @@ final class ExchangeMethod
 {
     public const BANK_TRANSFER = 'bank_transfer';
 
+    /** デジタルギフトで発行する交換先（機能仕様 7.7） */
+    public const DG_BANK = 'dg_bank';
+
+    public const DIGITAL_GIFT = 'digital_gift';
+
+    public const DIGITAL_GIFT_CODES = [self::DG_BANK, self::DIGITAL_GIFT];
+
     public const STATUS_OPEN = 'open';
 
     public const STATUS_SUSPENDED = 'suspended';
@@ -41,6 +48,10 @@ final class ExchangeMethod
         public readonly ExchangeMethodHandler $handler,
         public readonly string $category = '',
         public readonly string $deliveryNote = '',
+        /** @var list<int>|null 額面（選べるポイント数）。あればこの中からしか申請できない */
+        public readonly ?array $denominations = null,
+        /** 商標ロゴの画像（URL かサイト内のパス）。あれば一覧・詳細でアイコンの代わりに出す */
+        public readonly ?string $logo = null,
     ) {}
 
     public static function fromConfig(string $code, array $c): self
@@ -54,6 +65,8 @@ final class ExchangeMethod
         $status = in_array($c['status'] ?? null, [self::STATUS_OPEN, self::STATUS_SUSPENDED, self::STATUS_HIDDEN], true)
             ? $c['status'] : self::STATUS_HIDDEN;
 
+        $denominations = self::parseDenominations($c['denominations'] ?? null);
+
         return new self(
             code: $code,
             name: $c['name'],
@@ -62,7 +75,8 @@ final class ExchangeMethod
             icon: $c['icon'] ?? null,
             status: $status,
             sort: (int) ($c['sort'] ?? 100),
-            minPoints: max(1, (int) $c['min_points']),
+            // 額面がある交換先は、いちばん小さい額面が最低ポイント
+            minPoints: $denominations ? $denominations[0] : max(1, (int) $c['min_points']),
             stepPoints: max(1, (int) ($c['step_points'] ?? 1)),
             maxPoints: isset($c['max_points']) ? (int) $c['max_points'] : null,
             yenPerPoint: (float) $c['yen_per_point'],
@@ -71,7 +85,26 @@ final class ExchangeMethod
             handler: $handler,
             category: (string) ($c['category'] ?? ''),
             deliveryNote: (string) ($c['delivery_note'] ?? ''),
+            denominations: $denominations,
+            logo: ($c['logo'] ?? null) ?: null,
         );
+    }
+
+    /** @return list<int>|null 「500,1000」のような文字列か配列。小さい順・重複なし */
+    private static function parseDenominations(mixed $value): ?array
+    {
+        if (is_string($value)) {
+            $value = explode(',', $value);
+        }
+
+        if (! is_array($value)) {
+            return null;
+        }
+
+        $list = array_values(array_unique(array_filter(array_map(fn ($v) => (int) trim((string) $v), $value), fn (int $v) => $v > 0)));
+        sort($list);
+
+        return $list === [] ? null : $list;
     }
 
     public function isAccepting(): bool
@@ -109,6 +142,14 @@ final class ExchangeMethod
      */
     public function assertPoints(int $points): void
     {
+        if ($this->denominations !== null) {
+            if (! in_array($points, $this->denominations, true)) {
+                throw new WithdrawalException('選べる額面（'.implode('・', array_map(fn (int $p) => number_format($p).'P', $this->denominations)).'）から選んでください。');
+            }
+
+            return;
+        }
+
         if ($points < $this->minPoints) {
             throw new WithdrawalException('換金できるのは '.number_format($this->minPoints).' ポイントからです。');
         }
@@ -125,7 +166,7 @@ final class ExchangeMethod
     /**
      * 会員向け API で返す条件
      *
-     * @return array{code: string, name: string, description: string, category: string, delivery_note: string, icon: string|null, status: 'open'|'suspended'|'hidden', accepting: bool, min_points: int, step_points: int, max_points: int|null, yen_per_point: float, fee: array{type: 'none'|'fixed'|'percent', amount_yen: int, percent: float}, review_days: int, requires_recipient: bool}
+     * @return array{code: string, name: string, description: string, category: string, delivery_note: string, icon: string|null, logo: string|null, denominations: list<int>|null, status: 'open'|'suspended'|'hidden', accepting: bool, min_points: int, step_points: int, max_points: int|null, yen_per_point: float, fee: array{type: 'none'|'fixed'|'percent', amount_yen: int, percent: float}, review_days: int, requires_recipient: bool}
      */
     public function toArray(): array
     {
@@ -138,6 +179,10 @@ final class ExchangeMethod
             // 受け取りまでの目安（例: 月1回まとめて振込）
             'delivery_note' => $this->deliveryNote,
             'icon' => $this->icon,
+            // 商標ロゴ（デジタルギフト）。あればアイコンの代わりに出す
+            'logo' => $this->logo,
+            // 額面。あれば会員はこの中から1つ選んで申請する（ポイント数の入力欄は出さない）
+            'denominations' => $this->denominations,
             'status' => (string) $this->status,
             'accepting' => $this->isAccepting(),
             'min_points' => (int) $this->minPoints,

@@ -32,6 +32,9 @@ class WithdrawalRequest extends Model
             'reviewed_at' => 'datetime',
             'reviewable_after' => 'datetime',
             'paid_at' => 'datetime',
+            // デジタルギフトの受け取り用URL（現金と同じなので暗号化して持つ）
+            'gift_url' => 'encrypted',
+            'gift_expires_at' => 'datetime',
         ];
     }
 
@@ -74,6 +77,26 @@ class WithdrawalRequest extends Model
     public function isBankTransfer(): bool
     {
         return ($this->exchange_method ?? ExchangeMethod::BANK_TRANSFER) === ExchangeMethod::BANK_TRANSFER;
+    }
+
+    /** デジタルギフトで発行する交換先か（機能仕様 7.7） */
+    public function isDigitalGift(): bool
+    {
+        return in_array($this->exchange_method, ExchangeMethod::DIGITAL_GIFT_CODES, true);
+    }
+
+    /** 管理画面の行に出す状態（デジタルギフトは「発行待ち」「発行済み」） */
+    public function displayStatusLabel(): string
+    {
+        if ($this->isDigitalGift()) {
+            return match ($this->status) {
+                self::STATUS_APPROVED => '承認済み（発行待ち）',
+                self::STATUS_PAID => '発行済み',
+                default => $this->statusLabel(),
+            };
+        }
+
+        return $this->statusLabel();
     }
 
     public function user(): BelongsTo
