@@ -72,7 +72,7 @@ class ExchangeMethodTest extends TestCase
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.code', 'bank_transfer')
-            ->assertJsonPath('data.0.name', '銀行振込（現金）')
+            ->assertJsonPath('data.0.name', '銀行振込（手作業）')
             ->assertJsonPath('data.0.category', '現金')
             ->assertJsonPath('data.0.delivery_note', '毎月末締め、翌月末から5営業日以内に振込')
             ->assertJsonPath('data.0.accepting', true)
@@ -123,7 +123,7 @@ class ExchangeMethodTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.0.amount_yen', 3000)
             ->assertJsonPath('data.0.exchange_method', 'bank_transfer')
-            ->assertJsonPath('data.0.exchange_method_name', '銀行振込（現金）')
+            ->assertJsonPath('data.0.exchange_method_name', '銀行振込（手作業）')
             ->assertJsonPath('meta.min_points', 1000)
             ->assertJsonPath('meta.yen_per_point', 1)
             ->assertJsonPath('meta.has_bank_account', true)
@@ -134,7 +134,7 @@ class ExchangeMethodTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.0.type', 'withdrawal')
             ->assertJsonPath('data.0.exchange_method', 'bank_transfer')
-            ->assertJsonPath('data.0.exchange_method_name', '銀行振込（現金）')
+            ->assertJsonPath('data.0.exchange_method_name', '銀行振込（手作業）')
             ->assertJsonPath('data.1.exchange_method', null);
     }
 
@@ -227,7 +227,7 @@ class ExchangeMethodTest extends TestCase
         $admin = Admin::factory()->create();
 
         $this->actingAs($admin, 'admin')->asAdminHost()->get("/withdrawals?month={$month}")
-            ->assertOk()->assertSee('銀行振込（現金）')->assertSee('テスト用ギフト券')->assertSee('山田 太郎');
+            ->assertOk()->assertSee('銀行振込（手作業）')->assertSee('テスト用ギフト券')->assertSee('山田 太郎');
 
         $this->actingAs($admin, 'admin')->asAdminHost()->get("/withdrawals?month={$month}&method=gift")
             ->assertOk()->assertSee('テスト用ギフト券')->assertDontSee('山田 太郎');
