@@ -7,7 +7,7 @@ use App\Models\User;
 use App\Services\Withdrawals\WithdrawalException;
 
 /**
- * 銀行振込（現金）。月に1回、管理者が承認済みの申請を CSV に出し、人の手で振り込んでから「振込済み」にする。
+ * 銀行振込（手作業）。月に1回、管理者が承認済みの申請を CSV に出し、人の手で振り込んでから「振込済み」にする。
  */
 class BankTransferHandler implements ExchangeMethodHandler
 {
