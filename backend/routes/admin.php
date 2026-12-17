@@ -77,5 +77,9 @@ Route::name('admin.')->group(function () {
         Route::get('/postbacks/{log}', [PostbackController::class, 'show'])->name('postbacks.show');
         Route::get('/conversions/held', [PostbackController::class, 'held'])->name('conversions.held');
         Route::post('/conversions/{conversion}/release', [PostbackController::class, 'release'])->name('conversions.release');
+        // エラー時の補填: 処理失敗の再処理、会員不明の保留に会員を付ける、確定後に違う状態が届いた成果の確認
+        Route::post('/postbacks/{log}/reprocess', [PostbackController::class, 'reprocess'])->name('postbacks.reprocess');
+        Route::post('/conversions/{conversion}/assign', [PostbackController::class, 'assign'])->name('conversions.assign');
+        Route::post('/conversions/{conversion}/resolve-conflict', [PostbackController::class, 'resolveConflict'])->name('conversions.resolve-conflict');
     });
 });

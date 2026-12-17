@@ -2,16 +2,50 @@
 
 namespace App\Models;
 
+use App\Services\GfRewards\PostbackHandler;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 
 class PostbackLog extends Model
 {
     public const UPDATED_AT = null;
 
+    /** 管理画面から再処理したときの method（ASP から届いたものと区別する） */
+    public const METHOD_REPROCESS = 'ADMIN';
+
     protected $guarded = ['id'];
 
     protected function casts(): array
     {
-        return ['params' => 'array', 'hash_valid' => 'boolean'];
+        return ['params' => 'array', 'hash_valid' => 'boolean', 'reprocessed_at' => 'datetime'];
+    }
+
+    /** 「処理失敗」で、まだ管理画面から再処理していないか */
+    public function canReprocess(): bool
+    {
+        return $this->result === 'error' && $this->reprocessed_at === null;
+    }
+
+    /**
+     * まだ片付いていない「処理失敗」。ASP のリトライなどで、その通知の状態がすでに成果に反映されているものは除く
+     * （未承認の通知は、成果が確定していれば反映済みとみなす）。件数は少ない前提なので PHP で絞る。
+     *
+     * @return Collection<int, self>
+     */
+    public static function unresolvedErrors(): Collection
+    {
+        $logs = self::query()->where('result', 'error')->whereNull('reprocessed_at')->orderBy('id')->get();
+        $conversions = Conversion::query()
+            ->whereIn('cv_id', $logs->pluck('cv_id')->filter()->unique())
+            ->get()->keyBy('cv_id');
+
+        return $logs->reject(function (self $log) use ($conversions) {
+            $conversion = $conversions[$log->cv_id] ?? null;
+            $status = PostbackHandler::statusOf($log->params ?? []);
+
+            return $conversion && $status !== null
+                && ($conversion->status === $status
+                    || ($status === Conversion::STATUS_PENDING && $conversion->status !== Conversion::STATUS_PENDING));
+        })->values();
     }
 }
