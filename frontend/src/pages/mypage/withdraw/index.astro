@@ -19,7 +19,7 @@ import PointCard from '../../../components/PointCard.astro';
 <script>
   import { fetchExchangeMethods, type ExchangeMethod } from '../../../lib/api';
   import { escapeHtml, formatPoints, safeUrl } from '../../../lib/format';
-  import { exchangeFeeText } from '../../../lib/exchange';
+  import { denominationStep, exchangeFeeText } from '../../../lib/exchange';
   import { setPointCardSide, setPointCardValue } from '../../../lib/point-card';
   import { emptyState, loadError } from '../../../lib/render';
   import { whenMe } from '../../../lib/session';
@@ -38,7 +38,13 @@ import PointCard from '../../../components/PointCard.astro';
       : icon
         ? `<img src="${escapeHtml(icon)}" alt="" width="48" height="48">`
         : `<span class="method-card__icon" aria-hidden="true">${m.category === '現金' ? '¥' : '🎁'}</span>`;
-    const minimum = m.denominations ? `${m.denominations.map((p) => `${p.toLocaleString('ja-JP')}円`).join('・')}分` : `最低 ${escapeHtml(formatPoints(m.min_points))}`;
+    const yen = (p: number) => `${p.toLocaleString('ja-JP')}円`;
+    const step = denominationStep(m.denominations);
+    const minimum = m.denominations
+      ? step
+        ? `${yen(m.denominations[0])}〜${yen(m.denominations[m.denominations.length - 1])}（${yen(step)}単位）`
+        : `${m.denominations.map(yen).join('・')}分`
+      : `最低 ${escapeHtml(formatPoints(m.min_points))}`;
     return `
       <a class="card method-card${logo ? ' method-card--logo' : ''}" href="/mypage/withdraw/detail/?method=${encodeURIComponent(m.code)}">
         ${mark}

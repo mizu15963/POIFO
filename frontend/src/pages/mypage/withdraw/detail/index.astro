@@ -42,8 +42,8 @@ import PointCard from '../../../../components/PointCard.astro';
           <!-- ポイント表示はほかの画面と同じ共通カード（2026-11-29 yamada さん） -->
           <PointCard label="利用可能ポイント" valueId="available" sideId="pending" />
           <div id="form-errors" class="form-errors" role="alert" hidden></div>
-          <label id="points-field">交換するポイント<input name="points" type="number" inputmode="numeric" min="1" step="1" required /></label>
-          <!-- 額面のある交換先（デジタルギフト）は、入力欄の代わりに額面から1つ選ぶ -->
+          <label id="points-field"><span id="points-label">交換するポイント</span><input name="points" type="number" inputmode="numeric" min="1" step="1" required /></label>
+          <!-- 額面のある交換先（デジタルギフト）は、入力欄の代わりに額面から1つ選ぶ。額面が等間隔（500円単位など）なら金額の入力欄で見せる -->
           <fieldset id="denominations" class="denominations" hidden>
             <legend>受け取る金額</legend>
             <div id="denomination-list" class="denominations__list"></div>
@@ -74,7 +74,7 @@ import PointCard from '../../../../components/PointCard.astro';
 
 <script>
   import { ApiError, fetchBankAccount, fetchExchangeMethods, requestWithdrawal } from '../../../../lib/api';
-  import { exchangeFeeText, exchangeYen, isDigitalGift } from '../../../../lib/exchange';
+  import { denominationStep, exchangeFeeText, exchangeYen, isDigitalGift } from '../../../../lib/exchange';
   import { escapeHtml, formatPoints, safeUrl } from '../../../../lib/format';
   import { setPointCardSide, setPointCardValue } from '../../../../lib/point-card';
   import { emptyState, loadError } from '../../../../lib/render';
@@ -109,9 +109,11 @@ import PointCard from '../../../../components/PointCard.astro';
         logo.hidden = false;
       }
       const yen = (p: number) => `${p.toLocaleString('ja-JP')}円`;
+      const denominations = method.denominations;
+      const step = denominationStep(denominations);
       document.getElementById('terms')!.innerHTML = [
-        ...(method.denominations
-          ? [['選べる金額', method.denominations.map(yen).join('・')]]
+        ...(denominations
+          ? [['選べる金額', step ? `${yen(denominations[0])}〜${yen(denominations[denominations.length - 1])}（${yen(step)}単位）` : denominations.map(yen).join('・')]]
           : [['最低交換ポイント', formatPoints(method.min_points)], ...(method.max_points ? [['1回の上限', formatPoints(method.max_points)]] : [])]),
         ['交換レート', `1P＝${method.yen_per_point}円`],
         ['手数料', exchangeFeeText(method)],
@@ -148,9 +150,18 @@ import PointCard from '../../../../components/PointCard.astro';
         form.hidden = false;
       }
 
-      // 額面のある交換先: ボタンから1つ選ぶ。選んだ額面を points の入力欄（隠す）に入れて、同じ送り方で申請する
-      const denominations = method.denominations;
-      if (denominations) {
+      // 額面が等間隔の交換先: 金額の入力欄（刻み・上限つき）で見せる。中身は額面から選ぶのと同じ（サーバも額面の中か確かめる）
+      if (denominations && step) {
+        const first = denominations[0];
+        const last = denominations[denominations.length - 1];
+        document.getElementById('points-label')!.textContent = `受け取る金額（${yen(step)}単位）`;
+        input.min = String(first);
+        input.max = String(last);
+        input.step = String(step);
+        input.placeholder = String(first);
+        document.getElementById('rule')!.textContent = `${yen(first)}〜${yen(last)}の${yen(step)}単位で入力してください（1P＝1円）。`;
+      } else if (denominations) {
+        // 額面のある交換先: ボタンから1つ選ぶ。選んだ額面を points の入力欄（隠す）に入れて、同じ送り方で申請する
         document.getElementById('points-field')!.hidden = true;
         document.getElementById('rule')!.hidden = true;
         document.getElementById('denominations')!.hidden = false;
@@ -168,11 +179,13 @@ import PointCard from '../../../../components/PointCard.astro';
         );
       }
 
-      input.min = String(method.min_points);
-      input.step = String(method.step_points);
-      if (method.max_points) input.max = String(method.max_points);
-      document.getElementById('rule')!.textContent =
-        `${formatPoints(method.min_points)}から申請できます${method.max_points ? `（1回 ${formatPoints(method.max_points)}まで）` : ''}。`;
+      if (!denominations) {
+        input.min = String(method.min_points);
+        input.step = String(method.step_points);
+        if (method.max_points) input.max = String(method.max_points);
+        document.getElementById('rule')!.textContent =
+          `${formatPoints(method.min_points)}から申請できます${method.max_points ? `（1回 ${formatPoints(method.max_points)}まで）` : ''}。`;
+      }
       const preview = document.getElementById('preview')!;
       input.addEventListener('input', () => {
         const points = Number(input.value);
@@ -189,7 +202,17 @@ import PointCard from '../../../../components/PointCard.astro';
         errors.hidden = true;
         const points = Number(input.value);
         if (!points) {
-          errors.innerHTML = `<ul><li>${denominations ? '受け取る金額を選んでください。' : '交換するポイントを入れてください。'}</li></ul>`;
+          errors.innerHTML = `<ul><li>${step ? '受け取る金額を入れてください。' : denominations ? '受け取る金額を選んでください。' : '交換するポイントを入れてください。'}</li></ul>`;
+          errors.hidden = false;
+          return;
+        }
+        if (denominations && step && !denominations.includes(points)) {
+          errors.innerHTML = `<ul><li>${escapeHtml(`${yen(denominations[0])}〜${yen(denominations[denominations.length - 1])}の範囲で、${yen(step)}単位の金額を入れてください。`)}</li></ul>`;
+          errors.hidden = false;
+          return;
+        }
+        if (denominations && step && points > me.points.available) {
+          errors.innerHTML = '<ul><li>利用可能なポイントが足りません。</li></ul>';
           errors.hidden = false;
           return;
         }

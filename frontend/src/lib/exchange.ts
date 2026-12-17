@@ -21,3 +21,11 @@ export function exchangeYen(m: ExchangeMethod, points: number): { amount: number
 export const DIGITAL_GIFT_CODES = ['dg_bank', 'digital_gift'];
 
 export const isDigitalGift = (code: string | null | undefined): boolean => DIGITAL_GIFT_CODES.includes(code ?? '');
+
+/** 額面が等間隔で3つ以上なら、その刻み（金額の入力欄で見せる）。バックエンドの ExchangeMethod::denominationStep と同じ判定 */
+export function denominationStep(d: number[] | null | undefined): number | null {
+  if (!d || d.length < 3) return null;
+  const step = d[1] - d[0];
+  for (let i = 2; i < d.length; i++) if (d[i] - d[i - 1] !== step) return null;
+  return step;
+}
