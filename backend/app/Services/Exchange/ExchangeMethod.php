@@ -90,10 +90,16 @@ final class ExchangeMethod
         );
     }
 
-    /** @return list<int>|null 「500,1000」のような文字列か配列。小さい順・重複なし */
+    /**
+     * @return list<int>|null 「500,1000」のような文字列か配列。小さい順・重複なし。
+     *                        「500-10000/500」と書くと、500 から 10000 まで 500 刻みの全部になる（自由入力に見える額面）
+     */
     private static function parseDenominations(mixed $value): ?array
     {
-        if (is_string($value)) {
+        if (is_string($value) && preg_match('/^\s*(\d+)\s*-\s*(\d+)\s*\/\s*(\d+)\s*$/', $value, $m)) {
+            [$from, $to, $step] = [(int) $m[1], (int) $m[2], (int) $m[3]];
+            $value = $step > 0 && $from <= $to ? range($from, $to, $step) : [];
+        } elseif (is_string($value)) {
             $value = explode(',', $value);
         }
 
@@ -144,7 +150,10 @@ final class ExchangeMethod
     {
         if ($this->denominations !== null) {
             if (! in_array($points, $this->denominations, true)) {
-                throw new WithdrawalException('選べる額面（'.implode('・', array_map(fn (int $p) => number_format($p).'P', $this->denominations)).'）から選んでください。');
+                $step = $this->denominationStep();
+                throw new WithdrawalException($step !== null
+                    ? number_format($this->denominations[0]).'P〜'.number_format($this->denominations[count($this->denominations) - 1]).'P の '.number_format($step).'P 単位で申請してください。'
+                    : '選べる額面（'.implode('・', array_map(fn (int $p) => number_format($p).'P', $this->denominations)).'）から選んでください。');
             }
 
             return;
@@ -161,6 +170,24 @@ final class ExchangeMethod
         if (($points - $this->minPoints) % $this->stepPoints !== 0) {
             throw new WithdrawalException(number_format($this->stepPoints).' ポイント単位で申請してください。');
         }
+    }
+
+    /** 額面が等間隔で3つ以上なら、その刻み（会員サイトは金額の入力欄で見せる）。それ以外は null */
+    public function denominationStep(): ?int
+    {
+        $d = $this->denominations;
+        if ($d === null || count($d) < 3) {
+            return null;
+        }
+
+        $step = $d[1] - $d[0];
+        for ($i = 2; $i < count($d); $i++) {
+            if ($step !== $d[$i] - $d[$i - 1]) {
+                return null;
+            }
+        }
+
+        return $step;
     }
 
     /**
