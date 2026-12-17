@@ -1,0 +1,106 @@
+# POIFO のサーバのログを CloudWatch Logs に送る Fluent Bit の設定（setup-server.sh が /etc/fluent-bit/poifo.yaml に置く）。
+# ロググループは terraform/app/logs.tf で作る。ログストリーム名は台の名前（POIFO_SERVER_NAME、deploy-agent.env の SERVER_NAME）。
+# アクセスキー・リージョンは /etc/poifo/log-agent.env から環境変数で渡す（systemd の drop-in）。
+# 読んだ位置は /var/lib/fluent-bit に記録するので、再起動しても送り直さない（初回だけ、今あるファイルの末尾から読み始める）
+
+service:
+  flush: 5
+  log_level: info
+  # 送れない間はディスクにためる（1GB のサーバなのでメモリにはためない）
+  storage.path: /var/lib/fluent-bit/buffer
+  storage.sync: normal
+  storage.backlog.mem_limit: 5M
+
+multiline_parsers:
+  # Laravel のログは "[2026-12-17 23:15:00] production.ERROR: ..." で始まり、スタックトレースが次の行に続く
+  - name: laravel
+    type: regex
+    flush_timeout: 2000
+    rules:
+      - state: start_state
+        regex: '/^\[\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}/'
+        next_state: cont
+      - state: cont
+        regex: '/^(?!\[\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}).*/'
+        next_state: cont
+
+pipeline:
+  inputs:
+    - name: tail
+      tag: app
+      path: /var/www/poifo/shared/storage/logs/laravel-*.log
+      db: /var/lib/fluent-bit/tail-app.db
+      multiline.parser: laravel
+      read_from_head: false
+      refresh_interval: 30
+      storage.type: filesystem
+      mem_buf_limit: 5M
+
+    - name: tail
+      tag: nginx-access
+      path: /var/log/nginx/access.log
+      db: /var/lib/fluent-bit/tail-nginx-access.db
+      storage.type: filesystem
+      mem_buf_limit: 5M
+
+    - name: tail
+      tag: nginx-error
+      path: /var/log/nginx/error.log
+      db: /var/lib/fluent-bit/tail-nginx-error.db
+      storage.type: filesystem
+      mem_buf_limit: 5M
+
+    - name: tail
+      tag: php-fpm
+      path: /var/log/php8.4-fpm.log
+      db: /var/lib/fluent-bit/tail-php-fpm.db
+      storage.type: filesystem
+      mem_buf_limit: 5M
+
+    - name: tail
+      tag: db-backup
+      path: /var/log/poifo-db-backup.log
+      db: /var/lib/fluent-bit/tail-db-backup.db
+      storage.type: filesystem
+      mem_buf_limit: 5M
+
+    - name: systemd
+      tag: queue
+      systemd_filter:
+        - _SYSTEMD_UNIT=poifo-queue.service
+        - _SYSTEMD_UNIT=poifo-queue-gift.service
+      db: /var/lib/fluent-bit/journal-queue.db
+      read_from_tail: true
+      strip_underscores: true
+      storage.type: filesystem
+
+    - name: systemd
+      tag: deploy
+      systemd_filter:
+        - _SYSTEMD_UNIT=poifo-deploy-agent.service
+      db: /var/lib/fluent-bit/journal-deploy.db
+      read_from_tail: true
+      strip_underscores: true
+      storage.type: filesystem
+
+  filters:
+    # journald の項目は多いので、本文とどのサービスかだけ残す
+    - name: record_modifier
+      match_regex: ^(queue|deploy)$
+      allowlist_key:
+        - MESSAGE
+        - SYSTEMD_UNIT
+        - PRIORITY
+
+  outputs:
+    - name: cloudwatch_logs
+      match: '*'
+      region: ${AWS_REGION}
+      # どのロググループかはタグで決まる（入力の tag）。log_group_name は解決できなかったときの送り先
+      log_group_name: /poifo/app
+      log_group_template: /poifo/$TAG
+      log_stream_name: ${POIFO_SERVER_NAME}
+      auto_create_group: false
+      retry_limit: 10
+      # 送れない間にディスクにためる上限
+      storage.total_limit_size: 200M

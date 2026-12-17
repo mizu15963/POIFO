@@ -182,3 +182,10 @@ variable "waf_rate_limit" {
   type        = number
   default     = 1000
 }
+
+# ---------------- ログ ----------------
+variable "log_retention_days" {
+  description = "CloudWatch Logs（サーバのログ）の保存日数。CloudWatch で選べる値（1, 3, 5, 7, 14, 30, 60, 90, 120, 150, 180, 365 など）。変えるときはこの既定値を直す"
+  type        = number
+  default     = 90
+}

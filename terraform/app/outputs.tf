@@ -65,3 +65,8 @@ output "media_uploader_user" {
   description = "イベント画像のアップロード用の IAM ユーザー（アクセスキーはコンソールで発行し、サーバの .env の MEDIA_AWS_ACCESS_KEY_ID / MEDIA_AWS_SECRET_ACCESS_KEY に入れる）"
   value       = aws_iam_user.media_uploader.name
 }
+
+output "log_agent_user" {
+  description = "サーバのログを CloudWatch Logs に送る IAM ユーザー（アクセスキーはコンソールで発行し、サーバの /etc/poifo/log-agent.env に入れる）"
+  value       = aws_iam_user.log_agent.name
+}

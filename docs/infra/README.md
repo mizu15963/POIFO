@@ -130,6 +130,12 @@ del terraform.tfstate, terraform.tfstate.backup
 - `terraform.tfvars` は .gitignore 済み。中身（リポジトリ名と ID）は秘密ではないので、引き継ぎのときは上の `gh api` で調べ直せる
 - Actions の apply ロールは `bootstrap/` 配下を書き換えられない（読み取りは plan ロールもできる。state にアクセスキーなどの秘密は入っていない）
 
+### サーバのログ（CloudWatch Logs）を入れるとき
+
+app の apply で、ロググループ `/poifo/*`（90日で削除）と、書き込みだけできる IAM ユーザー `poifo-log-agent` ができる。
+apply ロールに CloudWatch Logs の権限を足したので、**先に bootstrap を手元PCで再 apply**（下の「2回目以降」）してから、**更新（Terraform）** を main で実行する。
+サーバ側の設定は [../server/README.md](../server/README.md) の「ログ（CloudWatch Logs）」。
+
 ### 2回目以降・別のPCから（再 apply・引き継ぎ）
 
 管理者のプロファイルで、バケット名を渡して init するだけ。state はバケットにあるので、どのPCからでも同じ結果になる。

@@ -16,6 +16,7 @@ Lightsail（Ubuntu 24.04）を作った直後に1回やる作業。スクリプ�
 | デプロイ | deploy agent（1分ごとにリリースを取りに行く）、キューのワーカー、Laravel のスケジューラ（cron）。仕組みは [../deploy/README.md](../deploy/README.md) |
 | DB 接続 | マネージドDB に TLS で接続するための CA（`/etc/poifo/rds-global-bundle.pem`） |
 | バックアップ | `/etc/poifo/backup.env` がある台だけ、毎日 3:30 に DB を暗号化して S3 へ（下の「DB のバックアップ」） |
+| ログ | `/etc/poifo/log-agent.env` がある台だけ、Fluent Bit でログを CloudWatch Logs へ送る（下の「ログ（CloudWatch Logs）」） |
 
 LB の有無で nginx の設定は変わらない。LB を入れるときにサーバ側の作業は要らない。
 
@@ -101,6 +102,7 @@ CloudFront のオリジン（`origin.<domain>`）は固定 IP を指したまま
 4. **役割を移す**: b の `deploy-agent.env` を `MIGRATE=true`（`SERVER_NAME` は `api-b` のままでよい）、a の deploy agent を止める（`sudo systemctl disable --now poifo-deploy-agent.timer poifo-queue poifo-queue-gift`）。
    デジタルギフトの発行も b に移す: b の `/etc/poifo/server.env` を `DIGITAL_GIFT_WORKER=true` にしてスクリプトを再実行する（固定 IP は同じなので先方への連絡は要らない）
    DB のバックアップをしているなら `backup.env` と `backup.pass` も b に移して、b でスクリプトを再実行する
+   ログを送っているなら `log-agent.env` も b に置いて、b でスクリプトを再実行する（ストリームは b の `SERVER_NAME` で新しくできる）
 5. **古いサーバを消す**: 数時間〜1日ようすを見てから、`API_STANDBY` を `false` にして **更新（Terraform）** を手動実行。`poifo-api-a` が消える。
    サイズを変えたなら、次の入れ替えに備えて `API_B_BUNDLE` はそのまま残す（a を作り直すときは `API_A_BUNDLE` を使う）
 6. Lightsail のアラーム（下の「監視」）を b にも付ける
@@ -146,6 +148,45 @@ sudo /usr/local/bin/poifo-db-backup      # 1回試す。ログは /var/log/poifo
 - `poifo-backup-writer` は置くことしかできない（読めない・消せない）。サーバが乗っ取られてもバックアップは消されない
 - 戻すとき: 管理者で S3 からダウンロード → `openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass file:backup.pass -in <ファイル> | gunzip > dump.sql` → `mysql` で流し込む
 
+## ログ（CloudWatch Logs）
+
+サーバのログを CloudWatch Logs（東京）にもためる。サーバが壊れても、入れ替えても、後から調べられる。サーバのローカルのログもこれまで通り残る。
+送るのは Fluent Bit（メモリ 20MB 程度、上限 150MB）。ロググループは Terraform（`terraform/app/logs.tf`）が作り、**90日**で自動削除される（`log_retention_days`）。
+
+| ロググループ | 中身 |
+|---|---|
+| `/poifo/app` | Laravel（`/var/www/poifo/shared/storage/logs/laravel-日付.log`）。スタックトレースは1件にまとまる |
+| `/poifo/nginx-access` | nginx のアクセスログ |
+| `/poifo/nginx-error` | nginx のエラーログ |
+| `/poifo/php-fpm` | PHP-FPM（`/var/log/php8.4-fpm.log`） |
+| `/poifo/queue` | キューのワーカー（`poifo-queue`・`poifo-queue-gift`。どちらかは `SYSTEMD_UNIT` で分かる） |
+| `/poifo/deploy` | deploy agent（`poifo-deploy-agent`） |
+| `/poifo/db-backup` | DB のバックアップ（`/var/log/poifo-db-backup.log`） |
+
+ログストリームは台の名前（`deploy-agent.env` の `SERVER_NAME`）。台を増やしても入れ替えても、同じロググループに台ごとに分かれて入る。
+送り始めるのは設定した時点から（それより前のログは送らない）。
+
+設定（**全台**。入れ替えで作った新しい台にも）:
+
+1. IAM コンソール → ユーザー → `poifo-log-agent`（app の output `log_agent_user`）→ セキュリティ認証情報 → アクセスキーを作成（「AWS の外部で実行されるアプリケーション」）。
+   このキーは次の手順でサーバの `/etc/poifo/log-agent.env` に入れるだけで、ほかでは使わない（台を増やしたら同じキーを使ってよい。保管はパスワードマネージャー）
+2. サーバで:
+   ```sh
+   sudo install -m 600 /opt/poifo-src/deploy/backend/server/log-agent.env.example /etc/poifo/log-agent.env
+   sudo vim /etc/poifo/log-agent.env          # AWS_ACCESS_KEY_ID と AWS_SECRET_ACCESS_KEY
+   sudo /opt/poifo-src/deploy/backend/server/setup-server.sh   # Fluent Bit が入って動き出す
+   systemctl is-active fluent-bit             # active
+   ```
+3. CloudWatch コンソール（東京）→ ロググループ → `/poifo/nginx-access` などに台の名前のストリームができ、数秒でログが入る
+
+見方: ロググループを開いて「ログイベントを検索」、または「Logs Insights」で複数のグループをまとめて検索できる（Insights はスキャンした量で課金。期間を絞る）。
+
+- `poifo-log-agent` は `/poifo/*` に書くことしかできない（読めない・消せない）
+- 費用: 取り込み 約 $0.76/GB・保管 約 $0.033/GB・月。毎月 5GB までは無料枠。今の規模では月 1GB 未満の見込み
+- 送れない間（ネットワークの不調など）はディスク（`/var/lib/fluent-bit/buffer`、最大 200MB）にためて後で送る
+- 止めるとき: `sudo rm /etc/poifo/log-agent.env` → スクリプトを再実行（Fluent Bit が止まる）
+- ログには会員の IP アドレスやエラーの中身が入る。CloudWatch を見られるのはこの AWS アカウントの管理者だけ
+
 ## 監視（Lightsail のアラーム。コンソールで設定）
 
 メールアドレスは個人情報なので Terraform（公開される Actions ログ）では扱わず、コンソールで設定する。
@@ -166,6 +207,7 @@ sudo /usr/local/bin/poifo-db-backup      # 1回試す。ログは /var/log/poifo
 |---|---|
 | 「Ubuntu 24.04 向けです」 | インスタンスのブループリントが違う。Terraform の既定（`ubuntu_24_04`）で作り直す |
 | 「証明書を取れませんでした」 | 段階2の apply 前（Route 53 のゾーンや証明書用の権限がない）、またはネームサーバの委任が未反映。LB ありなら証明書は要らない（`ISSUE_CERT=false`） |
+| `systemctl is-active fluent-bit` が active でない | `journalctl -u fluent-bit -n 50`。`AccessDenied` はアクセスキーの間違いか、Terraform の apply 前（ロググループがない）。`ResourceNotFoundException` もロググループがない |
 | `/up` が 502 | まだデプロイしていない、または PHP-FPM が止まっている（`systemctl status php8.4-fpm`） |
 | 何でも 403 | 秘密ヘッダーの値が GitHub Secrets と違う。`/etc/poifo/server.env` を直して再実行し、**更新（Terraform）** で CloudFront 側も同じ値か確認 |
 | DB に繋がらない | `.env` の `MYSQL_ATTR_SSL_CA` と `DB_HOST`。アプリ用ユーザーは TLS 必須（`REQUIRE SSL`） |
