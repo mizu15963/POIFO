@@ -9,6 +9,7 @@ use App\Services\Referrals\ReferralService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Throwable;
@@ -74,15 +75,20 @@ class LineLoginController extends Controller
         }
 
         $user ??= new User(['line_user_id' => $profile['sub'], 'status' => User::STATUS_ACTIVE]);
-        $user->fill([
-            'display_name' => $profile['name'] ?? $user->display_name,
-            'avatar_url' => $profile['picture'] ?? $user->avatar_url,
-            'last_login_at' => now(),
-        ])->save();
 
-        if ($isNew && ! empty($saved['ref'])) {
-            $this->referrals->attachOnRegistration($user, $saved['ref']);
-        }
+        // 会員の作成と紹介元の記録は1つのトランザクションで行う。途中で失敗したら会員も作らず、
+        // やり直したときに新規登録として紹介元が付く（会員だけ残ると、2回目は新規扱いにならず紹介元が付かない）
+        DB::transaction(function () use ($user, $isNew, $saved, $profile) {
+            $user->fill([
+                'display_name' => $profile['name'] ?? $user->display_name,
+                'avatar_url' => $profile['picture'] ?? $user->avatar_url,
+                'last_login_at' => now(),
+            ])->save();
+
+            if ($isNew && ! empty($saved['ref'])) {
+                $this->referrals->attachOnRegistration($user, $saved['ref']);
+            }
+        });
 
         Auth::guard('web')->login($user, remember: true);
         $request->session()->regenerate();

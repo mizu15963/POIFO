@@ -185,17 +185,20 @@ GF Rewards の案件連携 API から15分ごとに取り込む。運営の表�
 |---|---|---|---|---|
 | `id` | BIGINT UNSIGNED | | | 主キー |
 | `provider` | VARCHAR(32) | | `gf_rewards` | ASP |
-| `method` | VARCHAR(8) | | | `GET`／`POST` |
+| `method` | VARCHAR(8) | | | `GET`／`POST`（管理画面からの再処理は `ADMIN`） |
 | `ip_address` | VARCHAR(45) | ○ | | 送信元 IP |
 | `params` | JSON | | | 受け取ったパラメータ |
 | `cv_id` | VARCHAR(128) | ○ | | 成果ID |
 | `hash_valid` | TINYINT(1) | | 0 | 署名が正しかったか |
-| `result` | VARCHAR(32) | | | 結果: `granted`（確定）／`pending`（判定中）／`rejected`（否認）／`duplicate`（重複）／`held`（保留）／`unknown_user`（会員なし）／`withdrawn_user`（退会済み）／`invalid_hash`（署名不一致）／`invalid_params`（パラメータ不正）／`invalid_path`（パス違い）／`ip_denied`（IP 不一致）／`error`（処理の失敗） |
+| `result` | VARCHAR(32) | | | 結果: `granted`（確定）／`pending`（判定中）／`rejected`（否認）／`duplicate`（重複）／`status_conflict`（確定後に違う状態）／`held`（保留）／`unknown_user`（会員なし）／`withdrawn_user`（退会済み）／`invalid_hash`（署名不一致）／`invalid_params`（パラメータ不正）／`invalid_path`（パス違い）／`ip_denied`（IP 不一致）／`error`（処理の失敗） |
 | `response_code` | TINYINT UNSIGNED | ○ | | ASP に返した本文 `0`／`1`／`2` |
 | `error` | TEXT | ○ | | 失敗したときの内容 |
 | `created_at` | TIMESTAMP | | 現在時刻 | 受信日時 |
+| `reprocessed_at` | TIMESTAMP | ○ | | 管理画面から再処理した日時（機能仕様 6.5。`error` のログだけ。1回だけ） |
+| `reprocessed_by_admin_id` | BIGINT UNSIGNED | ○ | | 再処理した管理者（→ `admins`） |
+| `reprocess_log_id` | BIGINT UNSIGNED | ○ | | 再処理の結果のログ（→ `postback_logs`）。再処理の結果のログは `method` が `ADMIN` |
 
-インデックス: `cv_id`、`created_at`（短時間の大量受信の検知）
+インデックス: `cv_id`、`created_at`（短時間の大量受信の検知）、`result` + `reprocessed_at`
 
 ### 4.7 `conversions`（成果）
 
@@ -206,7 +209,7 @@ GF Rewards の案件連携 API から15分ごとに取り込む。運営の表�
 | `id` | BIGINT UNSIGNED | | | 主キー |
 | `provider` | VARCHAR(32) | | `gf_rewards` | ASP |
 | `cv_id` | VARCHAR(128) | | | ASP の成果ID |
-| `user_id` | BIGINT UNSIGNED | ○ | | 会員（→ `users`）。会員が見つからないときは NULL |
+| `user_id` | BIGINT UNSIGNED | ○ | | 会員（→ `users`）。会員が見つからないときは NULL（管理者が会員を指定して付けることがある。機能仕様 6.5） |
 | `external_user_id` | VARCHAR(128) | | | 通知に入っていた会員ID（`uid`） |
 | `entry` | VARCHAR(16) | | `list` | 入口（機能仕様 4.8。最初の通知で決める）: `list`（案件一覧）／`ow`（オファーウォール）。通知の `media_session_1` から決める |
 | `external_campaign_id` | VARCHAR(64) | ○ | | 通知に入っていた案件ID |
@@ -223,8 +226,10 @@ GF Rewards の案件連携 API から15分ごとに取り込む。運営の表�
 | `authenticated_at` | TIMESTAMP | ○ | | 承認・否認された日時 |
 | `last_payload` | JSON | | | 最後に受けた通知の内容 |
 | `notified_status` | VARCHAR(16) | ○ | | 会員に成果のお知らせメールを送った最後の状態（機能仕様 6.4。同じ状態で二度送らない）。NULL なら未送信 |
+| `conflict_status` | VARCHAR(16) | ○ | | 確定後に届いた、違う状態の通知（`approved`／`rejected`。機能仕様 6.5）。NULL なら確認待ちなし。台帳は変えず、管理者が「確認済み」にすると NULL に戻す |
+| `conflict_at` | TIMESTAMP | ○ | | その通知が届いた日時 |
 
-インデックス: `provider` + `cv_id`（一意。二重付与を防ぐ）、`hold_reason`
+インデックス: `provider` + `cv_id`（一意。二重付与を防ぐ）、`hold_reason`、`conflict_status`
 
 ### 4.8 `point_transactions`（ポイント台帳）
 
