@@ -96,8 +96,8 @@ class DigitalGiftExchangeTest extends TestCase
         $this->assertSame(4000, $bank->minPoints);
         $this->assertSame(1000, $bank->denominationStep());
 
-        $listed = ExchangeMethod::fromConfig('dg_bank', array_merge(config('poifo.exchange_methods.dg_bank'), ['denominations' => '1000,3000,5000']));
-        $this->assertSame([1000, 3000, 5000], $listed->denominations);
+        $listed = ExchangeMethod::fromConfig('dg_bank', array_merge(config('poifo.exchange_methods.dg_bank'), ['denominations' => '4000,10000,30000']));
+        $this->assertSame([4000, 10000, 30000], $listed->denominations);
         $this->assertNull($listed->denominationStep());
     }
 
