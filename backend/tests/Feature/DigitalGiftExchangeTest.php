@@ -86,9 +86,9 @@ class DigitalGiftExchangeTest extends TestCase
 
     public function test_range_denominations_expand_to_every_step(): void
     {
-        // 既定値: 銀行振込は4,000〜30,000円の1,000円単位、デジタルギフトは500〜10,000円の500円単位（2026-12-17 クライアント）
+        // 既定値: 銀行振込は1,000〜30,000円の1,000円単位、デジタルギフトは500〜10,000円の500円単位（2026-12-17 クライアント）
         $config = file_get_contents(config_path('poifo.php'));
-        $this->assertStringContainsString("'4000-30000/1000'", $config);
+        $this->assertStringContainsString("'1000-30000/1000'", $config);
         $this->assertStringContainsString("'500-10000/500'", $config);
 
         $bank = ExchangeMethod::fromConfig('dg_bank', array_merge(config('poifo.exchange_methods.dg_bank'), ['denominations' => '4000-30000/1000']));
