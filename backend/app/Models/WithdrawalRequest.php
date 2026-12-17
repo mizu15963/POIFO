@@ -35,6 +35,7 @@ class WithdrawalRequest extends Model
             // デジタルギフトの受け取り用URL（現金と同じなので暗号化して持つ）
             'gift_url' => 'encrypted',
             'gift_expires_at' => 'datetime',
+            'gift_error_at' => 'datetime',
         ];
     }
 

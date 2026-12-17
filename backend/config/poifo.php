@@ -109,7 +109,7 @@ return [
         'gift_name' => env('DIGITAL_GIFT_GIFT_NAME', 'ポイフォ ポイント交換'),
         'issuer' => env('DIGITAL_GIFT_ISSUER', 'ポイフォ運営事務局'),
         // 交換先ごとに購入IDに入れる受取先（GET /brands のコード。php artisan digital-gift:brands で一覧）。2026-12-17 yamada:
-        // デジタルギフトは PayPal を外し、銀行振込・セブン銀行ATM を入れた12種類（この2つは4,000円からなので、4,000円分以上のギフトでだけ選べる）
+        // デジタルギフトは PayPal を外し、銀行振込・セブン銀行ATM を入れた12種類（金額によって選べない受取先は、先方の受け取り画面に出ない）
         'brands' => [
             'dg_bank' => explode(',', (string) env('DIGITAL_GIFT_BRANDS_DG_BANK', 'allbank')),
             'digital_gift' => explode(',', (string) env('DIGITAL_GIFT_BRANDS_DIGITAL_GIFT', 'amazon,paypay,rakuten_stock,dpoint,nttcs_ponta,vpoint,aupay,nttcs_waon_point,google,apple,allbank,sevenbank')),
@@ -155,10 +155,10 @@ return [
             'logo' => null,
             'status' => env('POIFO_EXCHANGE_DG_BANK_STATUS') ?: (env('DIGITAL_GIFT_PURCHASE_ID_DG_BANK') ? 'open' : 'hidden'),
             'sort' => 1,
-            // 1,000円単位で30,000円まで（2026-12-17 クライアント）。銀行振込は4,000円からなので 4,000 始まり
-            'denominations' => env('POIFO_EXCHANGE_DG_BANK_DENOMINATIONS', '4000-30000/1000'),
+            // 1,000〜30,000円の1,000円単位（2026-12-17 クライアント。銀行振込は1,000円から受け取れると先方に確認済み、yamada）
+            'denominations' => env('POIFO_EXCHANGE_DG_BANK_DENOMINATIONS', '1000-30000/1000'),
             // 額面がある交換先は、いちばん小さい額面が最低ポイントになる（この値は使わない）
-            'min_points' => 4000,
+            'min_points' => 1000,
             'step_points' => 1,
             'max_points' => null,
             'yen_per_point' => 1,
@@ -171,7 +171,7 @@ return [
         'digital_gift' => [
             'name' => 'デジタルギフト',
             'short_name' => 'デジタルギフト',
-            'description' => 'Amazonギフトカード・PayPayマネーライト・各種ポイントなどから、受け取るときに選べます（銀行振込・セブン銀行ATMは4,000円分以上のときだけ選べます）。手数料は無料です。',
+            'description' => 'Amazonギフトカード・PayPayマネーライト・各種ポイントなどから、受け取るときに選べます（金額によっては選べない受取先があります）。手数料は無料です。',
             'category' => 'ギフト券・ポイント',
             'delivery_note' => '審査のあと、受け取り用のURLをメールでお届け',
             'icon' => null,

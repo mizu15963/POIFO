@@ -86,9 +86,9 @@ class DigitalGiftExchangeTest extends TestCase
 
     public function test_range_denominations_expand_to_every_step(): void
     {
-        // 既定値: 銀行振込は4,000〜30,000円の1,000円単位、デジタルギフトは500〜10,000円の500円単位（2026-12-17 クライアント）
+        // 既定値: 銀行振込は1,000〜30,000円の1,000円単位、デジタルギフトは500〜10,000円の500円単位（2026-12-17 クライアント）
         $config = file_get_contents(config_path('poifo.php'));
-        $this->assertStringContainsString("'4000-30000/1000'", $config);
+        $this->assertStringContainsString("'1000-30000/1000'", $config);
         $this->assertStringContainsString("'500-10000/500'", $config);
 
         $bank = ExchangeMethod::fromConfig('dg_bank', array_merge(config('poifo.exchange_methods.dg_bank'), ['denominations' => '4000-30000/1000']));
@@ -241,6 +241,13 @@ class DigitalGiftExchangeTest extends TestCase
         // 同じ理由のやり直しでは、管理者にもう一度送らない
         app(GiftIssuer::class)->issue($request->id);
         Mail::assertQueued(AdminAlert::class, 1);
+
+        // 管理画面の一覧に、発行できていない理由と日時が出る（gift_error_at を日時として扱う）
+        $this->actingAs(Admin::factory()->create(), 'admin')->asAdminHost()
+            ->get('/withdrawals?month='.$after->created_at->format('Y-m'))
+            ->assertOk()
+            ->assertSee('発行できていません')
+            ->assertSee($after->fresh()->gift_error_at->format('n/j H:i'));
     }
 
     public function test_gift_requests_cannot_be_marked_paid_by_hand(): void
