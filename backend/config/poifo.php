@@ -26,10 +26,21 @@ return [
 
     // ASP からの成果通知（お金に直結するので、WAF に加えてアプリでも多重に確かめる）
     'postback' => [
-        // 受信 URL に入れる推測されにくい文字列（https://api.<domain>/postback/<これ>/gf-rewards）。空なら受け付けない
-        'path_token' => (string) env('POIFO_POSTBACK_PATH_TOKEN', ''),
-        // 送信元として許可する IP（カンマ区切り、CIDR 可）。空なら本番では全て拒否、本番以外では確認しない
-        'allowed_ips' => array_values(array_filter(array_map('trim', explode(',', (string) env('POIFO_POSTBACK_ALLOWED_IPS', ''))))),
+        // 受け口（ASP）ごとの秘密の文字列と送信元 IP（VerifyPostbackSource）。
+        // - path_token: 受信 URL に入れる推測されにくい文字列（https://api.<domain>/postback/<これ>/<受け口>）。空なら受け付けない
+        // - allowed_ips: 送信元として許可する IP（カンマ区切り、CIDR 可）。空なら本番では全て拒否、本番以外では確認しない
+        // AD.TRACK は今の POIFO_POSTBACK_PATH_TOKEN を使う（GF Rewards には渡していない。2026-12-17 yamada）。次の ASP からは ASP ごとに新しく作る
+        'sources' => [
+            // GF Rewards は 2026-12-04 に提携終了。IP 許可リストを空にして全て拒否させる（以前の POIFO_POSTBACK_ALLOWED_IPS は使わない）
+            'gf_rewards' => [
+                'path_token' => (string) env('POIFO_POSTBACK_PATH_TOKEN', ''),
+                'allowed_ips' => array_values(array_filter(array_map('trim', explode(',', (string) env('POIFO_GF_REWARDS_ALLOWED_IPS', ''))))),
+            ],
+            'adtrack' => [
+                'path_token' => (string) env('POIFO_POSTBACK_PATH_TOKEN', ''),
+                'allowed_ips' => array_values(array_filter(array_map('trim', explode(',', (string) env('POIFO_ADTRACK_ALLOWED_IPS', ''))))),
+            ],
+        ],
         // 1分間にこの件数を超えて届いたら管理者に知らせる
         'burst_per_minute' => (int) env('POIFO_POSTBACK_BURST_PER_MINUTE', 30),
     ],
@@ -66,6 +77,35 @@ return [
         'authorize_url' => 'https://access.line.me/oauth2/v2.1/authorize',
         'token_url' => 'https://api.line.me/oauth2/v2.1/token',
         'verify_url' => 'https://api.line.me/oauth2/v2.1/verify',
+    ],
+
+    /*
+     * 管理画面で登録する案件の ASP（機能仕様 4.9・5.4）。キーは campaigns.provider の値で、変えない。
+     * - incentive_rate: 会員への率（%）。報酬額（AD.TRACK はキックバックの price）に掛けて、切り捨てたものを付与ポイントにする
+     * - link_params: /go/ で計測リンクに付けるもの（adtrack = suid・sad、none = 付けない）
+     * GF Rewards（gf_rewards）は案件連携 API で取り込むので、ここには入れない
+     */
+    'providers' => [
+        'adtrack' => [
+            'name' => 'AD.TRACK',
+            // 仮の値（機能仕様 14章 #30）。変えたら php artisan campaigns:recalculate-points で案件のポイントを計算し直す
+            'incentive_rate' => (float) env('POIFO_ADTRACK_INCENTIVE_RATE', 60),
+            'link_params' => 'adtrack',
+            'requires_external_id' => true,
+        ],
+        'own' => [
+            'name' => '自社',
+            // 報酬額の欄に会員に付けるポイントをそのまま入れる
+            'incentive_rate' => 100.0,
+            'link_params' => 'none',
+            'requires_external_id' => false,
+        ],
+    ],
+
+    // AD.TRACK のキックバック（機能仕様 6.6）
+    'adtrack' => [
+        // 1件の付与の上限。超えたら保留（amount_over_cap）。仮の値（機能仕様 14章 #32）。0 なら確かめない
+        'max_points_per_conversion' => (int) env('POIFO_ADTRACK_MAX_POINTS', 10000),
     ],
 
     'gf_rewards' => [

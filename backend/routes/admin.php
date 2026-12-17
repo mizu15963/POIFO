@@ -36,9 +36,18 @@ Route::name('admin.')->group(function () {
         Route::post('/withdrawals/bulk', [WithdrawalController::class, 'bulk'])->name('withdrawals.bulk');
         Route::get('/withdrawals/export', [WithdrawalController::class, 'export'])->name('withdrawals.export');
 
-        // 案件の表示設定（中身は ASP から取り込むので変えない）
+        // 案件の表示設定（GF Rewards の案件の中身は取り込むので変えない）
         Route::get('/campaigns', [CampaignController::class, 'index'])->name('campaigns.index');
         Route::put('/campaigns/{campaign}', [CampaignController::class, 'update'])->name('campaigns.update');
+        // AD.TRACK・自社の案件の登録・編集と CSV（機能仕様 4.9）
+        Route::get('/campaigns/create', [CampaignController::class, 'create'])->name('campaigns.create');
+        Route::post('/campaigns', [CampaignController::class, 'store'])->name('campaigns.store');
+        Route::get('/campaigns/{campaign}/edit', [CampaignController::class, 'edit'])->name('campaigns.edit');
+        Route::put('/campaigns/{campaign}/content', [CampaignController::class, 'updateContent'])->name('campaigns.update-content');
+        Route::get('/campaigns/export', [CampaignController::class, 'export'])->name('campaigns.export');
+        Route::get('/campaigns/import', [CampaignController::class, 'importForm'])->name('campaigns.import');
+        Route::post('/campaigns/import', [CampaignController::class, 'importPreview'])->name('campaigns.import.preview');
+        Route::post('/campaigns/import/apply', [CampaignController::class, 'importApply'])->name('campaigns.import.apply');
         // 動作確認用のダミー案件（機能仕様 4.6、公開前に消す）
         Route::post('/campaigns/dummies', [CampaignController::class, 'storeDummies'])->name('campaigns.dummies.store');
         Route::delete('/campaigns/dummies', [CampaignController::class, 'destroyDummies'])->name('campaigns.dummies.destroy');

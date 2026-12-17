@@ -5,23 +5,30 @@ use App\Models\Admin;
 use App\Models\AdminAuditLog;
 use App\Models\Conversion;
 use App\Models\WithdrawalRequest;
+use App\Services\Campaigns\ManualCampaigns;
+use App\Services\Conversions\ConversionLedger;
 use App\Services\DigitalGift\DigitalGiftClient;
 use App\Services\Exchange\ExchangeMethod;
 use App\Services\Exchange\ExchangeMethods;
 use App\Services\GfRewards\CampaignSynchronizer;
-use App\Services\GfRewards\PostbackHandler;
 use App\Services\Points\PointExpiry;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Str;
 
-// 案件の取得（GF Rewards 案件連携API は1時間60回まで。ここでは15分ごと）
+// 案件の取得（GF Rewards 案件連携API は1時間60回まで）。2026-12-04 の提携終了にあわせて、15分ごとのスケジュールから外した
+// （キーが空のまま動くと毎回エラーになるため。機能仕様 4.1）。コマンドは残してあり、手で流せば動く
 Artisan::command('gf:sync-campaigns', function (CampaignSynchronizer $sync) {
     $result = $sync->sync();
     $this->info("案件を同期しました: 更新 {$result['upserted']} 件 / 掲載終了 {$result['removed']} 件");
 })->purpose('GF Rewards の案件一覧を取得して campaigns テーブルに保存する');
 
-Schedule::command('gf:sync-campaigns')->everyFifteenMinutes()->withoutOverlapping()->onOneServer();
+// 管理画面で登録した案件（AD.TRACK・自社）の会員向けポイントを、今の会員への率で計算し直す（機能仕様 5.4）。
+// 率（POIFO_ADTRACK_INCENTIVE_RATE）を変えたあとに流す。成果のポイントは変えない
+Artisan::command('campaigns:recalculate-points', function (ManualCampaigns $campaigns) {
+    $count = $campaigns->recalculateAll();
+    $this->info("案件のポイントを計算し直しました: {$count} 件");
+})->purpose('管理画面で登録した案件の会員向けポイントを、今の会員への率で計算し直す');
 
 // ポイントの有効期限切れ（最後に確定ポイントを獲得した日から180日。機能仕様 5.3）。毎日1回、深夜に失効させる
 Artisan::command('points:expire', function (PointExpiry $expiry) {
@@ -85,7 +92,7 @@ Artisan::command('postback:held', function () {
 })->purpose('保留中の成果を一覧する');
 
 // 管理者が確認した保留を解除し、ASP 側の状態を台帳に反映する（承認済みならポイントを確定）。操作は監査ログに残す
-Artisan::command('postback:release {conversion : 成果のID（postback:held の ID 列）} {--by= : 確認した管理者のメールアドレス}', function (PostbackHandler $handler) {
+Artisan::command('postback:release {conversion : 成果のID（postback:held の ID 列）} {--by= : 確認した管理者のメールアドレス}', function (ConversionLedger $handler) {
     $admin = Admin::firstWhere('email', Str::lower((string) $this->option('by')));
     if (! $admin) {
         $this->error('--by に管理者のメールアドレスを指定してください。');

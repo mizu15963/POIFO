@@ -196,7 +196,7 @@ class PostbackTest extends TestCase
     public function test_empty_allow_list_rejects_everything_in_production(): void
     {
         $user = User::factory()->create();
-        config(['poifo.postback.allowed_ips' => []]);
+        config(['poifo.postback.sources.gf_rewards.allowed_ips' => []]);
         $this->app['env'] = 'production';
 
         $this->fromAsp()->get(self::PATH.'?'.http_build_query($this->params($user, ['cv_status' => 1])))

@@ -62,18 +62,22 @@ API 仕様書（`/docs/api`、Scramble）は管理画面（admin.）の中に置
 
 ## ポストバック（成果通知）の決まりごと
 
-- 応答は **HTTP 200 と本文 `0` / `1` / `2` だけ**（空白・改行・HTML なし）。処理中の例外だけ 500（ASP がリトライする）。
-- 受信口は「URL の秘密の文字列 → 送信元 IP（`VerifyPostbackSource`。WAF では IP 制限しないので、これが唯一の IP 制限）→ hash → 案件情報との突き合わせ」の順に多重に確かめる。どれかを外さない。
+- 受け口は ASP ごと。秘密の文字列と IP 許可リストも受け口ごと（`config/poifo.php` の `postback.sources`、ルートで `VerifyPostbackSource::class.':adtrack'`）。ある ASP の IP から別の ASP の受け口に届かないようにする。
+- GF Rewards の応答は **HTTP 200 と本文 `0` / `1` / `2` だけ**（空白・改行・HTML なし）。AD.TRACK は 200（本文 `OK`）／必須項目の欠け・形式不正は 400。どちらも処理中の例外だけ 500（ASP がリトライする）。
+- 受信口は「URL の秘密の文字列 → 送信元 IP（`VerifyPostbackSource`。WAF では IP 制限しないので、これが唯一の IP 制限）→ hash（GF）／必須項目（AD.TRACK、署名がない）→ 案件情報との突き合わせ」の順に多重に確かめる。どれかを外さない。
 - 送信元 IP は `App\Support\ClientIp` で取る（CloudFront Function が付ける `x-poifo-viewer-ip`）。`$request->ip()`（X-Forwarded-For の先頭）は偽装できるので、制限や回数制限のキーに使わない。
-- `hash`（HMAC-SHA256）を必ず検証する。比較は `hash_equals`。
+- GF Rewards は `hash`（HMAC-SHA256）を必ず検証する。比較は `hash_equals`。
+- AD.TRACK（機能仕様 6.6）は署名がないので、`sad`（ポイフォの案件ID）の AD.TRACK 案件・`xad`（広告ID）・報酬額・1件の上限で突き合わせ、合わなければ保留。付与ポイントは `price` × 会員への率（`ManualCampaigns::pointsFor`、整数で計算）。
 - 会員・案件・成果地点が見つからない、またはポイント数が案件APIの値と合わない通知は保留（`conversions.hold_reason`）にし、ポイントを確定しない。保留は自動で解除しない。
 - 入口（`conversions.entry`）は通知の `media_session_1` で決める（`/go/{id}` は `list`、`/go/offerwall` は `ow` を付けて送る）。オファーウォール経由は率が違うので、案件APIの額を `POIFO_INCENTIVE_RATE_OFFERWALL` ÷ `POIFO_INCENTIVE_RATE_LIST` で直して比べる（定額は ±1P まで一致、定率は上限も同じ比）。取り込んでいない案件は入口に関係なく保留。値がない・知らない値は案件一覧として突き合わせる（安全側）。
 - 拒否・保留・処理失敗・大量受信は `AdminAlerter` で管理者にメールする（キューで送る。本文に秘密の値や口座番号を入れない）。
 - `cv_id` で重複を弾く。状態は「未承認 → 承認 / 否認」だけ。確定後の変更は受け付けず、前回と同じ応答を返す。確定後に違う状態（承認 ⇔ 否認）が届いたら台帳は変えずに `conversions.conflict_status` に記録し、管理者に知らせる（機能仕様 6.5）。
-- 受信の流れ（hash → 処理 → 受信ログ → 管理者メール）は `PostbackReceiver` にまとめてある。管理画面の「処理失敗」の再処理も同じ流れを通すので、受信の確認や通知を足すときはここに書く。
+- 成果と台帳への反映（重複・状態遷移・保留・紹介報酬・お知らせメール・保留の解除）は ASP 共通の `ConversionLedger`。ASP ごとの処理（`GfRewards\PostbackHandler`・`AdTrack\KickbackHandler`）は項目の読み取りと案件情報との突き合わせだけを持つ。
+- 受信の流れ（確認 → 処理 → 受信ログ → 管理者メール）は `PostbackReceiver`（GF）・`KickbackReceiver`（AD.TRACK）にまとめてある。管理画面の「処理失敗」の再処理も `postback_logs.provider` で選んで同じ流れを通すので、受信の確認や通知を足すときはここに書く。AD.TRACK は受信ログのパラメータに URL の末尾を `_kind` として残す。
 - 受信したリクエストは結果にかかわらず `postback_logs` に残す。
 - 10秒でタイムアウトされるので、重い処理（通知送信など）は同期で行わずキューに回す。
-- 会員への成果のお知らせメール（機能仕様 6.4）は `SendConversionNotice` ジョブだけで送る（コミット後にキュー）。二度送らないための `conversions.notified_status` はこのジョブだけが書く。成果の状態を変える処理（保留の解除など）を足したら、`PostbackHandler::queueNotice()` を通す。
+- 会員への成果のお知らせメール（機能仕様 6.4）は `SendConversionNotice` ジョブだけで送る（コミット後にキュー）。二度送らないための `conversions.notified_status` はこのジョブだけが書く。成果の状態を変える処理（保留の解除など）を足したら、`ConversionLedger::queueNotice()` を通す。
+- 管理画面で登録する案件（AD.TRACK・自社。機能仕様 4.9）は `ManualCampaigns`（1件ずつ）・`CampaignCsv`（CSV）だけで作る・変える。会員に見せるポイントは報酬額 × 会員への率で `max_points`・`conversion_actions` に入れ、表示設定（非表示・おすすめ・特集の印・並び順・紹介報酬）は変えない。ASP の会員への率は `config/poifo.php` の `providers`。
 
 ## 換金と管理画面の決まりごと
 
@@ -84,7 +88,7 @@ API 仕様書（`/docs/api`、Scramble）は管理画面（admin.）の中に置
 - 会員の更新系 API（特にお金・口座に関わるもの）には会員単位の回数制限（`AppServiceProvider::configureRateLimiting`）を付ける。
 - 会員の状態（有効・停止・退会）は `MemberService` だけで変える。停止・退会した会員のセッションは `EnsureMemberIsActive` が次の API 呼び出しで切る。
 - イベントの参加は `event_participants`（イベントと会員の組で1行）で判定し、状態は `EventParticipationService` だけで変える。上限人数はイベントの行を `lockForUpdate()` してから数える。参加ポイントは `point_transactions.event_participant_id`（unique）で1回だけ付与する。参加URL（`join_url`、Zoom・Google Meet）は参加した会員にだけ、開催当日（開始日の0時、`Event::joinUrlOpensAt()`）から返す。イベント画像は `EventImageStore` でフロントの S3 バケットの `media/` に置く（サーバのディスクに置かない）。
-- 友達紹介の報酬は `ReferralService` だけで付ける・状態を変える。紹介報酬の台帳の行（`referral` / `referral_initial`）は友達の成果の台帳の行と同じ状態にそろえ（`PostbackHandler` が成果を処理したトランザクションの中で `syncForConversion()` を呼ぶ）、確定・否認になったものは変えない。同じ成果からは `referral_rewards` の `conversion_id` + `type`（unique）で1回だけ。ランクと初回特典の数字は DB（`referral_ranks` / `referral_settings`、管理画面 A17）に持ち、config に書かない。紹介した友達の名前や使った案件を会員向け API に返さない。
+- 友達紹介の報酬は `ReferralService` だけで付ける・状態を変える。紹介報酬の台帳の行（`referral` / `referral_initial`）は友達の成果の台帳の行と同じ状態にそろえ（`ConversionLedger` が成果を処理したトランザクションの中で `syncForConversion()` を呼ぶ）、確定・否認になったものは変えない。同じ成果からは `referral_rewards` の `conversion_id` + `type`（unique）で1回だけ。ランクと初回特典の数字は DB（`referral_ranks` / `referral_settings`、管理画面 A17）に持ち、config に書かない。紹介した友達の名前や使った案件を会員向け API に返さない。
 - 会員のメールアドレス（連絡用。ログインには使わない）は `EmailVerificationService` だけで登録・確認・消去する。`users.email` には確認済みのアドレスだけを入れ、確認待ちは `email_verifications`（トークンは SHA-256 だけ保存）。メールアドレスが未登録（確認待ちもない）の会員は `/go/{id}` で初回登録（フロント `/welcome/`）へ移し、換金の申請には確認済みを必要にする（`WithdrawalService`）。確認前のアドレスに連絡を送らない。
 - ポイントの有効期限（最後に確定ポイントを獲得した日から180日、機能仕様 5.3）は `users.last_point_earned_at` で持ち、`PointTransaction` の `saved` イベント（`PointExpiry::recordEarned`）で進める。付与・確定する場所を足しても台帳の行を Eloquent で保存すれば延びるので、クエリビルダーの `update()` で確定にしない。失効は `points:expire`（毎日）で、台帳に `expiry` の行を足す。
 - 利用規約への同意は `users.terms_agreed_at` / `terms_version`。版（`config/poifo.php` の `terms_version`）を上げると全員が次のログインで S27 に戻る。案件に進めるかは `User::needsWelcome()`（メールアドレス未登録 または 規約に未同意）で判定する。

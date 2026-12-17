@@ -75,12 +75,15 @@ GF Rewards ─ https://api.<domain>/postback/<秘密の文字列>/gf-rewards（�
 
 上から順に確かめ、どこかで通らなければポイントを確定しない。
 
+受け口は ASP ごと。AD.TRACK（`/postback/<秘密の文字列>/adtrack/{auto|pending|approved|rejected}`、機能仕様 6.6）と、
+提携終了した GF Rewards（`/postback/<秘密の文字列>/gf-rewards`。IP 許可リストを空にして全て拒否）。
+
 1. WAF: 全体のレート制限とコアルールだけ（CloudFront の定額プラン Free ではパスごとの IP 制限ができないため、送信元 IP は 3 で確かめる）
-2. URL の秘密の文字列（`POIFO_POSTBACK_PATH_TOKEN`）。違えば 404。値はアプリの `.env` だけに置き、GF Rewards の管理画面に URL ごと登録する
-3. 送信元 IP（`POIFO_POSTBACK_ALLOWED_IPS`、CIDR 可）。IP は CloudFront Function が付ける `x-poifo-viewer-ip` から取る（`X-Forwarded-For` の先頭は偽装できるので使わない）。
+2. URL の秘密の文字列（`POIFO_POSTBACK_PATH_TOKEN`）。違えば 404。値はアプリの `.env` だけに置き、ASP に URL ごと伝える
+3. 送信元 IP（受け口ごと。`POIFO_ADTRACK_ALLOWED_IPS`・`POIFO_GF_REWARDS_ALLOWED_IPS`、CIDR 可）。IP は CloudFront Function が付ける `x-poifo-viewer-ip` から取る（`X-Forwarded-For` の先頭は偽装できるので使わない）。
    本番で許可リストが空なら全て拒否する
-4. `hash`（HMAC-SHA256）
-5. 案件APIで取得済みの情報との突き合わせ。会員・案件・成果地点が見つからない、定額案件でポイント数が違う、定率案件で上限を超える場合は
+4. GF Rewards は `hash`（HMAC-SHA256）。AD.TRACK は署名がないので、必須項目と形式（欠けたら 400）
+5. 案件情報との突き合わせ（AD.TRACK は `sad`＝ポイフォの案件ID・`xad`＝広告ID・報酬額・1件の上限。機能仕様 6.6）。会員・案件・成果地点が見つからない、定額案件でポイント数が違う、定率案件で上限を超える場合は
    **保留**（`conversions.hold_reason`）にして、承認の通知が来ても判定中のままにする（ASP には `0`）。一度保留にしたら自動では解除しない
 
 保留の確認と解除（管理画面ができるまではサーバでコマンドを使う）:
@@ -188,8 +191,10 @@ LINE を通さずに会員としてログインする。`POIFO_DEBUG_LOGIN_ENABL
 | `GF_REWARDS_API_KEY` / `GF_REWARDS_AD_CHANNEL_ID` | GF Rewards から受け取った値 |
 | `GF_OFFERWALL_CONTENT_ID` | オファーウォールのコンテンツID（GF Rewards が発行する「本番用」）。空のあいだはオファーウォールへの転送 `https://api.<domain>/go/offerwall` が 404 |
 | `POIFO_INCENTIVE_RATE_LIST` / `POIFO_INCENTIVE_RATE_OFFERWALL` | GF Rewards 側のインセンティブ率（%、既定 `60` / `80`）。オファーウォール経由の成果を案件APIの額と突き合わせる比に使う。GF 側を変えたら合わせる |
-| `POIFO_POSTBACK_PATH_TOKEN` | 成果通知の URL に入れる推測されにくい文字列（例: `openssl rand -hex 24` の出力）。GF Rewards には `https://api.<domain>/postback/<この値>/gf-rewards` を登録 |
-| `POIFO_POSTBACK_ALLOWED_IPS` | GF Rewards の送信元 IP（カンマ区切り。値は ASP 資料を参照し、リポジトリには書かない） |
+| `POIFO_POSTBACK_PATH_TOKEN` | 成果通知の URL に入れる推測されにくい文字列（例: `openssl rand -hex 24` の出力）。AD.TRACK には `https://api.<domain>/postback/<この値>/adtrack/auto` など4本を伝える（機能仕様 6.6） |
+| `POIFO_ADTRACK_ALLOWED_IPS` | AD.TRACK の送信元 IP（カンマ区切り。値は ASP 資料を参照し、リポジトリには書かない） |
+| `POIFO_GF_REWARDS_ALLOWED_IPS` | GF Rewards の送信元 IP。提携終了のため空（本番では全て拒否）。以前の `POIFO_POSTBACK_ALLOWED_IPS` は使わない |
+| `POIFO_ADTRACK_INCENTIVE_RATE` / `POIFO_ADTRACK_MAX_POINTS` | AD.TRACK の会員への率（%、既定 `60`）と1件の付与の上限（既定 `10000`）。率を変えたら `php artisan campaigns:recalculate-points` |
 | `POIFO_CLIENT_IP_HEADER` / `POIFO_CLIENT_IP_FALLBACK` | `x-poifo-viewer-ip` / `false` |
 | `POIFO_ALERT_EMAILS` | 異常を知らせる管理者のメールアドレス（カンマ区切り） |
 | `MAIL_MAILER` / `MAIL_HOST` / `MAIL_PORT` | `smtp` / `email-smtp.ap-northeast-1.amazonaws.com` / `587`（Amazon SES 東京。Lightsail は 25番が塞がっているので使わない） |
@@ -233,8 +238,8 @@ main に `backend/` の変更が入ると、ワークフロー「デプロイ（
 `/var/www/poifo/current`（最新リリースへのリンク）、`.env` と `storage` は `/var/www/poifo/shared/`。
 詳しくは [../docs/deploy/README.md](../docs/deploy/README.md)。
 
-初回の本番公開時は、GF Rewards の管理画面に成果通知の URL `https://api.<domain>/postback/<POIFO_POSTBACK_PATH_TOKEN>/gf-rewards` を登録する
-（`POIFO_POSTBACK_PATH_TOKEN` を変えたときも登録し直す）。
+AD.TRACK のキックバック URL（`https://api.<domain>/postback/<POIFO_POSTBACK_PATH_TOKEN>/adtrack/{auto|pending|approved|rejected}` の4本）はセレスに伝えて登録してもらう
+（`POIFO_POSTBACK_PATH_TOKEN` を変えたときも伝え直す）。
 
 ## まだやっていないこと
 
