@@ -241,6 +241,13 @@ class DigitalGiftExchangeTest extends TestCase
         // 同じ理由のやり直しでは、管理者にもう一度送らない
         app(GiftIssuer::class)->issue($request->id);
         Mail::assertQueued(AdminAlert::class, 1);
+
+        // 管理画面の一覧に、発行できていない理由と日時が出る（gift_error_at を日時として扱う）
+        $this->actingAs(Admin::factory()->create(), 'admin')->asAdminHost()
+            ->get('/withdrawals?month='.$after->created_at->format('Y-m'))
+            ->assertOk()
+            ->assertSee('発行できていません')
+            ->assertSee($after->fresh()->gift_error_at->format('n/j H:i'));
     }
 
     public function test_gift_requests_cannot_be_marked_paid_by_hand(): void
