@@ -190,6 +190,38 @@ else
   rm -f /etc/cron.d/poifo-db-backup
 fi
 
+# ログを CloudWatch Logs に送る（log-agent.env がある台だけ。ロググループは terraform/app/logs.tf）
+if [[ -f $CONF_DIR/log-agent.env ]]; then
+  log "ログの送信（Fluent Bit → CloudWatch Logs）"
+  chmod 600 "$CONF_DIR/log-agent.env"
+  grep -q '^AWS_ACCESS_KEY_ID=.\+' "$CONF_DIR/log-agent.env" || die "$CONF_DIR/log-agent.env に poifo-log-agent のアクセスキーを入れてください"
+  if [[ ! -f /etc/apt/sources.list.d/fluent-bit.list ]]; then
+    curl -sSfL https://packages.fluentbit.io/fluentbit.key | gpg --dearmor --yes -o /usr/share/keyrings/fluentbit-keyring.gpg
+    echo "deb [signed-by=/usr/share/keyrings/fluentbit-keyring.gpg] https://packages.fluentbit.io/ubuntu/${VERSION_CODENAME} ${VERSION_CODENAME} main" > /etc/apt/sources.list.d/fluent-bit.list
+    apt-get update -q
+  fi
+  apt-get install -y -q fluent-bit
+  install -d -m 700 /var/lib/fluent-bit
+  install -m 644 "$HERE/fluent-bit/poifo.yaml" /etc/fluent-bit/poifo.yaml
+  install -d /etc/systemd/system/fluent-bit.service.d
+  install -m 644 "$HERE/fluent-bit/fluent-bit.service.d.conf" /etc/systemd/system/fluent-bit.service.d/poifo.conf
+  # ログストリーム名 = 台の名前（deploy agent と同じ SERVER_NAME。空ならホスト名）
+  server_name=$(sed -n 's/^SERVER_NAME=//p' "$CONF_DIR/deploy-agent.env" | tail -n 1)
+  server_name=${server_name:-$(hostname)}
+  printf '[Service]\nEnvironment=POIFO_SERVER_NAME=%s\n' "$server_name" > /etc/systemd/system/fluent-bit.service.d/server-name.conf
+  systemctl daemon-reload
+  systemctl enable -q fluent-bit
+  systemctl restart fluent-bit
+  sleep 3
+  systemctl is-active -q fluent-bit || die "Fluent Bit が起動しませんでした（journalctl -u fluent-bit -n 50 で確認）"
+  echo "ログの送信: CloudWatch Logs の /poifo/* に、ログストリーム ${server_name} で送ります"
+else
+  if systemctl list-unit-files fluent-bit.service >/dev/null 2>&1; then
+    systemctl disable -q --now fluent-bit 2>/dev/null || true
+  fi
+  echo "ログの送信: しません（$CONF_DIR/log-agent.env がない）"
+fi
+
 log "完了"
 if [[ -n "$ORIGIN_HOST" && -f "/etc/letsencrypt/live/${ORIGIN_HOST}/fullchain.pem" ]]; then echo "nginx: HTTP(80) / HTTPS(443, ${ORIGIN_HOST})"; else echo "nginx: HTTP(80)"; fi
 echo "確認: curl -s -o /dev/null -w '%{http_code}\n' http://localhost/up   # デプロイ後は 200"

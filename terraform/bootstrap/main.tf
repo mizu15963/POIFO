@@ -227,6 +227,18 @@ data "aws_iam_policy_document" "apply" {
     resources = ["*"]
   }
 
+  # CloudWatch Logs: サーバのログ用のロググループ（/<project>/* のみ）
+  statement {
+    sid       = "ProjectLogGroups"
+    actions   = ["logs:*"]
+    resources = ["arn:aws:logs:${var.region}:${local.account_id}:log-group:/${var.project}/*"]
+  }
+  statement {
+    sid       = "LogGroupsDescribe"
+    actions   = ["logs:DescribeLogGroups", "logs:ListTagsForResource"]
+    resources = ["*"]
+  }
+
   # IAM: DB バックアップを S3 に送るための IAM ユーザー（<project>-* のみ）。
   # アクセスキーは Terraform では作らない（state に残るため）。コンソールで発行してサーバに置く
   statement {
