@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\NewsController;
 use App\Http\Controllers\Api\ReferralController;
 use App\Http\Controllers\Api\WithdrawalController;
 use App\Http\Middleware\EnsureMemberIsActive;
+use App\Http\Middleware\RecordMemberActivity;
 use Illuminate\Support\Facades\Route;
 
 // 会員向け API（https://api.<domain>/v1/...）。フロントは fetch(..., { credentials: 'include' }) で呼ぶ
@@ -35,7 +36,8 @@ Route::prefix('v1')->middleware('throttle:member-api')->group(function () {
     // メールアドレスの確認リンク（メールアプリで開かれるので、ログインなしで受ける。総当たりを抑えるため IP 単位で絞る）
     Route::post('/email/verify', [EmailController::class, 'verify'])->middleware('throttle:email-verify');
 
-    Route::middleware(['auth:sanctum', EnsureMemberIsActive::class])->group(function () {
+    // RecordMemberActivity: サイトを使った日を記録（KPI の利用者数。機能仕様 9.3）
+    Route::middleware(['auth:sanctum', EnsureMemberIsActive::class, RecordMemberActivity::class])->group(function () {
         Route::get('/me', [MeController::class, 'show']);
         Route::get('/me/points', [MeController::class, 'pointHistory']);
         // 案件の利用履歴（マイページの通帳のタブ。docs/specs/functional-spec.md 3.3）

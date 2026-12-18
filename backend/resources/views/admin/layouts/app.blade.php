@@ -57,6 +57,7 @@
     <div class="inner">
         <nav>
             <a class="brand" href="{{ route('admin.home') }}">POIFO 管理画面</a>
+            <a href="{{ route('admin.kpi.index') }}">KPI</a>
             <a href="{{ route('admin.withdrawals.index') }}">換金申請</a>
             <a href="{{ route('admin.members.index') }}">会員</a>
             <a href="{{ route('admin.campaigns.index') }}">案件</a>

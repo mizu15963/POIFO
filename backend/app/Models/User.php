@@ -46,6 +46,7 @@ class User extends Authenticatable
     {
         return [
             'last_login_at' => 'datetime',
+            'last_active_on' => 'date',
             'news_seen_at' => 'datetime',
             'suspended_at' => 'datetime',
             'withdrawn_at' => 'datetime',
