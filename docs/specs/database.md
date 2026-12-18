@@ -27,6 +27,7 @@
 | 14 | `news` | お知らせ | 11.1 |
 | 15 | `campaign_tags` | 案件の特集の印 | 4.3 |
 | 16 | `campaign_category_settings` | カテゴリの表示設定（メニューのボタンの表示名・並び・出すか） | 4.7 |
+| 17 | `user_active_days` | 会員がサイトを使った日（KPI の利用者数） | 9.3 |
 | — | `sessions` `cache` `cache_locks` `jobs` `job_batches` `failed_jobs` | Laravel の仕組み用（セッション・キャッシュ・ロック・キュー）。API サーバを増やせるよう、すべて DB に置く | — |
 
 ## 2. テーブルのつながり
@@ -87,6 +88,7 @@ erDiagram
 | `terms_version` | VARCHAR(16) | ○ | | 同意した規約の版（例 `1.0`。いまの版は `config/poifo.php` の `terms_version`） |
 | `last_point_earned_at` | TIMESTAMP | ○ | | 最後に確定ポイントを獲得した日時。有効期限（＋180日）の計算に使う（機能仕様 5.3）。台帳の行が確定したときに `PointTransaction` のイベントで進める |
 | `last_login_at` | TIMESTAMP | ○ | | 最終ログイン |
+| `last_active_on` | DATE | ○ | | 最後にサイトを使った日（日本時間）。`user_active_days` に1日1回だけ書くための目印（機能仕様 9.3、2026-12-18） |
 | `news_seen_at` | TIMESTAMP | ○ | | 最後にお知らせ一覧を開いた日時。未読の数はこれより後に公開されたお知らせの件数（空なら登録日時から数える） |
 | `suspended_at` | TIMESTAMP | ○ | | 停止した日時 |
 | `suspended_reason` | VARCHAR(255) | ○ | | 停止の理由（会員には見せない） |
@@ -456,6 +458,17 @@ GF Rewards の案件連携 API から15分ごとに取り込む。運営の表�
 | `created_at` | TIMESTAMP | | | 送った日時（再送の回数制限は共有キャッシュの回数制限で数える） |
 
 インデックス: `token_hash`（一意）、`user_id`
+
+### 4.19 `user_active_days`（会員がサイトを使った日）
+
+機能仕様 9.3。KPI の利用者数（日・月）を数えるため、ログインした状態で会員向け API を呼んだ日を1日1行で残す（`RecordMemberActivity`）。ログインは Cookie で長く続くので、`last_login_at` だけでは数えられない。2026-12-18 から記録するので、それより前の日は0になる。`created_at` / `updated_at` はない。
+
+| カラム | 型 | NULL | 既定 | 説明 |
+|---|---|---|---|---|
+| `active_on` | DATE | | | 使った日（日本時間） |
+| `user_id` | BIGINT UNSIGNED | | | 会員（→ `users`） |
+
+インデックス: `active_on` + `user_id`（主キー）、`user_id`
 
 ## 5. 気づいた点
 

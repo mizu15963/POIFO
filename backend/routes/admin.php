@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\CampaignCategoryController;
 use App\Http\Controllers\Admin\CampaignController;
 use App\Http\Controllers\Admin\EventController;
 use App\Http\Controllers\Admin\HomeController;
+use App\Http\Controllers\Admin\KpiController;
 use App\Http\Controllers\Admin\MemberController;
 use App\Http\Controllers\Admin\NewsController;
 use App\Http\Controllers\Admin\PostbackController;
@@ -30,6 +31,10 @@ Route::name('admin.')->group(function () {
     Route::middleware('auth:admin')->group(function () {
         Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
         Route::get('/', HomeController::class)->name('home');
+
+        // KPI（会員・案件・成果・換金の数を日別・月別に。機能仕様 9.3）
+        Route::get('/kpi', [KpiController::class, 'index'])->name('kpi.index');
+        Route::get('/kpi/export', [KpiController::class, 'export'])->name('kpi.export');
 
         // 換金申請（月末に確認 → CSV を出して銀行で振り込む → 振込済みにする）
         Route::get('/withdrawals', [WithdrawalController::class, 'index'])->name('withdrawals.index');
