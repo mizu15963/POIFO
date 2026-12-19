@@ -320,7 +320,7 @@ const MENU_ROWS = [
   import { escapeHtml } from '../lib/format';
   import { setPointCardSide, setPointCardValue } from '../lib/point-card';
   import { FEW_CAMPAIGNS, PRE_OPEN } from '../lib/config';
-  import { campaignRow, emptyState, eventCard } from '../lib/render';
+  import { campaignRow, campaignTile, emptyState, eventCard } from '../lib/render';
   import { whenMe } from '../lib/session';
 
   // ログイン中: 保有ポイントの帯と、重要なお知らせ（公開中の新しい1件）
@@ -372,6 +372,8 @@ const MENU_ROWS = [
   //   - ゼロなら「順次追加中」の案内にし、ボタンも隠す
   //   - 掲載中が FEW_CAMPAIGNS 件未満なら、未ログインの案件メニュー（5行の画像）を隠す
   const campaigns = document.getElementById('top-campaigns')!;
+  // ログイン中のおすすめ案件は3列のタイルなので、2行ぴったりの6件
+  const MEMBER_TILES = 6;
   const allButton = document.getElementById('top-campaigns-all')!;
   const menuSection = document.getElementById('campaign-menu-section')!;
   const emptyCampaignsText = PRE_OPEN
@@ -380,9 +382,9 @@ const MENU_ROWS = [
   whenMe().then(async (me) => {
     try {
       const sources = me
-        ? [() => fetchCampaigns({ featured: true, perPage: 5 })]
+        ? [() => fetchCampaigns({ featured: true, perPage: MEMBER_TILES })]
         : [() => fetchCampaigns({ tag: 'beginner', perPage: 5 }), () => fetchCampaigns({ featured: true, perPage: 5 })];
-      const latest = () => fetchCampaigns({ perPage: 5 });
+      const latest = () => fetchCampaigns({ perPage: me ? MEMBER_TILES : 5 });
       sources.push(latest);
       // カテゴリの表示名（管理画面 A18）。読めなくても一覧は出す
       const labelsPromise = fetchCampaignCategories().catch(() => []);
@@ -411,7 +413,13 @@ const MENU_ROWS = [
       }
       if (usedLatest) document.getElementById('top-campaigns-title')!.textContent = '掲載中の案件';
       if (usedLatest && lastPage <= 1) allButton.hidden = true;
-      campaigns.innerHTML = items.map((c) => campaignRow(c, (name) => labels.get(name) || name)).join('');
+      if (me) {
+        // ログイン中は3列のタイルで並べる（2026-12-20 先方要望）。未ログインは縦の行のまま
+        campaigns.className = 'campaign-tiles';
+        campaigns.innerHTML = items.map((c) => campaignTile(c)).join('');
+      } else {
+        campaigns.innerHTML = items.map((c) => campaignRow(c, (name) => labels.get(name) || name)).join('');
+      }
     } catch {
       campaigns.innerHTML = emptyState('案件を読み込めませんでした。時間をおいて再度お試しください。', undefined, 'li');
     }

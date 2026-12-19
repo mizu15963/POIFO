@@ -26,6 +26,8 @@ class CampaignController extends Controller
      *
      * トップの案件メニュー（機能仕様 4.2）から: featured=1 でおすすめだけ、tag= で特集の印が付いた案件だけ、
      * sort=points でポイントの多い順（高還元。ポイントが決まっていない定率の案件は最後）。
+     *
+     * user_platforms は対応端末（ios / android / pc）、actions は成果地点（name・points（定率は null）・approve_days）。案件一覧の「詳しく表示」で使う。
      */
     public function index(Request $request): JsonResponse
     {
@@ -95,7 +97,8 @@ class CampaignController extends Controller
         abort_unless(Campaign::listed()->whereKey($campaign->id)->exists(), 404);
         $favoriteIds = self::favoriteIdsOf(self::member($request), [$campaign->id]);
 
-        return response()->json(['data' => self::summary($campaign) + [
+        // actions は一覧より詳しく（説明付き）返すので、summary の actions を上書きする
+        return response()->json(['data' => array_merge(self::summary($campaign), [
             'is_favorite' => isset($favoriteIds[$campaign->id]),
             'description' => $campaign->description,
             'conversion_condition' => $campaign->conversion_condition,
@@ -105,7 +108,7 @@ class CampaignController extends Controller
                 'points' => isset($a['incentive']['amount']) ? (int) floor($a['incentive']['amount']) : null,
                 'approve_days' => $a['approve_conversion_limit_days'] ?? null,
             ])->values(),
-        ]]);
+        ])]);
     }
 
     /**
@@ -219,6 +222,13 @@ class CampaignController extends Controller
             'points_is_max' => self::pointsIsMax($actions),
             'is_featured' => $c->is_featured,
             'ends_at' => $c->ends_at?->toIso8601String(),
+            // 案件一覧の「詳しく表示」で出す（2026-12-20）。対応端末（ios / android / pc）と、成果地点の名前・ポイント・判定までの日数
+            'user_platforms' => array_values($c->user_platforms ?? []),
+            'actions' => collect($actions)->map(fn (array $a) => [
+                'name' => $a['name'] ?? null,
+                'points' => isset($a['incentive']['amount']) ? (int) floor($a['incentive']['amount']) : null,
+                'approve_days' => $a['approve_conversion_limit_days'] ?? null,
+            ])->values()->all(),
         ];
     }
 
