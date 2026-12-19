@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Campaign;
+use App\Models\CampaignCategory;
 use App\Models\User;
 use App\Models\WithdrawalRequest;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -43,7 +44,7 @@ class MemberLeaveTest extends TestCase
     public function test_categories_of_listed_campaigns(): void
     {
         foreach ([['アプリ', 'started'], ['アプリ', 'started'], ['買い物', 'started'], ['旅行', 'paused']] as $i => [$category, $status]) {
-            Campaign::create(['external_id' => "c{$i}", 'name' => "案件{$i}", 'click_url' => 'https://example.com', 'category' => $category, 'external_status' => $status]);
+            Campaign::create(['external_id' => "c{$i}", 'name' => "案件{$i}", 'click_url' => 'https://example.com', 'category_id' => CampaignCategory::firstOrCreate(['name' => $category])->id, 'external_status' => $status]);
         }
 
         $this->asApiHost()->getJson('/v1/campaign-categories')->assertOk()

@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Campaign;
-use App\Models\CampaignCategorySetting;
+use App\Models\CampaignCategory;
 use App\Models\CampaignClick;
 use App\Models\Conversion;
 use App\Models\Favorite;
@@ -37,7 +37,7 @@ class CampaignController extends Controller
             'sort' => ['nullable', 'string', Rule::in(['points'])],
         ]);
 
-        $query = Campaign::listed();
+        $query = Campaign::listed()->with('campaignCategory');
         if ($request->query('sort') === 'points') {
             // MySQL・SQLite とも NULL は昇順で先に来るので、NULL かどうかで先に並べて定率を最後にする
             $query->orderByRaw('max_points IS NULL')->orderByDesc('max_points');
@@ -53,7 +53,8 @@ class CampaignController extends Controller
         }
 
         if ($category = $request->query('category')) {
-            $query->where('category', $category);
+            // カテゴリの名前で絞る（機能仕様 4.7）。ない名前なら0件
+            $query->whereIn('category_id', CampaignCategory::where('name', (string) $category)->select('id'));
         }
 
         $page = $query->paginate(min((int) $request->query('per_page', 20), 50));
@@ -66,23 +67,23 @@ class CampaignController extends Controller
     }
 
     /**
-     * 掲載中の案件があるカテゴリの一覧。name は ASP のカテゴリ名（案件一覧の category= に渡す値）、label はメニューのボタンに出す表示名、in_menu はメニューに出すか（機能仕様 4.7）。
-     * 並びは管理画面の並び順（決めたものが先、小さい順）→ 件数の多い順 → 名前順。
+     * 掲載中の案件があるカテゴリの一覧。name はカテゴリの名前（案件一覧の category= に渡す値）、label はメニューのボタンに出す表示名、in_menu はメニューに出すか（機能仕様 4.7）。
+     * 並びは管理画面の並び順（決めたものが先、小さい順）→ 件数の多い順 → 名前順。カテゴリのない（未分類の）案件は数えない。
      */
     public function categories(): JsonResponse
     {
-        $rows = Campaign::listed()->whereNotNull('category')->where('category', '!=', '')
-            ->selectRaw('category, COUNT(*) as count')->groupBy('category')
-            ->get();
-        $settings = CampaignCategorySetting::whereIn('category', $rows->pluck('category'))->get()->keyBy('category');
-        $order = fn ($r) => [$settings->get($r->category)?->sort_order === null, $settings->get($r->category)?->sort_order, -$r->count, $r->category];
+        $counts = Campaign::listed()->whereNotNull('category_id')
+            ->selectRaw('category_id, COUNT(*) as count')->groupBy('category_id')
+            ->pluck('count', 'category_id');
+        $categories = CampaignCategory::whereIn('id', $counts->keys())->get();
+        $order = fn (CampaignCategory $c) => [$c->sort_order === null, $c->sort_order, -(int) $counts[$c->id], $c->name];
 
-        $data = $rows->sort(fn ($a, $b) => $order($a) <=> $order($b))->values()
-            ->map(fn ($r) => [
-                'name' => (string) $r->category,
-                'label' => (string) ($settings->get($r->category)?->label ?: $r->category),
-                'count' => (int) $r->count,
-                'in_menu' => (bool) ($settings->get($r->category)?->in_menu ?? true),
+        $data = $categories->sort(fn ($a, $b) => $order($a) <=> $order($b))->values()
+            ->map(fn (CampaignCategory $c) => [
+                'name' => $c->name,
+                'label' => $c->displayLabel(),
+                'count' => (int) $counts[$c->id],
+                'in_menu' => $c->in_menu,
             ]);
 
         return response()->json(['data' => $data]);
@@ -235,7 +236,8 @@ class CampaignController extends Controller
         return [
             'id' => $c->id,
             'name' => $c->name,
-            'category' => $c->category,
+            // ポイフォのカテゴリの名前（未分類は null。機能仕様 4.7）
+            'category' => $c->campaignCategory?->name,
             'platform' => $c->platform,
             'icon_url' => $c->icon_url,
             'points' => $c->max_points,

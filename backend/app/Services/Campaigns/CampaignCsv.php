@@ -133,7 +133,7 @@ class CampaignCsv
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF"); // Excel で文字化けしないように
             fputcsv($out, array_keys(self::COLUMNS), escape: '');
-            Campaign::query()->whereIn('provider', array_keys(ManualCampaigns::providers()))->orderBy('id')
+            Campaign::query()->with('campaignCategory')->whereIn('provider', array_keys(ManualCampaigns::providers()))->orderBy('id')
                 ->each(function (Campaign $c) use ($out) {
                     $d = ManualCampaigns::dataOf($c);
                     fputcsv($out, [

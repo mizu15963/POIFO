@@ -25,7 +25,7 @@ class FavoriteController extends Controller
     public function index(Request $request): JsonResponse
     {
         $user = $request->user();
-        $page = Favorite::query()->where('user_id', $user->id)->with('campaign')
+        $page = Favorite::query()->where('user_id', $user->id)->with('campaign.campaignCategory')
             ->latest('created_at')->latest('id')->paginate(20);
         $listedIds = Campaign::listed()->whereIn('id', collect($page->items())->pluck('campaign_id'))->pluck('id')->flip();
 

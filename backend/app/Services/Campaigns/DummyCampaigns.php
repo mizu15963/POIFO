@@ -3,6 +3,7 @@
 namespace App\Services\Campaigns;
 
 use App\Models\Campaign;
+use App\Models\CampaignCategory;
 use App\Models\CampaignClick;
 use App\Models\CampaignTag;
 use App\Models\Favorite;
@@ -59,7 +60,8 @@ class DummyCampaigns
                     'name' => '【ダミー】'.$d['name'],
                     'description' => $d['description'],
                     'conversion_condition' => $d['condition'],
-                    'category' => $d['category'],
+                    // ダミーは手入力の案件と同じく、ポイフォのカテゴリに直接つなぐ（機能仕様 4.7）
+                    'category_id' => CampaignCategory::firstOrCreate(['name' => $d['category']])->id,
                     'platform' => $d['platform'],
                     'user_platforms' => $d['user_platforms'],
                     'icon_url' => config('poifo.front_url').'/images/mascot/'.$d['icon'].'.webp',

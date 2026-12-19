@@ -57,6 +57,9 @@ class ManualCampaignTest extends TestCase
         $this->assertSame('1500.00', (string) $c->reward_amount);
         $this->assertSame(900, $c->max_points);
         $this->assertSame('started', $c->external_status);
+        // カテゴリは外部キーでつなぎ、ASP のカテゴリ名の列は使わない（機能仕様 4.7）
+        $this->assertSame('無料会員登録', $c->campaignCategory->name);
+        $this->assertNull($c->category);
         $this->assertSame(900, $c->conversion_actions[0]['incentive']['amount']);
         $this->assertFalse($c->is_hidden);
         $this->assertDatabaseHas('admin_audit_logs', ['action' => 'campaign.create', 'target_id' => $c->id]);
@@ -67,6 +70,7 @@ class ManualCampaignTest extends TestCase
             ->assertJsonPath('data.points', 900)
             ->assertJsonPath('data.points_is_max', false)
             ->assertJsonPath('data.points_rate', null)
+            ->assertJsonPath('data.category', '無料会員登録')
             ->assertJsonMissingPath('data.reward_amount');
     }
 

@@ -60,7 +60,7 @@
             <tr>
                 <td>{{ $c->id }}<div class="muted">{{ $c->external_id }}</div></td>
                 <td>{{ $providers[$c->provider] ?? $c->provider }}</td>
-                <td>{{ $c->name }}<div class="muted">{{ $c->category }} {{ $c->platform }}</div>@if (\App\Services\Campaigns\ManualCampaigns::isManual($c->provider))<a href="{{ route('admin.campaigns.edit', $c) }}">編集</a>@endif</td>
+                <td>{{ $c->name }}<div class="muted">{{ $c->campaignCategory?->name ?? '未分類' }}@if ($c->category && $c->category !== $c->campaignCategory?->name)（ASP: {{ $c->category }}）@endif {{ $c->platform }}</div>@if (\App\Services\Campaigns\ManualCampaigns::isManual($c->provider))<a href="{{ route('admin.campaigns.edit', $c) }}">編集</a>@endif</td>
                 <td>@if (isset($listedIds[$c->id]))<span class="badge badge-paid">掲載中</span>@else<span class="badge">非掲載</span>@endif</td>
                 <td>@if (\App\Services\Campaigns\ManualCampaigns::isManual($c->provider)){{ \App\Services\Campaigns\ManualCampaigns::STATUSES[$c->external_status] ?? $c->external_status }}<div class="muted">更新 {{ $c->updated_at?->format('n/j H:i') }}</div>@else{{ $c->external_status ?? '-' }}<div class="muted">取込 {{ $c->synced_at?->format('n/j H:i') }}</div>@endif</td>
                 <td class="muted">{{ $c->starts_at?->format('Y/n/j') ?? '-' }} 〜 {{ $c->ends_at?->format('Y/n/j') ?? '' }}</td>

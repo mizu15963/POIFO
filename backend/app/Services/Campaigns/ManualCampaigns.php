@@ -3,7 +3,7 @@
 namespace App\Services\Campaigns;
 
 use App\Models\Campaign;
-use App\Models\CampaignCategorySetting;
+use App\Models\CampaignCategory;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -90,12 +90,10 @@ class ManualCampaigns
         return intdiv($member, 10) / 10;
     }
 
-    /** 今あるカテゴリ名（カテゴリの表示 A18 にある名前と、案件に入っている名前） */
+    /** ポイフォのカテゴリの名前（A18、機能仕様 4.7） */
     public static function categories(): array
     {
-        return collect(CampaignCategorySetting::query()->pluck('category'))
-            ->merge(Campaign::query()->whereNotNull('category')->distinct()->pluck('category'))
-            ->filter()->unique()->sort()->values()->all();
+        return CampaignCategory::query()->orderBy('name')->pluck('name')->all();
     }
 
     /**
@@ -155,7 +153,7 @@ class ManualCampaigns
         $provider = is_string($input['provider'] ?? null) ? $input['provider'] : null;
         $validator = Validator::make($input, self::rules($campaign, $provider), [
             'reward.regex' => '報酬額は数字で入れてください（小数は2桁まで、カンマなし）。',
-            'category.in' => 'カテゴリは今あるカテゴリ名から選んでください。',
+            'category.in' => 'カテゴリは「カテゴリ」の画面にある名前から選んでください。',
             'incentive_rate.regex' => '会員への率は数字（%、小数は2桁まで）で入れてください。空なら ASP 共通の率です。',
         ], self::attributeNames());
         $validator->after(function ($v) use ($input) {
@@ -196,7 +194,9 @@ class ManualCampaigns
             'name' => $data['name'],
             'description' => $data['description'] ?? null,
             'conversion_condition' => $data['conversion_condition'] ?? null,
-            'category' => $data['category'],
+            // ポイフォのカテゴリに直接つなぐ。category（ASP のカテゴリ名）は案件一覧 API の ASP だけが使う（機能仕様 4.7）
+            'category_id' => CampaignCategory::where('name', $data['category'])->value('id'),
+            'category' => null,
             'platform' => $data['platform'] ?? null,
             'user_platforms' => ($data['platform'] ?? null) ? [$data['platform']] : [],
             'icon_url' => $data['icon_url'] ?? null,
@@ -231,7 +231,7 @@ class ManualCampaigns
     public function recalculateAll(): int
     {
         $count = 0;
-        Campaign::query()->whereIn('provider', array_keys(self::providers()))->orderBy('id')
+        Campaign::query()->with('campaignCategory')->whereIn('provider', array_keys(self::providers()))->orderBy('id')
             ->each(function (Campaign $c) use (&$count) {
                 $columns = self::columns(self::dataOf($c));
                 $c->forceFill(['max_points' => $columns['max_points'], 'conversion_actions' => $columns['conversion_actions']])->save();
@@ -253,7 +253,7 @@ class ManualCampaigns
             'name' => $c->name,
             'description' => $c->description,
             'conversion_condition' => $c->conversion_condition,
-            'category' => $c->category,
+            'category' => $c->campaignCategory?->name,
             'platform' => $c->platform,
             'icon_url' => $c->icon_url,
             'revenue_type' => $c->revenue_type ?? 'fixed_amount',
