@@ -26,6 +26,8 @@ class CampaignController extends Controller
      *
      * トップの案件メニュー（機能仕様 4.2）から: featured=1 でおすすめだけ、tag= で特集の印が付いた案件だけ、
      * sort=points でポイントの多い順（高還元。ポイントが決まっていない定率の案件は最後）。
+     *
+     * user_platforms は対応端末（ios / android / pc）、actions は成果地点（name・points（定率は null）・approve_days）。案件一覧の「詳しく表示」で使う。
      */
     public function index(Request $request): JsonResponse
     {
