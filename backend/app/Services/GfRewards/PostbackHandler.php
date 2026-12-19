@@ -2,31 +2,27 @@
 
 namespace App\Services\GfRewards;
 
-use App\Jobs\SendConversionNotice;
 use App\Models\Campaign;
 use App\Models\Conversion;
-use App\Models\PointTransaction;
 use App\Models\User;
-use App\Services\Referrals\ReferralService;
+use App\Services\Conversions\CampaignMatcher;
+use App\Services\Conversions\ConversionLedger;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Facades\DB;
 
 /**
- * GF Rewards の成果通知（ポストバック）を処理する。
+ * GF Rewards の成果通知（ポストバック）を処理する。2026-12-04 に提携終了（受け口の IP 許可リストは空で全て拒否）。
  *
  * - hash（HMAC-SHA256）を検証する
- * - cv_id で重複・状態遷移を管理する（未承認 → 承認／否認。確定後の変更は受け付けない）
- *   確定後に違う状態（承認 ⇔ 否認）の通知が来たら、台帳は変えずに conversions.conflict_status に記録して管理者が確かめる
- * - 未承認は「判定中」、承認で「確定」、否認で「否認」としてポイント台帳に反映する
+ * - 重複・状態遷移・台帳への反映・紹介報酬・お知らせメールは ConversionLedger（ASP 共通）
  * - 会員・案件・成果地点が見つからない、またはポイント数が案件APIで取得済みの値と合わない通知は
  *   「保留」にしてポイントを確定しない（判定中のまま。管理者が確認して扱いを決める）
  * - オファーウォール経由（media_session_1=ow）の成果は率が違うので、案件APIの額を率の比で直してから比べる
  *
  * 応答コード（ASP に返す本文）: 0 = ポイント未付与 / 1 = ポイント付与 / 2 = 未付与（退会ユーザー）
  */
-class PostbackHandler
+class PostbackHandler implements CampaignMatcher
 {
-    public function __construct(private ReferralService $referrals) {}
+    public function __construct(private ConversionLedger $ledger) {}
 
     public const RESPONSE_NOT_GRANTED = 0;
 
@@ -65,7 +61,8 @@ class PostbackHandler
     }
 
     /**
-     * ハッシュ検証済みのパラメータを処理する。
+     * ハッシュ検証済みのパラメータを処理する。成果と台帳への反映は ConversionLedger（ASP 共通）が行い、
+     * ここでは GF Rewards の項目の読み取り・案件情報との突き合わせ・応答コードを決める。
      *
      * @return array{result: string, response: int, hold_reason?: string, current_status?: string, conflict_status?: string}
      */
@@ -81,218 +78,39 @@ class PostbackHandler
         $user = User::firstWhere('uid', (string) $params['user_id']);
         $points = max(0, (int) floor((float) ($params['incentive_amount'] ?? 0)));
 
-        return DB::transaction(function () use ($params, $cvId, $newStatus, $user, $points) {
-            $conversion = Conversion::query()
-                ->where('provider', 'gf_rewards')
-                ->where('cv_id', $cvId)
-                ->lockForUpdate()
-                ->first();
-
-            if ($conversion && $conversion->status !== Conversion::STATUS_PENDING) {
-                $response = $this->responseFor($conversion->status, $conversion->user, $conversion->isHeld());
-
-                if ($newStatus !== Conversion::STATUS_PENDING && $newStatus !== $conversion->status) {
-                    // 承認で確定した成果に否認（取り消し）が来た、またはその逆。台帳は変えずに記録し、管理者が確かめる。
-                    // 未承認の通知は、遅れて届いたリトライとみなして記録しない
-                    if ($conversion->conflict_status !== $newStatus) {
-                        $conversion->forceFill(['conflict_status' => $newStatus, 'conflict_at' => now()])->save();
-                    }
-
-                    return [
-                        'result' => 'status_conflict',
-                        'response' => $response,
-                        'current_status' => $conversion->status,
-                        'conflict_status' => $newStatus,
-                    ];
-                }
-
-                // 承認・否認が確定した成果への再通知（リトライなど）。何も変えずに前回と同じ結果を返す
-                return ['result' => 'duplicate', 'response' => $response];
-            }
-
-            if ($conversion && $conversion->status === $newStatus) {
-                return ['result' => 'duplicate', 'response' => $this->responseFor($newStatus, $conversion->user, $conversion->isHeld())];
-            }
-
-            // 管理者が会員を指定して付けた成果は、通知の会員IDで探し直さない（会員不明の保留の解除。機能仕様 6.5）
-            if ($conversion?->user_id) {
-                $user = User::find($conversion->user_id);
-            }
-
-            $conversion ??= new Conversion(['provider' => 'gf_rewards', 'cv_id' => $cvId]);
-
-            // 入口は最初の通知で決める（あとの通知で値が変わっても、最初の判定を保つ）
-            $entry = $conversion->exists ? $conversion->entry : self::entryOf($params);
-            [$holdReason, $expectedPoints] = $user
-                ? $this->checkAgainstCampaign($params, $points, $entry)
-                : ['unknown_user', null];
-
-            // 一度保留にした成果は、あとの通知で条件が合っても自動では解除しない（管理者が確認する）。
-            // 否認はポイントが動かないので保留にしない
-            $holdReason = $conversion->hold_reason
-                ?? ($newStatus === Conversion::STATUS_REJECTED ? null : $holdReason);
-
-            $conversion->fill([
-                'user_id' => $user?->id,
-                'external_user_id' => (string) $params['user_id'],
-                'entry' => $entry,
+        $outcome = $this->ledger->record('gf_rewards', $cvId, $newStatus, $user, [
+            'points' => $points,
+            'external_user_id' => (string) $params['user_id'],
+            'entry' => self::entryOf($params),
+            'attributes' => [
                 'external_campaign_id' => $params['campaign_id'] ?? null,
                 'campaign_name' => $params['campaign_name'] ?? null,
                 'cv_action_id' => $params['cv_action_id'] ?? null,
                 'cv_action_name' => $params['cv_action_name'] ?? null,
-                'status' => $newStatus,
-                'hold_reason' => $holdReason,
-                'held_at' => $holdReason ? ($conversion->held_at ?? now()) : null,
-                'points' => $points,
-                'expected_points' => $expectedPoints ?? $conversion->expected_points,
                 'net_cost' => isset($params['net_cost']) ? (float) $params['net_cost'] : null,
                 'cv_at' => self::parseDate($params['cv_datetime'] ?? null),
                 'authenticated_at' => self::parseDate($params['cv_authenticated_datetime'] ?? null),
                 'last_payload' => $params,
-            ])->save();
+            ],
+        ], fn (User $user, string $entry) => $this->checkAgainstCampaign($params, $points, $entry));
 
-            if (! $user) {
-                return ['result' => 'unknown_user', 'response' => self::RESPONSE_NOT_GRANTED, 'hold_reason' => 'unknown_user'];
-            }
+        $conversion = $outcome['conversion'];
+        $outcome['response'] = $this->responseFor($conversion->status, $outcome['user'], $conversion->isHeld());
+        unset($outcome['conversion'], $outcome['user']);
 
-            if ($user->status === User::STATUS_WITHDRAWN) {
-                return ['result' => 'withdrawn_user', 'response' => self::RESPONSE_WITHDRAWN];
-            }
-
-            $this->syncPointTransaction($conversion, $user);
-            // 紹介した人への紹介報酬も、成果の台帳と同じ状態にそろえる（機能仕様 15.3）
-            $this->referrals->syncForConversion($conversion);
-            $this->queueNotice($conversion);
-
-            if ($conversion->isHeld()) {
-                return ['result' => 'held', 'response' => self::RESPONSE_NOT_GRANTED, 'hold_reason' => $conversion->hold_reason];
-            }
-
-            return [
-                'result' => match ($newStatus) {
-                    Conversion::STATUS_APPROVED => 'granted',
-                    Conversion::STATUS_PENDING => 'pending',
-                    Conversion::STATUS_REJECTED => 'rejected',
-                },
-                'response' => $this->responseFor($newStatus, $user),
-            ];
-        });
+        return $outcome;
     }
 
-    /**
-     * 管理者が確認した保留を解除する。ASP 側の状態（承認なら確定、未承認なら判定中、否認なら否認）を台帳に反映する。
-     * 会員が見つからない・退会済みの成果は付与先がないので解除できない（会員不明は assignMemberAndRelease で会員を付ける）。
-     *
-     * @return array{conversion: Conversion, transaction_status: string} 解除後の成果と台帳の状態
-     *
-     * @throws \RuntimeException 解除できないとき
-     */
+    /** 会員不明の保留に会員を付けたとき、保存してある通知で突き合わせ直す（ConversionLedger から呼ぶ） */
+    public function recheck(Conversion $conversion): array
+    {
+        return $this->checkAgainstCampaign($conversion->last_payload ?? [], (int) $conversion->points, $conversion->entry ?? Conversion::ENTRY_LIST);
+    }
+
+    /** @see ConversionLedger::releaseHold() */
     public function releaseHold(int $conversionId): array
     {
-        return DB::transaction(function () use ($conversionId) {
-            $conversion = Conversion::query()->lockForUpdate()->find($conversionId);
-
-            if (! $conversion) {
-                throw new \RuntimeException('成果が見つかりません。');
-            }
-            if (! $conversion->isHeld()) {
-                throw new \RuntimeException('この成果は保留になっていません。');
-            }
-
-            $user = $conversion->user_id ? User::query()->lockForUpdate()->find($conversion->user_id) : null;
-            if (! $user) {
-                throw new \RuntimeException('付与先の会員が見つからないため解除できません。会員を指定して解除してください。');
-            }
-            if ($user->status === User::STATUS_WITHDRAWN) {
-                throw new \RuntimeException('退会済みの会員の成果は解除できません。');
-            }
-
-            $conversion->forceFill(['hold_reason' => null])->save();
-            $this->syncPointTransaction($conversion, $user);
-            $this->referrals->syncForConversion($conversion);
-            // 保留中は送っていないので、解除した時点の状態で送る（機能仕様 6.4）
-            $this->queueNotice($conversion);
-
-            return [
-                'conversion' => $conversion,
-                'transaction_status' => $conversion->pointTransaction()->value('status'),
-            ];
-        });
-    }
-
-    /**
-     * 会員不明で保留にした成果に、管理者が確認した会員を付けて保留を解除する（機能仕様 6.5）。
-     * 会員を付けたうえで案件情報と突き合わせ直し、合わなければその理由で保留のまま残す（もう一度確認してから解除する）。
-     *
-     * @return array{conversion: Conversion, released: bool, transaction_status: ?string}
-     *
-     * @throws \RuntimeException 付けられないとき
-     */
-    public function assignMemberAndRelease(int $conversionId, User $member): array
-    {
-        return DB::transaction(function () use ($conversionId, $member) {
-            $conversion = Conversion::query()->lockForUpdate()->find($conversionId);
-
-            if (! $conversion) {
-                throw new \RuntimeException('成果が見つかりません。');
-            }
-            if ($conversion->hold_reason !== 'unknown_user' || $conversion->user_id !== null) {
-                throw new \RuntimeException('会員不明で保留になっている成果ではありません。');
-            }
-
-            $user = User::query()->lockForUpdate()->find($member->id);
-            if (! $user) {
-                throw new \RuntimeException('会員が見つかりません。');
-            }
-            if ($user->status === User::STATUS_WITHDRAWN) {
-                throw new \RuntimeException('退会済みの会員には付けられません。');
-            }
-
-            [$holdReason, $expectedPoints] = $this->checkAgainstCampaign($conversion->last_payload ?? [], (int) $conversion->points, $conversion->entry ?? Conversion::ENTRY_LIST);
-            if ($conversion->status === Conversion::STATUS_REJECTED) {
-                $holdReason = null; // 否認はポイントが動かないので保留にしない（handle と同じ）
-            }
-
-            $conversion->forceFill([
-                'user_id' => $user->id,
-                'hold_reason' => $holdReason,
-                'held_at' => $holdReason ? $conversion->held_at : null,
-                'expected_points' => $expectedPoints ?? $conversion->expected_points,
-            ])->save();
-
-            $this->syncPointTransaction($conversion, $user);
-            $this->referrals->syncForConversion($conversion);
-            $this->queueNotice($conversion);
-
-            return [
-                'conversion' => $conversion,
-                'released' => $holdReason === null,
-                'transaction_status' => $conversion->pointTransaction()->value('status'),
-            ];
-        });
-    }
-
-    /**
-     * 確定後に違う状態の通知が届いた成果を「確認済み」にする。台帳は変えない（取り消す・付けるときは手動調整で行う）。
-     *
-     * @return array{conversion: Conversion, conflict_status: string}
-     *
-     * @throws \RuntimeException 確認待ちでないとき
-     */
-    public function resolveConflict(int $conversionId): array
-    {
-        return DB::transaction(function () use ($conversionId) {
-            $conversion = Conversion::query()->lockForUpdate()->find($conversionId);
-
-            if (! $conversion || ! $conversion->hasConflict()) {
-                throw new \RuntimeException('この成果に確認待ちの通知はありません。');
-            }
-
-            $conflictStatus = $conversion->conflict_status;
-            $conversion->forceFill(['conflict_status' => null, 'conflict_at' => null])->save();
-
-            return ['conversion' => $conversion, 'conflict_status' => $conflictStatus];
-        });
+        return $this->ledger->releaseHold($conversionId);
     }
 
     /** 通知の cv_status を成果の状態にする（知らない値は null） */
@@ -361,37 +179,6 @@ class PostbackHandler
         $limit = $action['incentive_cost_limit'] ?? null;
 
         return [$limit !== null && $points * $denominator > (int) $limit * $numerator ? 'amount_over_limit' : null, null];
-    }
-
-    /**
-     * 会員への成果のお知らせメール（機能仕様 6.4）をキューに入れる。台帳の記録がコミットされてから動かし、
-     * メールの失敗で ASP への応答や台帳を変えない。送るかどうか（保留・0ポイント・送信済みなど）はジョブが決める。
-     */
-    private function queueNotice(Conversion $conversion): void
-    {
-        if (SendConversionNotice::shouldNotify($conversion)) {
-            SendConversionNotice::dispatch($conversion->id)->afterCommit();
-        }
-    }
-
-    private function syncPointTransaction(Conversion $conversion, User $user): void
-    {
-        $status = match ($conversion->status) {
-            // 保留中は承認の通知が来ても確定しない（判定中のまま）
-            Conversion::STATUS_APPROVED => $conversion->isHeld() ? PointTransaction::STATUS_PENDING : PointTransaction::STATUS_CONFIRMED,
-            Conversion::STATUS_PENDING => PointTransaction::STATUS_PENDING,
-            Conversion::STATUS_REJECTED => PointTransaction::STATUS_REJECTED,
-        };
-
-        $transaction = PointTransaction::firstOrNew(['conversion_id' => $conversion->id]);
-        $transaction->fill([
-            'user_id' => $user->id,
-            'type' => PointTransaction::TYPE_CONVERSION,
-            'status' => $status,
-            'points' => $conversion->points,
-            'description' => trim(($conversion->campaign_name ?? '').' '.($conversion->cv_action_name ?? '')) ?: null,
-            'confirmed_at' => $status === PointTransaction::STATUS_CONFIRMED ? now() : null,
-        ])->save();
     }
 
     /**

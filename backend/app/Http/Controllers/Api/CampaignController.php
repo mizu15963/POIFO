@@ -9,6 +9,7 @@ use App\Models\CampaignClick;
 use App\Models\Conversion;
 use App\Models\Favorite;
 use App\Models\User;
+use App\Services\Campaigns\ManualCampaigns;
 use App\Support\ClientIp;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -106,6 +107,8 @@ class CampaignController extends Controller
                 'name' => $a['name'] ?? null,
                 'description' => $a['description'] ?? null,
                 'points' => isset($a['incentive']['amount']) ? (int) floor($a['incentive']['amount']) : null,
+                'points_rate' => ManualCampaigns::isManual($campaign->provider) && ! isset($a['incentive']['amount']) && is_numeric($a['incentive']['rate'] ?? null)
+                    ? (float) $a['incentive']['rate'] : null,
                 'approve_days' => $a['approve_conversion_limit_days'] ?? null,
             ])->values(),
         ])]);
@@ -134,13 +137,30 @@ class CampaignController extends Controller
             'user_agent' => substr((string) $request->userAgent(), 0, 1000),
         ]);
 
+        return redirect()->away(self::trackingUrl($campaign, $user));
+    }
+
+    /**
+     * 計測リンクに ASP ごとのパラメータを付ける（機能仕様 4.4）。
+     * - GF Rewards: user_id=<uid>、media_session_1=list（成果通知でそのまま返る。入口の印。機能仕様 4.8）
+     * - AD.TRACK: suid=<uid>（会員）、sad=<ポイフォの案件ID>（案件）。どちらもキックバックでそのまま返る（機能仕様 6.6）
+     * - 自社: 何も付けない
+     */
+    public static function trackingUrl(Campaign $campaign, User $user): string
+    {
+        $params = match (config("poifo.providers.{$campaign->provider}.link_params")) {
+            'adtrack' => ['suid' => $user->uid, 'sad' => (string) $campaign->id],
+            'none' => [],
+            default => ['user_id' => $user->uid, 'media_session_1' => Conversion::ENTRY_LIST],
+        };
+
+        if ($params === []) {
+            return $campaign->click_url;
+        }
+
         $separator = str_contains($campaign->click_url, '?') ? '&' : '?';
 
-        // media_session_1 は成果通知でそのまま返る。入口（案件一覧）の印にする（機能仕様 4.8）
-        return redirect()->away($campaign->click_url.$separator.http_build_query([
-            'user_id' => $user->uid,
-            'media_session_1' => Conversion::ENTRY_LIST,
-        ]));
+        return $campaign->click_url.$separator.http_build_query($params);
     }
 
     /**
@@ -206,7 +226,7 @@ class CampaignController extends Controller
      * points_is_max: points の前に「最大」を付けるか。成果地点が2つ以上の案件と、定率の成果地点を含む案件だけ true。
      * 1つの成果地点で額が決まる案件に「最大」と書くと、景品表示法の有利誤認にあたるおそれがあるため付けない（2026-11-29 yamada さん）。
      *
-     * @return array{id: int, name: string, category: string|null, platform: string|null, icon_url: string|null, points: int|null, points_is_max: bool, is_featured: bool, ends_at: string|null}
+     * @return array{id: int, name: string, category: string|null, platform: string|null, icon_url: string|null, points: int|null, points_is_max: bool, points_rate: float|null, is_featured: bool, ends_at: string|null}
      */
     public static function summary(Campaign $c): array
     {
@@ -220,6 +240,9 @@ class CampaignController extends Controller
             'icon_url' => $c->icon_url,
             'points' => $c->max_points,
             'points_is_max' => self::pointsIsMax($actions),
+            // 管理画面で登録した定率の案件の、会員に付く率（購入額の◯%。機能仕様 5.4）。それ以外は null
+            // （GF Rewards の incentive.rate は単位が違う（0.01 = 1%）ので使わない）
+            'points_rate' => $c->max_points === null && ManualCampaigns::isManual($c->provider) ? self::pointsRate($actions) : null,
             'is_featured' => $c->is_featured,
             'ends_at' => $c->ends_at?->toIso8601String(),
             // 案件一覧の「詳しく表示」で出す（2026-12-20）。対応端末（ios / android / pc）と、成果地点の名前・ポイント・判定までの日数
@@ -230,6 +253,14 @@ class CampaignController extends Controller
                 'approve_days' => $a['approve_conversion_limit_days'] ?? null,
             ])->values()->all(),
         ];
+    }
+
+    /** 成果地点の率（incentive.rate、%）のうち最大のもの。率のない案件は null */
+    public static function pointsRate(array $actions): ?float
+    {
+        $rates = array_filter(array_map(fn ($a) => is_array($a) ? ($a['incentive']['rate'] ?? null) : null, $actions), 'is_numeric');
+
+        return $rates ? (float) max($rates) : null;
     }
 
     /** 「最大」を付けるか（summary の points_is_max）。額のない成果地点は定率とみなす */

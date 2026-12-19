@@ -4,12 +4,17 @@ import { favoriteButton } from './favorite';
 import { escapeHtml, formatDate, formatDateTime, formatMonthDay, formatPoints, formatTime, safeUrl } from './format';
 import { mascotImg, type MascotPose } from './mascot';
 
+/** 定率の案件の表示（購入額の◯%。機能仕様 5.4） */
+export function formatRate(rate: number): string {
+  return `購入額の${Number(rate.toFixed(1))}%`;
+}
+
 /**
  * 案件のポイントの表示（「最大」の付け方はここだけで決める。判定は API の points_is_max）。
  * 「最大」は打ち消しの意味があるので、数字より小さくしても読める大きさにする（.points-max、数字の半分くらい）。
  */
-export function campaignPointsHtml(c: Pick<CampaignSummary, 'points' | 'points_is_max'>): string {
-  if (c.points == null) return 'ポイントは詳細へ';
+export function campaignPointsHtml(c: Pick<CampaignSummary, 'points' | 'points_is_max' | 'points_rate'>): string {
+  if (c.points == null) return c.points_rate != null ? escapeHtml(formatRate(c.points_rate)) : 'ポイントは詳細へ';
   return `${c.points_is_max ? '<span class="points-max">最大</span>' : ''}${escapeHtml(formatPoints(c.points))}`;
 }
 
@@ -29,7 +34,7 @@ export function campaignRow(c: CampaignSummary, categoryLabel?: (name: string) =
           <span class="campaign-row__name">${escapeHtml(c.name)}</span>
           ${category ? `<span class="campaign-row__meta">${escapeHtml(category)}</span>` : ''}
         </span>
-        <span class="campaign-row__points${c.points == null ? ' campaign-row__points--none' : ''}">${campaignPointsHtml(c)}</span>
+        <span class="campaign-row__points${c.points == null && c.points_rate == null ? ' campaign-row__points--none' : ''}">${campaignPointsHtml(c)}</span>
       </a>
     </li>`;
 }

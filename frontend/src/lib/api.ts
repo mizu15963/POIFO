@@ -44,6 +44,8 @@ export type CampaignSummary = {
   points: number | null;
   /** points の前に「最大」を付けるか（成果地点が2つ以上・定率を含む案件だけ true。1つで額が決まる案件に付けると有利誤認のおそれ） */
   points_is_max: boolean;
+  /** 管理画面で登録した定率の案件の、会員に付く率（購入額の◯%）。points がある案件・それ以外は null */
+  points_rate: number | null;
   is_featured: boolean;
   ends_at: string | null;
   /** 対応端末（ios / android / pc）。案件一覧の「詳しく表示」で出す */
@@ -101,7 +103,7 @@ export type ExchangeMethod = {
 export type CampaignDetail = Omit<CampaignSummary, 'actions'> & {
   description: string | null;
   conversion_condition: string | null;
-  actions: { name: string | null; description: string | null; points: number | null; approve_days: number | null }[];
+  actions: { name: string | null; description: string | null; points: number | null; points_rate: number | null; approve_days: number | null }[];
 };
 
 export type EventSummary = {

@@ -260,7 +260,7 @@ DB のバックアップ・OS 更新は Lightsail が行う。S3 への mysqldum
 1. Variables に `DOMAIN_NAME` を登録 → **構築・削除** → `apply` / `base`。outputs の `name_servers`（4つ）を控える
 2. ドメインの管理元（クライアント側）で、ネームサーバをこの4つに変更する（サブドメインだけ使う場合はそのサブドメインの NS レコードを委任）。
    反映確認: `Resolve-DnsName example.jp -Type NS`
-3. Secrets に `ORIGIN_VERIFY_SECRET`、必要なら `ADMIN_ALLOWED_CIDRS` を登録（ASP の送信元 IP はアプリの `.env` の `POIFO_POSTBACK_ALLOWED_IPS` に入れる。backend/README.md）
+3. Secrets に `ORIGIN_VERIFY_SECRET`、必要なら `ADMIN_ALLOWED_CIDRS` を登録（ASP の送信元 IP はアプリの `.env` の受け口ごとの許可リスト（`POIFO_ADTRACK_ALLOWED_IPS` など）に入れる。backend/README.md）
 4. Variables の `ENABLE_CUSTOM_DOMAIN` を `true` → **構築・削除** → `apply` / `app`
    - 証明書（`example.jp`・`api.`・`admin.`）、API 用と管理画面用の CloudFront、WAF 3つ、DNS レコード（`origin.` は固定IP）、通知メール用の SES（下の「通知メール」）ができる
    - 証明書の DNS 検証で数分かかる。ネームサーバが委任されていないと、ここで待ち続けて失敗する
@@ -290,7 +290,7 @@ WAF のルール（定額プラン Free の範囲。マネージドルールは 
 | `poifo-front`（フロント） | コアルール / 同一 IP から5分に1,000回まで |
 
 成果通知（`/postback/`）の送信元 IP の確認と、ログイン関連の回数制限は WAF ではなくアプリで行う
-（Free では URI パスで絞り込むルールが使えないため。送信元 IP は `POIFO_POSTBACK_ALLOWED_IPS` と `x-poifo-viewer-ip`、backend/README.md の「成果通知の受信」）。
+（Free では URI パスで絞り込むルールが使えないため。送信元 IP は受け口ごとの許可リスト（`POIFO_ADTRACK_ALLOWED_IPS` など）と `x-poifo-viewer-ip`、backend/README.md の「成果通知の受信」）。
 
 ### 管理画面の IP 制限
 

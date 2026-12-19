@@ -14,7 +14,7 @@
         <tbody>
         @forelse ($conversions as $c)
             <tr>
-                <td>{{ $c->id }}<div class="muted">{{ $c->cv_id }}</div></td>
+                <td>{{ $c->id }}<div class="muted">{{ \App\Services\Campaigns\ManualCampaigns::providerName($c->provider) }} {{ $c->cv_id }}</div></td>
                 <td>{{ $c->held_at?->format('Y/n/j H:i') }}</td>
                 <td>{{ \App\Models\Conversion::HOLD_REASONS[$c->hold_reason] ?? $c->hold_reason }}<div class="muted">{{ \App\Models\Conversion::ENTRIES[$c->entry] ?? $c->entry }}</div></td>
                 <td>@if ($c->user)<a href="{{ route('admin.members.show', $c->user) }}">{{ $c->user->display_name ?? $c->user->uid }}</a>@else<span class="muted">{{ $c->external_user_id }}（不明）</span>@endif</td>

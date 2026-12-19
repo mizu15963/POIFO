@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\AdTrack\KickbackHandler;
 use App\Services\GfRewards\PostbackHandler;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -37,11 +38,13 @@ class PostbackLog extends Model
         $logs = self::query()->where('result', 'error')->whereNull('reprocessed_at')->orderBy('id')->get();
         $conversions = Conversion::query()
             ->whereIn('cv_id', $logs->pluck('cv_id')->filter()->unique())
-            ->get()->keyBy('cv_id');
+            ->get()->keyBy(fn (Conversion $c) => $c->provider.':'.$c->cv_id);
 
         return $logs->reject(function (self $log) use ($conversions) {
-            $conversion = $conversions[$log->cv_id] ?? null;
-            $status = PostbackHandler::statusOf($log->params ?? []);
+            $conversion = $conversions[$log->provider.':'.$log->cv_id] ?? null;
+            $status = $log->provider === KickbackHandler::PROVIDER
+                ? KickbackHandler::statusOf($log->params ?? [])
+                : PostbackHandler::statusOf($log->params ?? []);
 
             return $conversion && $status !== null
                 && ($conversion->status === $status

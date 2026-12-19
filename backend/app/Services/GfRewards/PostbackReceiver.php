@@ -5,6 +5,7 @@ namespace App\Services\GfRewards;
 use App\Models\Conversion;
 use App\Models\PostbackLog;
 use App\Services\Alerts\AdminAlerter;
+use App\Services\Conversions\PostbackAlerts;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -14,7 +15,7 @@ use Throwable;
  */
 class PostbackReceiver
 {
-    public function __construct(private PostbackHandler $handler, private AdminAlerter $alerter) {}
+    public function __construct(private PostbackHandler $handler, private AdminAlerter $alerter, private PostbackAlerts $alerts) {}
 
     /**
      * hash を確かめてから処理する。結果は $log に書いて保存する（例外のときは result=error）。
@@ -52,29 +53,10 @@ class PostbackReceiver
 
     private function alertIfNeeded(PostbackLog $log, array $outcome): void
     {
-        $details = ['cv_id' => $log->cv_id, '送信元IP' => $log->ip_address];
-
         if ($outcome['result'] === 'invalid_hash') {
-            $this->alerter->notify('postback.invalid_hash', '署名（hash）が一致しない成果通知が届きました', $details);
+            $this->alerter->notify('postback.invalid_hash', '署名（hash）が一致しない成果通知が届きました', ['cv_id' => $log->cv_id, '送信元IP' => $log->ip_address]);
         }
 
-        if (isset($outcome['hold_reason'])) {
-            $reason = Conversion::HOLD_REASONS[$outcome['hold_reason']] ?? $outcome['hold_reason'];
-            $details['入口'] = Conversion::ENTRIES[PostbackHandler::entryOf($log->params ?? [])] ?? '';
-            $this->alerter->notify('postback.held.'.$outcome['hold_reason'], '成果通知を保留にしました（'.$reason.'）', $details);
-        }
-
-        if ($outcome['result'] === 'status_conflict') {
-            // 台帳は変えていない。ASP 側で取り消し・承認し直しがあった可能性があるので、管理者が確かめる
-            $this->alerter->notify('postback.status_conflict', '確定済みの成果に、違う状態の通知が届きました（台帳は変えていません）', $details + [
-                '確定済みの状態' => Conversion::STATUS_LABELS[$outcome['current_status']] ?? '',
-                '届いた状態' => Conversion::STATUS_LABELS[$outcome['conflict_status']] ?? '',
-            ]);
-        }
-
-        $limit = (int) config('poifo.postback.burst_per_minute');
-        if ($limit > 0 && PostbackLog::where('created_at', '>=', now()->subMinute())->count() > $limit) {
-            $this->alerter->notify('postback.burst', '成果通知が短時間に大量に届いています', ['直近1分の件数の上限' => $limit]);
-        }
+        $this->alerts->afterReceive($log, $outcome, ['入口' => Conversion::ENTRIES[PostbackHandler::entryOf($log->params ?? [])] ?? '']);
     }
 }

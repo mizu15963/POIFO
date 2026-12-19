@@ -7,7 +7,9 @@ use App\Models\Conversion;
 use App\Models\PostbackLog;
 use App\Models\User;
 use App\Services\Admin\AuditLogger;
-use App\Services\GfRewards\PostbackHandler;
+use App\Services\AdTrack\KickbackHandler;
+use App\Services\AdTrack\KickbackReceiver;
+use App\Services\Conversions\ConversionLedger;
 use App\Services\GfRewards\PostbackReceiver;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -33,10 +35,16 @@ class PostbackController extends Controller
         'unknown_user' => '会員不明（保留）',
         'withdrawn_user' => '退会済みの会員',
         'invalid_hash' => '署名不一致',
-        'invalid_params' => 'パラメータ不足',
+        'invalid_params' => 'パラメータ不足・形式不正',
         'invalid_path' => 'パス違い',
         'ip_denied' => '送信元 IP 不一致',
         'error' => '処理失敗',
+    ];
+
+    /** 受信ログの ASP（受け口） */
+    public const PROVIDERS = [
+        'adtrack' => 'AD.TRACK',
+        'gf_rewards' => 'GF Rewards',
     ];
 
     public function index(Request $request): View
@@ -44,15 +52,17 @@ class PostbackController extends Controller
         $result = array_key_exists($request->query('result'), self::RESULT_LABELS) ? $request->query('result') : null;
         $cvId = trim((string) $request->query('cv_id', ''));
         $date = $request->date('date');
+        $provider = array_key_exists($request->query('provider'), self::PROVIDERS) ? $request->query('provider') : null;
 
         $logs = PostbackLog::query()
+            ->when($provider, fn ($q) => $q->where('provider', $provider))
             ->when($result, fn ($q) => $q->where('result', $result))
             ->when($cvId !== '', fn ($q) => $q->where('cv_id', $cvId))
             ->when($date, fn ($q) => $q->whereBetween('created_at', [$date->copy()->startOfDay(), $date->copy()->endOfDay()]))
             ->latest('id')->paginate(50)->withQueryString();
 
         return view('admin.postbacks.index', [
-            'logs' => $logs, 'result' => $result, 'cvId' => $cvId, 'date' => $date, 'labels' => self::RESULT_LABELS,
+            'logs' => $logs, 'provider' => $provider, 'providers' => self::PROVIDERS, 'result' => $result, 'cvId' => $cvId, 'date' => $date, 'labels' => self::RESULT_LABELS,
         ]);
     }
 
@@ -73,7 +83,7 @@ class PostbackController extends Controller
      * 「処理失敗」の通知を、受信ログに残っている内容でもう一度処理する。cv_id で重複を防いでいるので、
      * ASP のリトライですでに反映済みでも二重にはならない。結果は新しい受信ログとして残す。
      */
-    public function reprocess(PostbackLog $log, PostbackReceiver $receiver, AuditLogger $audit): RedirectResponse
+    public function reprocess(PostbackLog $log, AuditLogger $audit): RedirectResponse
     {
         $admin = Auth::guard('admin')->user();
 
@@ -97,6 +107,8 @@ class PostbackController extends Controller
             'method' => PostbackLog::METHOD_REPROCESS,
             'ip_address' => $log->ip_address,
         ]);
+        // ASP ごとの受信の流れ（GF Rewards は署名の確認から、AD.TRACK は必須項目の確認から）を通し直す
+        $receiver = $log->provider === KickbackHandler::PROVIDER ? app(KickbackReceiver::class) : app(PostbackReceiver::class);
         $outcome = $receiver->receive($newLog, $log->params ?? []);
         $log->forceFill(['reprocess_log_id' => $newLog->id])->save();
 
@@ -113,7 +125,7 @@ class PostbackController extends Controller
             ->with('status', '再処理しました（結果: '.(self::RESULT_LABELS[$newLog->result] ?? $newLog->result).'）。');
     }
 
-    public function release(Conversion $conversion, PostbackHandler $handler, AuditLogger $audit): RedirectResponse
+    public function release(Conversion $conversion, ConversionLedger $handler, AuditLogger $audit): RedirectResponse
     {
         $reason = $conversion->hold_reason;
 
@@ -131,7 +143,7 @@ class PostbackController extends Controller
     }
 
     /** 会員不明で保留にした成果に、管理者が確かめた会員を付けて解除する */
-    public function assign(Request $request, Conversion $conversion, PostbackHandler $handler, AuditLogger $audit): RedirectResponse
+    public function assign(Request $request, Conversion $conversion, ConversionLedger $handler, AuditLogger $audit): RedirectResponse
     {
         $data = $request->validate(['member_uid' => ['required', 'string', 'max:64']], [], ['member_uid' => '会員ID']);
 
@@ -162,7 +174,7 @@ class PostbackController extends Controller
     }
 
     /** 確定後に違う状態の通知が届いた成果を「確認済み」にする（台帳は変えない） */
-    public function resolveConflict(Conversion $conversion, PostbackHandler $handler, AuditLogger $audit): RedirectResponse
+    public function resolveConflict(Conversion $conversion, ConversionLedger $handler, AuditLogger $audit): RedirectResponse
     {
         try {
             $result = $handler->resolveConflict($conversion->id);
