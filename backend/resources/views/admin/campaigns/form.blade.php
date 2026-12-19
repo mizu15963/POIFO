@@ -13,7 +13,7 @@
             @else
                 <select id="provider" name="provider">
                     @foreach ($providers as $code => $p)
-                        <option value="{{ $code }}" @selected(old('provider', $data['provider']) === $code)>{{ $p['name'] }}（会員への率 {{ rtrim(rtrim(number_format($p['incentive_rate'], 2), '0'), '.') }}%）</option>
+                        <option value="{{ $code }}" @selected(old('provider', $data['provider']) === $code)>{{ $p['name'] }}（インセンティブ率 {{ rtrim(rtrim(number_format($p['incentive_rate'], 2), '0'), '.') }}%）</option>
                     @endforeach
                 </select>
             @endif
@@ -67,7 +67,7 @@
             <input id="reward" type="text" name="reward" inputmode="decimal" required value="{{ old('reward', $data['reward']) }}">
         </div>
         <div>
-            <label for="incentive_rate">会員への率（%。空なら ASP 共通の率）</label>
+            <label for="incentive_rate">インセンティブ率（%。空なら ASP 共通の率）</label>
             <input id="incentive_rate" type="text" name="incentive_rate" inputmode="decimal" value="{{ old('incentive_rate', $data['incentive_rate']) }}" placeholder="例: 70">
         </div>
         <div>
@@ -88,9 +88,9 @@
         </div>
     </div>
     @if ($campaign->exists)
-        <p class="muted">会員に見せているポイント: {{ $campaign->max_points !== null ? number_format($campaign->max_points).'P' : '購入額の'.(\App\Http\Controllers\Api\CampaignController::pointsRate($campaign->conversion_actions ?? []) ?? 0).'%' }}（報酬額 × 会員への率で計算します）</p>
+        <p class="muted">会員に見せているポイント: {{ $campaign->max_points !== null ? number_format($campaign->max_points).'P' : '購入額の'.(\App\Http\Controllers\Api\CampaignController::pointsRate($campaign->conversion_actions ?? []) ?? 0).'%' }}（報酬額 × インセンティブ率で計算します）</p>
     @else
-        <p class="muted">会員に見せるポイントは「報酬額 × 会員への率」で計算します（1P 未満は切り捨て）。報酬額は会員には見せません。</p>
+        <p class="muted">会員に見せるポイントは「報酬額 × インセンティブ率」で計算します（1P 未満は切り捨て）。報酬額は会員には見せません。</p>
     @endif
     <p class="muted">削除はできません。止めるときは掲載状態を「停止」にしてください。非表示・おすすめ・特集の印・並び順は案件一覧で変えます。</p>
     <p><button type="submit">保存</button> <a class="btn btn-outline" href="{{ route('admin.campaigns.index') }}">戻る</a></p>

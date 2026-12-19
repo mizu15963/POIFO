@@ -28,14 +28,17 @@ class CampaignCsv
         'アイコンURL' => 'icon_url',
         '報酬の種類' => 'revenue_type',
         '報酬額' => 'reward',
-        '会員への率' => 'incentive_rate',
+        'インセンティブ率' => 'incentive_rate',
         '掲載状態' => 'external_status',
         '掲載開始' => 'starts_at',
         '掲載終了' => 'ends_at',
     ];
 
-    /** なくてもよい列（会員への率は 2026-12-20 に足したので、前の形の CSV も読めるように） */
-    public const OPTIONAL_COLUMNS = ['ポイフォ案件ID', '会員への率'];
+    /** なくてもよい列（インセンティブ率は 2026-12-20 に足したので、前の形の CSV も読めるように） */
+    public const OPTIONAL_COLUMNS = ['ポイフォ案件ID', 'インセンティブ率'];
+
+    /** 前の見出し → 今の見出し（「会員への率」は 2026-12-20 に「インセンティブ率」へ改名。書き出し済みの CSV も読めるように） */
+    public const HEADER_ALIASES = ['会員への率' => 'インセンティブ率'];
 
     /** 1回に取り込める行数 */
     public const MAX_ROWS = 1000;
@@ -62,7 +65,7 @@ class CampaignCsv
         if (! is_array($header) || $header === [null]) {
             return self::fileError('1行目に見出しがありません。');
         }
-        $header = array_map(fn ($h) => trim((string) $h), $header);
+        $header = array_map(fn ($h) => self::HEADER_ALIASES[trim((string) $h)] ?? trim((string) $h), $header);
         $unknown = array_diff($header, array_keys(self::COLUMNS));
         $missing = array_diff(array_diff(array_keys(self::COLUMNS), self::OPTIONAL_COLUMNS), $header);
         if ($unknown !== [] || $missing !== []) {
@@ -190,7 +193,7 @@ class CampaignCsv
             $campaign = Campaign::query()->where('provider', $input['provider'])->where('external_id', $input['external_id'])->first();
         }
 
-        // 会員への率の列がない（前の形の）CSV では、今の案件の率を変えない
+        // インセンティブ率の列がない（前の形の）CSV では、今の案件の率を変えない
         if (! array_key_exists('incentive_rate', $input)) {
             $input['incentive_rate'] = $campaign ? ManualCampaigns::dataOf($campaign)['incentive_rate'] : null;
         }

@@ -81,7 +81,7 @@ return [
 
     /*
      * 管理画面で登録する案件の ASP（機能仕様 4.9・5.4）。キーは campaigns.provider の値で、変えない。
-     * - incentive_rate: 会員への率（%）。報酬額（AD.TRACK はキックバックの price）に掛けて、切り捨てたものを付与ポイントにする
+     * - incentive_rate: インセンティブ率（%）。報酬額（AD.TRACK はキックバックの price）に掛けて、切り捨てたものを付与ポイントにする
      * - link_params: /go/ で計測リンクに付けるもの（adtrack = suid・sad、none = 付けない）
      * GF Rewards（gf_rewards）は案件連携 API で取り込むので、ここには入れない
      */
