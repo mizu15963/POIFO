@@ -38,6 +38,7 @@ class Campaign extends Model
             'referral_excluded' => 'boolean',
             'reward_amount' => 'decimal:2',
             'reward_rate' => 'decimal:2',
+            'incentive_rate' => 'decimal:2',
         ];
     }
 

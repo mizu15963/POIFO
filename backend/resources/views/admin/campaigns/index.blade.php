@@ -64,7 +64,7 @@
                 <td>@if (isset($listedIds[$c->id]))<span class="badge badge-paid">掲載中</span>@else<span class="badge">非掲載</span>@endif</td>
                 <td>@if (\App\Services\Campaigns\ManualCampaigns::isManual($c->provider)){{ \App\Services\Campaigns\ManualCampaigns::STATUSES[$c->external_status] ?? $c->external_status }}<div class="muted">更新 {{ $c->updated_at?->format('n/j H:i') }}</div>@else{{ $c->external_status ?? '-' }}<div class="muted">取込 {{ $c->synced_at?->format('n/j H:i') }}</div>@endif</td>
                 <td class="muted">{{ $c->starts_at?->format('Y/n/j') ?? '-' }} 〜 {{ $c->ends_at?->format('Y/n/j') ?? '' }}</td>
-                <td class="num">{{ $c->max_points !== null ? number_format($c->max_points) : '定率' }}@if ($c->reward_amount !== null || $c->reward_rate !== null)<div class="muted">報酬 {{ $c->reward_amount !== null ? number_format((float) $c->reward_amount).'円' : \App\Services\Campaigns\ManualCampaigns::trimDecimal((string) $c->reward_rate).'%' }}</div>@endif</td>
+                <td class="num">{{ $c->max_points !== null ? number_format($c->max_points) : '定率' }}@if ($c->reward_amount !== null || $c->reward_rate !== null)<div class="muted">報酬 {{ $c->reward_amount !== null ? number_format((float) $c->reward_amount).'円' : \App\Services\Campaigns\ManualCampaigns::trimDecimal((string) $c->reward_rate).'%' }}@if ($c->incentive_rate !== null) ・率 {{ \App\Services\Campaigns\ManualCampaigns::trimDecimal((string) $c->incentive_rate) }}%@endif</div>@endif</td>
                 <td class="num">{{ number_format($c->favorites_count) }}</td>
                 <td>
                     <form method="post" action="{{ route('admin.campaigns.update', $c) }}" class="inline">
