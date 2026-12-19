@@ -67,6 +67,10 @@
             <input id="reward" type="text" name="reward" inputmode="decimal" required value="{{ old('reward', $data['reward']) }}">
         </div>
         <div>
+            <label for="incentive_rate">会員への率（%。空なら ASP 共通の率）</label>
+            <input id="incentive_rate" type="text" name="incentive_rate" inputmode="decimal" value="{{ old('incentive_rate', $data['incentive_rate']) }}" placeholder="例: 70">
+        </div>
+        <div>
             <label for="external_status">掲載状態</label>
             <select id="external_status" name="external_status">
                 @foreach (\App\Services\Campaigns\ManualCampaigns::STATUSES as $value => $label)
@@ -74,7 +78,6 @@
                 @endforeach
             </select>
         </div>
-        <div></div>
         <div>
             <label for="starts_at">掲載開始（空なら今から）</label>
             <input id="starts_at" type="datetime-local" name="starts_at" value="{{ old('starts_at', $data['starts_at'] ? str_replace(' ', 'T', $data['starts_at']) : '') }}">

@@ -213,7 +213,7 @@ class CampaignController extends Controller
     /** フォームの値（日時は datetime-local の「T」を空白に） */
     private static function input(Request $request): array
     {
-        $input = $request->only(['provider', 'external_id', 'click_url', 'name', 'description', 'conversion_condition', 'category', 'platform', 'icon_url', 'revenue_type', 'reward', 'external_status', 'starts_at', 'ends_at']);
+        $input = $request->only(['provider', 'external_id', 'click_url', 'name', 'description', 'conversion_condition', 'category', 'platform', 'icon_url', 'revenue_type', 'reward', 'incentive_rate', 'external_status', 'starts_at', 'ends_at']);
         foreach ($input as $key => $value) {
             $input[$key] = is_string($value) ? trim($value) : $value;
             if ($input[$key] === '') {

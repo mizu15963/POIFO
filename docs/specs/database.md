@@ -154,6 +154,7 @@ GF Rewards の案件は案件連携 API から取り込み（2026-12-17 に定�
 | `max_points` | INT UNSIGNED | ○ | | 成果地点のうち最大のポイント（定額案件のみ）。AD.TRACK・自社は報酬額 × 会員への率 |
 | `reward_amount` | DECIMAL(12,2) | ○ | | AD.TRACK・自社の定額の報酬額（円、税抜。自社は付けるポイント）。会員には見せない |
 | `reward_rate` | DECIMAL(5,2) | ○ | | AD.TRACK・自社の定率の報酬率（%）。会員には見せない |
+| `incentive_rate` | DECIMAL(5,2) | ○ | | 案件ごとの会員への率（%）。NULL なら ASP 共通の率（機能仕様 5.4。2026-12-20） |
 | `external_status` | VARCHAR(32) | ○ | | ASP 側の状態: `not_started`／`started`／`paused`／`removed`。AD.TRACK・自社は管理画面の掲載状態（`started` 掲載中／`paused` 停止） |
 | `starts_at` | TIMESTAMP | ○ | | 掲載開始 |
 | `ends_at` | TIMESTAMP | ○ | | 掲載終了 |

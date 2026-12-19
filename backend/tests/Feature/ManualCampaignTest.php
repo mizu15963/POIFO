@@ -209,9 +209,9 @@ class ManualCampaignTest extends TestCase
 
         $csv = $this->admin()->get('/campaigns/export')->assertOk()->streamedContent();
 
-        $this->assertStringStartsWith("\xEF\xBB\xBF".trim(self::HEADER), $csv);
+        $this->assertStringStartsWith("\xEF\xBB\xBF".str_replace('報酬額,', '報酬額,会員への率,', trim(self::HEADER)), $csv);
         $this->assertStringContainsString("{$c->id},adtrack,art1,", $csv);
-        $this->assertStringContainsString(',定額,1500.5,掲載中,', $csv);
+        $this->assertStringContainsString(',定額,1500.5,,掲載中,', $csv);
         $this->assertStringNotContainsString('gfr1', $csv);
 
         // 書き出したものをそのまま取り込むと、全部「更新」になる
@@ -241,6 +241,55 @@ class ManualCampaignTest extends TestCase
 
         $this->assertSame(1050, $c->fresh()->max_points);
         $this->assertSame(1050, $c->fresh()->conversion_actions[0]['incentive']['amount']);
+    }
+
+    public function test_rate_can_be_set_per_campaign(): void
+    {
+        // 案件ごとの率 70% → 1,500円 × 70% = 1,050P。空なら ASP 共通の 60%
+        $this->admin()->post('/campaigns', $this->form(['incentive_rate' => '70']))->assertSessionHasNoErrors();
+        $this->admin()->post('/campaigns', $this->form(['external_id' => 'art2', 'incentive_rate' => '']))->assertSessionHasNoErrors();
+        $this->admin()->post('/campaigns', $this->form(['external_id' => 'art3', 'revenue_type' => 'fixed_rate', 'reward' => '5', 'incentive_rate' => '80']))->assertSessionHasNoErrors();
+        $this->admin()->post('/campaigns', $this->form(['external_id' => 'art4', 'incentive_rate' => '101']))->assertSessionHasErrors();
+        $this->admin()->post('/campaigns', $this->form(['external_id' => 'art4', 'incentive_rate' => '7割']))->assertSessionHasErrors();
+
+        $this->assertSame('70.00', (string) Campaign::firstWhere('external_id', 'art1')->incentive_rate);
+        $this->assertSame(1050, Campaign::firstWhere('external_id', 'art1')->max_points);
+        $this->assertNull(Campaign::firstWhere('external_id', 'art2')->incentive_rate);
+        $this->assertSame(900, Campaign::firstWhere('external_id', 'art2')->max_points);
+        // 5% × 80% = 4%
+        $this->assertSame(4, Campaign::firstWhere('external_id', 'art3')->conversion_actions[0]['incentive']['rate']);
+
+        // ASP 共通の率を変えて計算し直しても、案件ごとの率の案件は変わらない
+        config(['poifo.providers.adtrack.incentive_rate' => 50]);
+        $this->artisan('campaigns:recalculate-points')->assertSuccessful();
+        $this->assertSame(1050, Campaign::firstWhere('external_id', 'art1')->max_points);
+        $this->assertSame(750, Campaign::firstWhere('external_id', 'art2')->max_points);
+    }
+
+    public function test_csv_sets_rate_and_old_csv_keeps_it(): void
+    {
+        $header = str_replace('報酬額,', '報酬額,会員への率,', self::HEADER);
+        $this->admin()->post('/campaigns/import', ['file' => $this->upload($header
+            .",adtrack,art1,https://ad-track.example/a,率あり,,,無料会員登録,,,定額,1000,75,掲載中,,\n"
+            .",adtrack,art2,https://ad-track.example/b,率なし,,,無料会員登録,,,定額,1000,,掲載中,,\n"
+            .",adtrack,art3,https://ad-track.example/c,率が変,,,無料会員登録,,,定額,1000,abc,掲載中,,\n")]);
+        $this->admin()->get('/campaigns/import')->assertSee('エラー 1件');
+
+        $this->admin()->post('/campaigns/import', ['file' => $this->upload($header
+            .",adtrack,art1,https://ad-track.example/a,率あり,,,無料会員登録,,,定額,1000,75,掲載中,,\n"
+            .",adtrack,art2,https://ad-track.example/b,率なし,,,無料会員登録,,,定額,1000,,掲載中,,\n")]);
+        $this->admin()->post('/campaigns/import/apply')->assertRedirect('/campaigns');
+        $this->assertSame(750, Campaign::firstWhere('external_id', 'art1')->max_points);
+        $this->assertSame(600, Campaign::firstWhere('external_id', 'art2')->max_points);
+
+        // 会員への率の列がない前の形の CSV で更新しても、案件ごとの率は残る
+        $this->admin()->post('/campaigns/import', ['file' => $this->upload(self::HEADER
+            .",adtrack,art1,https://ad-track.example/a,名前だけ変更,,,無料会員登録,,,定額,2000,掲載中,,\n")]);
+        $this->admin()->post('/campaigns/import/apply')->assertRedirect('/campaigns');
+        $c = Campaign::firstWhere('external_id', 'art1');
+        $this->assertSame('名前だけ変更', $c->name);
+        $this->assertSame('75.00', (string) $c->incentive_rate);
+        $this->assertSame(1500, $c->max_points);
     }
 
     public function test_gf_campaign_sync_is_no_longer_scheduled(): void

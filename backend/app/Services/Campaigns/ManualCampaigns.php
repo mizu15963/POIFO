@@ -49,9 +49,16 @@ class ManualCampaigns
         };
     }
 
-    /** 会員への率（%）を 0.01% 単位の整数で（60% → 6000） */
-    public static function incentiveRateBasis(string $provider): int
+    /**
+     * 会員への率（%）を 0.01% 単位の整数で（60% → 6000）。案件ごとの率（campaigns.incentive_rate）があればそれ、
+     * なければ ASP 共通の率（2026-12-20 yamada: 案件ごとに変えられるように）
+     */
+    public static function incentiveRateBasis(string $provider, mixed $campaignRate = null): int
     {
+        if ($campaignRate !== null && $campaignRate !== '') {
+            return self::toHundredths($campaignRate) ?? 0;
+        }
+
         return (int) round(((float) (self::providers()[$provider]['incentive_rate'] ?? 0)) * 100);
     }
 
@@ -67,18 +74,18 @@ class ManualCampaigns
     }
 
     /** 報酬額（円）× 会員への率 のポイント（1P 未満は切り捨て） */
-    public static function pointsFor(string $provider, mixed $amount): int
+    public static function pointsFor(string $provider, mixed $amount, mixed $campaignRate = null): int
     {
         $hundredths = self::toHundredths($amount) ?? 0;
 
-        return intdiv($hundredths * self::incentiveRateBasis($provider), 100 * 10000);
+        return intdiv($hundredths * self::incentiveRateBasis($provider, $campaignRate), 100 * 10000);
     }
 
     /** 報酬率（%）× 会員への率 の、会員に見せる率（%。小数第1位まで切り捨て） */
-    public static function memberRateFor(string $provider, mixed $rate): float
+    public static function memberRateFor(string $provider, mixed $rate, mixed $campaignRate = null): float
     {
         $hundredths = self::toHundredths($rate) ?? 0;          // 5.00% → 500
-        $member = intdiv($hundredths * self::incentiveRateBasis($provider), 10000); // 0.01% 単位
+        $member = intdiv($hundredths * self::incentiveRateBasis($provider, $campaignRate), 10000); // 0.01% 単位
 
         return intdiv($member, 10) / 10;
     }
@@ -120,6 +127,8 @@ class ManualCampaigns
                         $fail('報酬額は0より大きい数を入れてください。');
                     }
                 }],
+            // 案件ごとの会員への率（%）。空なら ASP 共通の率
+            'incentive_rate' => ['nullable', 'regex:/^\d{1,3}(\.\d{1,2})?$/'],
             'external_status' => ['required', Rule::in(array_keys(self::STATUSES))],
             'starts_at' => ['nullable', 'date'],
             'ends_at' => ['nullable', 'date', 'after:starts_at'],
@@ -131,7 +140,7 @@ class ManualCampaigns
         return [
             'provider' => 'ASP', 'external_id' => '広告ID', 'click_url' => '計測リンク', 'name' => '案件名',
             'description' => '説明', 'conversion_condition' => '成果条件', 'category' => 'カテゴリ', 'platform' => '対象端末',
-            'icon_url' => 'アイコンURL', 'revenue_type' => '報酬の種類', 'reward' => '報酬額', 'external_status' => '掲載状態',
+            'icon_url' => 'アイコンURL', 'revenue_type' => '報酬の種類', 'reward' => '報酬額', 'incentive_rate' => '会員への率', 'external_status' => '掲載状態',
             'starts_at' => '掲載開始', 'ends_at' => '掲載終了',
         ];
     }
@@ -147,10 +156,14 @@ class ManualCampaigns
         $validator = Validator::make($input, self::rules($campaign, $provider), [
             'reward.regex' => '報酬額は数字で入れてください（小数は2桁まで、カンマなし）。',
             'category.in' => 'カテゴリは今あるカテゴリ名から選んでください。',
+            'incentive_rate.regex' => '会員への率は数字（%、小数は2桁まで）で入れてください。空なら ASP 共通の率です。',
         ], self::attributeNames());
         $validator->after(function ($v) use ($input) {
             if (($input['revenue_type'] ?? null) === 'fixed_rate' && (self::toHundredths($input['reward'] ?? '') ?? 0) > 10000) {
                 $v->errors()->add('reward', '定率の報酬率は100%までです。');
+            }
+            if (($input['incentive_rate'] ?? null) !== null && ($input['incentive_rate'] ?? '') !== '' && (self::toHundredths($input['incentive_rate']) ?? 0) > 10000) {
+                $v->errors()->add('incentive_rate', '会員への率は100%までです。');
             }
         });
 
@@ -172,8 +185,9 @@ class ManualCampaigns
         $provider = $data['provider'];
         $fixed = $data['revenue_type'] === 'fixed_amount';
         $reward = number_format((self::toHundredths($data['reward']) ?? 0) / 100, 2, '.', '');
-        $points = $fixed ? self::pointsFor($provider, $reward) : null;
-        $memberRate = $fixed ? null : self::memberRateFor($provider, $reward);
+        $campaignRate = ($data['incentive_rate'] ?? '') !== '' ? number_format((self::toHundredths($data['incentive_rate']) ?? 0) / 100, 2, '.', '') : null;
+        $points = $fixed ? self::pointsFor($provider, $reward, $campaignRate) : null;
+        $memberRate = $fixed ? null : self::memberRateFor($provider, $reward, $campaignRate);
 
         return [
             'provider' => $provider,
@@ -189,6 +203,7 @@ class ManualCampaigns
             'revenue_type' => $data['revenue_type'],
             'reward_amount' => $fixed ? $reward : null,
             'reward_rate' => $fixed ? null : $reward,
+            'incentive_rate' => $campaignRate,
             'max_points' => $points,
             'external_status' => $data['external_status'],
             'starts_at' => self::date($data['starts_at'] ?? null),
@@ -243,6 +258,7 @@ class ManualCampaigns
             'icon_url' => $c->icon_url,
             'revenue_type' => $c->revenue_type ?? 'fixed_amount',
             'reward' => $reward !== null ? self::trimDecimal((string) $reward) : '',
+            'incentive_rate' => $c->incentive_rate !== null ? self::trimDecimal((string) $c->incentive_rate) : null,
             'external_status' => $c->external_status === 'started' ? 'started' : 'paused',
             'starts_at' => $c->starts_at?->format('Y-m-d H:i'),
             'ends_at' => $c->ends_at?->format('Y-m-d H:i'),

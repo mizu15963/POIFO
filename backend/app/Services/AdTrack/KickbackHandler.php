@@ -49,9 +49,9 @@ class KickbackHandler implements CampaignMatcher
 
         $kind = self::KINDS[$params[self::KIND_PARAM]];
         $user = User::firstWhere('uid', (string) $params['suid']);
-        $points = self::pointsOf($params);
         $date = self::parseDate($params[$kind['date']]);
         $campaign = self::campaignOf($params);
+        $points = self::pointsOf($params, $campaign);
 
         $outcome = $this->ledger->record(self::PROVIDER, (string) $params['cv_id'], $kind['status'], $user, [
             'points' => $points,
@@ -122,10 +122,10 @@ class KickbackHandler implements CampaignMatcher
         return array_values(array_unique($errors));
     }
 
-    /** price × 会員への率（切り捨て） */
-    public static function pointsOf(array $params): int
+    /** price × 会員への率（切り捨て）。率は案件ごとの率、なければ ASP 共通（案件が見つからないときも ASP 共通） */
+    public static function pointsOf(array $params, ?Campaign $campaign = null): int
     {
-        return ManualCampaigns::pointsFor(self::PROVIDER, $params['price'] ?? '0');
+        return ManualCampaigns::pointsFor(self::PROVIDER, $params['price'] ?? '0', $campaign?->incentive_rate);
     }
 
     /**

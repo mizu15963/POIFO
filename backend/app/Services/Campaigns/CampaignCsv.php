@@ -28,10 +28,14 @@ class CampaignCsv
         'アイコンURL' => 'icon_url',
         '報酬の種類' => 'revenue_type',
         '報酬額' => 'reward',
+        '会員への率' => 'incentive_rate',
         '掲載状態' => 'external_status',
         '掲載開始' => 'starts_at',
         '掲載終了' => 'ends_at',
     ];
+
+    /** なくてもよい列（会員への率は 2026-12-20 に足したので、前の形の CSV も読めるように） */
+    public const OPTIONAL_COLUMNS = ['ポイフォ案件ID', '会員への率'];
 
     /** 1回に取り込める行数 */
     public const MAX_ROWS = 1000;
@@ -60,7 +64,7 @@ class CampaignCsv
         }
         $header = array_map(fn ($h) => trim((string) $h), $header);
         $unknown = array_diff($header, array_keys(self::COLUMNS));
-        $missing = array_diff(array_diff(array_keys(self::COLUMNS), ['ポイフォ案件ID']), $header);
+        $missing = array_diff(array_diff(array_keys(self::COLUMNS), self::OPTIONAL_COLUMNS), $header);
         if ($unknown !== [] || $missing !== []) {
             return self::fileError(trim(
                 ($missing ? '見出しが足りません: '.implode('・', $missing).'。' : '').
@@ -145,6 +149,7 @@ class CampaignCsv
                         $d['icon_url'],
                         ManualCampaigns::REVENUE_TYPES[$d['revenue_type']] ?? $d['revenue_type'],
                         $d['reward'],
+                        $d['incentive_rate'],
                         ManualCampaigns::STATUSES[$d['external_status']],
                         $d['starts_at'],
                         $d['ends_at'],
@@ -162,8 +167,8 @@ class CampaignCsv
         $input['revenue_type'] = array_search($input['revenue_type'], ManualCampaigns::REVENUE_TYPES, true) ?: $input['revenue_type'];
         $input['external_status'] = array_search($input['external_status'], ManualCampaigns::STATUSES, true) ?: $input['external_status'];
         $input['platform'] = $input['platform'] !== '' ? strtolower($input['platform']) : null;
-        foreach (['description', 'conversion_condition', 'icon_url', 'starts_at', 'ends_at', 'external_id'] as $optional) {
-            if ($input[$optional] === '') {
+        foreach (['description', 'conversion_condition', 'icon_url', 'starts_at', 'ends_at', 'external_id', 'incentive_rate'] as $optional) {
+            if (array_key_exists($optional, $input) && $input[$optional] === '') {
                 $input[$optional] = null;
             }
         }
@@ -183,6 +188,11 @@ class CampaignCsv
             }
         } elseif ($input['provider'] !== '' && $input['external_id'] !== null) {
             $campaign = Campaign::query()->where('provider', $input['provider'])->where('external_id', $input['external_id'])->first();
+        }
+
+        // 会員への率の列がない（前の形の）CSV では、今の案件の率を変えない
+        if (! array_key_exists('incentive_rate', $input)) {
+            $input['incentive_rate'] = $campaign ? ManualCampaigns::dataOf($campaign)['incentive_rate'] : null;
         }
 
         [$data, $validationErrors] = ManualCampaigns::validate($input, $campaign);

@@ -261,6 +261,20 @@ class AdTrackKickbackTest extends TestCase
         $this->assertSame(599, $campaign->fresh()->max_points);
     }
 
+    public function test_campaign_rate_is_used_for_points(): void
+    {
+        $user = User::factory()->create();
+        $campaign = app(ManualCampaigns::class)->save(null, $this->data(['external_id' => 'art400', 'revenue_type' => 'fixed_amount', 'reward' => '1000', 'incentive_rate' => '75']));
+        $this->assertSame(750, $campaign->max_points);
+
+        $this->send('pending', $this->params($user, ['sad' => (string) $campaign->id, 'xad' => 'art400']))->assertOk();
+
+        $conversion = Conversion::sole();
+        $this->assertSame(750, $conversion->points);
+        $this->assertSame(750, $conversion->expected_points);
+        $this->assertNull($conversion->hold_reason);
+    }
+
     public function test_unknown_member_is_held_and_can_be_assigned(): void
     {
         $this->send('pending', array_merge($this->params(User::factory()->make()), ['suid' => 'unknown-uid']))->assertOk();
