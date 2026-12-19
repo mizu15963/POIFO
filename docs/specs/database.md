@@ -26,8 +26,10 @@
 | 13 | `favorites` | お気に入り | 4.5 |
 | 14 | `news` | お知らせ | 11.1 |
 | 15 | `campaign_tags` | 案件の特集の印 | 4.3 |
-| 16 | `campaign_category_settings` | カテゴリの表示設定（メニューのボタンの表示名・並び・出すか） | 4.7 |
+| 16 | `campaign_categories` | カテゴリ（名前・メニューのボタンの表示名・並び・出すか） | 4.7 |
 | 17 | `user_active_days` | 会員がサイトを使った日（KPI の利用者数） | 9.3 |
+| 18 | `campaign_category_mappings` | ASP のカテゴリ名とポイフォのカテゴリの対応表（案件一覧 API から取り込む ASP） | 4.7 |
+| — | `campaign_category_settings` | 前のカテゴリの表示設定。2026-12-20 から使っていない（中身は `campaign_categories` に移した）。次のリリースで消す | — |
 | — | `sessions` `cache` `cache_locks` `jobs` `job_batches` `failed_jobs` | Laravel の仕組み用（セッション・キャッシュ・ロック・キュー）。API サーバを増やせるよう、すべて DB に置く | — |
 
 ## 2. テーブルのつながり
@@ -51,7 +53,8 @@ erDiagram
     users ||--o{ favorites : "お気に入り"
     campaigns ||--o{ favorites : ""
     campaigns ||--o{ campaign_tags : "特集の印"
-    campaigns }o..o| campaign_category_settings : "カテゴリ名で突き合わせ"
+    campaign_categories ||--o{ campaigns : "カテゴリ"
+    campaign_categories ||--o{ campaign_category_mappings : "対応先"
     admins ||--o{ news : "登録"
     admins ||--o{ point_transactions : "手動調整"
 ```
@@ -145,7 +148,8 @@ GF Rewards の案件は案件連携 API から取り込み（2026-12-17 に定�
 | `name` | VARCHAR(255) | | | 案件名 |
 | `description` | TEXT | ○ | | 案件の説明 |
 | `conversion_condition` | TEXT | ○ | | 成果の条件・注意事項 |
-| `category` | VARCHAR(64) | ○ | | カテゴリ（ASP の値のまま） |
+| `category_id` | BIGINT UNSIGNED | ○ | | カテゴリ（→ `campaign_categories`）。NULL は未分類。案件一覧 API の ASP は対応表から決める（機能仕様 4.7。2026-12-20） |
+| `category` | VARCHAR(64) | ○ | | 案件一覧 API の ASP が付けたカテゴリ名（そのまま残し、対応表を引く）。手入力・ダミーの案件は NULL（2026-12-20 より前に登録したものは名前が残っている） |
 | `platform` | VARCHAR(16) | ○ | | 対象端末: `ios`／`android`／`web`／`others` |
 | `user_platforms` | JSON | ○ | | 利用できる端末の一覧 |
 | `icon_url` | VARCHAR(1024) | ○ | | アイコン画像 |
@@ -165,7 +169,7 @@ GF Rewards の案件は案件連携 API から取り込み（2026-12-17 に定�
 | `is_featured` | TINYINT(1) | | 0 | 運営の設定: おすすめ |
 | `sort_order` | INT | | 0 | 運営の設定: 並び順（小さいほど前） |
 
-インデックス: `provider` + `external_id`（一意。NULL は重ならない扱い）、`external_status` + `is_hidden`
+インデックス: `provider` + `external_id`（一意。NULL は重ならない扱い）、`external_status` + `is_hidden`、`category_id`（外部キー。カテゴリは案件がつながっていると消せない）
 
 ### 4.5 `campaign_clicks`（案件への遷移）
 
@@ -433,19 +437,19 @@ GF Rewards の案件は案件連携 API から取り込み（2026-12-17 に定�
 
 インデックス: `conversion_id` + `type`（一意。二重に付けない）、`referee_user_id` + `type`（初回特典を1回だけにするため、アプリで確かめる）、`referrer_user_id` + `created_at`。状態（判定中・確定・否認）は `point_transactions` の状態を使う。
 
-### 4.17 `campaign_category_settings`（カテゴリの表示設定）
+### 4.17 `campaign_categories`（カテゴリ）
 
-機能仕様 4.7。ハンバーガーメニューの「カテゴリから探す」のボタンに出す短い表示名・並び・出すかどうかを、ASP のカテゴリ名ごとに1行持つ（管理画面 A18、2026-11-28）。行がないカテゴリは「ASP の名前のまま・件数順・出す」。`campaigns` とは外部キーでつながず、カテゴリ名で突き合わせる（カテゴリは ASP の文字列で、表がないため）。作ったときに見本の名前の9行を入れる。
+機能仕様 4.7。ポイフォで管理するカテゴリ（管理画面 A18、2026-12-20 に作り直し）。作ったときに前の `campaign_category_settings` の行と、案件にあるカテゴリ名を移す。
 
 | カラム | 型 | NULL | 既定 | 説明 |
 |---|---|---|---|---|
 | `id` | BIGINT UNSIGNED | | | 主キー |
-| `category` | VARCHAR(64) | | | ASP のカテゴリ名（`campaigns.category` と同じ値） |
-| `label` | VARCHAR(32) | ○ | | メニューのボタンに出す表示名。NULL なら ASP の名前のまま |
+| `name` | VARCHAR(64) | | | カテゴリの名前（案件一覧のタブ・案件カード、API の `category`） |
+| `label` | VARCHAR(32) | ○ | | メニューのボタンに出す表示名。NULL なら名前のまま |
 | `sort_order` | INT | ○ | | 並び順（小さいほど前）。NULL のものは決めたもののあとに掲載中の件数の多い順 |
 | `in_menu` | BOOLEAN | | true | メニューに出すか |
 
-インデックス: `category`（一意）
+インデックス: `name`（一意）
 
 ### 4.18 `email_verifications`（メールアドレスの確認）
 
@@ -472,6 +476,19 @@ GF Rewards の案件は案件連携 API から取り込み（2026-12-17 に定�
 | `user_id` | BIGINT UNSIGNED | | | 会員（→ `users`） |
 
 インデックス: `active_on` + `user_id`（主キー）、`user_id`
+
+### 4.20 `campaign_category_mappings`（ASP のカテゴリの対応表）
+
+機能仕様 4.7。案件一覧 API から取り込む ASP（GF Rewards など）のカテゴリ名を、ポイフォのカテゴリにつなぐ。取り込みで知らない名前が来たら `campaign_category_id` が NULL（未対応）の行を自動で足す。対応先を変えると、その ASP のその名前の案件の `campaigns.category_id` を付け直す。
+
+| カラム | 型 | NULL | 既定 | 説明 |
+|---|---|---|---|---|
+| `id` | BIGINT UNSIGNED | | | 主キー |
+| `provider` | VARCHAR(32) | | | ASP（`campaigns.provider` と同じ値） |
+| `external_name` | VARCHAR(64) | | | ASP のカテゴリ名（`campaigns.category` と同じ値） |
+| `campaign_category_id` | BIGINT UNSIGNED | ○ | | 対応先のカテゴリ（→ `campaign_categories`）。NULL は未対応。カテゴリを消すと NULL に戻る |
+
+インデックス: `provider` + `external_name`（一意）
 
 ## 5. 気づいた点
 
