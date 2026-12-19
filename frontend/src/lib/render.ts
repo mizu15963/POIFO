@@ -54,6 +54,46 @@ export function campaignCard(c: CampaignSummary, options: { ended?: boolean } = 
     </div>`;
 }
 
+const PLATFORM_LABEL: Record<string, string> = { ios: 'iPhone', android: 'Android', pc: 'PC' };
+
+/**
+ * 案件の詳しいカード（案件一覧の「詳しく表示」。2026-12-20 yamada さん「詳しく表示のわりに中身が見られない」）。
+ * アイコン｜案件名（3行まで）・ポイント・カテゴリと対応端末｜☆。その下に成果地点ごとの行（名前とポイント、3件まで）と、
+ * 判定までの日数・掲載終了日。案件詳細を開かなくても「何をすると何P」が分かるようにする。
+ */
+export function campaignDetailCard(c: CampaignSummary, categoryLabel?: (name: string) => string): string {
+  const icon = safeUrl(c.icon_url);
+  const category = c.category ? (categoryLabel?.(c.category) ?? c.category) : '';
+  const platforms = c.user_platforms.map((p) => PLATFORM_LABEL[p]).filter(Boolean);
+  const actions = c.actions.filter((a) => a.name);
+  const shown = actions.slice(0, 3);
+  const days = actions.map((a) => a.approve_days).filter((d): d is number => d != null);
+  const minDays = days.length ? Math.min(...days) : null;
+  const maxDays = days.length ? Math.max(...days) : null;
+  const facts = [
+    minDays != null ? `判定まで約${minDays === maxDays ? minDays : `${minDays}〜${maxDays}`}日` : '',
+    c.ends_at ? `${formatMonthDay(c.ends_at)}まで` : '',
+  ].filter(Boolean);
+  return `
+    <div class="card campaign-dcard">
+      <a class="campaign-dcard__link" href="/campaigns/detail/?id=${c.id}">
+        <span class="campaign-dcard__head">
+          ${icon ? `<img class="campaign-dcard__icon" src="${escapeHtml(icon)}" alt="" loading="lazy" width="72" height="72">` : '<span class="campaign-dcard__icon campaign-dcard__icon--none" aria-hidden="true"></span>'}
+          <span class="campaign-dcard__body">
+            <span class="campaign-dcard__name">${escapeHtml(c.name)}</span>
+            <span class="campaign-dcard__points${c.points == null ? ' campaign-dcard__points--none' : ''}">${campaignPointsHtml(c)}</span>
+            ${category || platforms.length ? `<span class="campaign-dcard__meta">${escapeHtml(category)}${platforms.length ? `<span class="campaign-dcard__platforms">${platforms.map((p) => `<span>${escapeHtml(p)}</span>`).join('')}</span>` : ''}</span>` : ''}
+          </span>
+        </span>
+        ${shown.length ? `<span class="campaign-dcard__actions">${shown
+          .map((a) => `<span class="campaign-dcard__action"><span>${escapeHtml(a.name ?? '')}</span><strong>${a.points != null ? escapeHtml(formatPoints(a.points)) : '条件をご確認ください'}</strong></span>`)
+          .join('')}${actions.length > shown.length ? `<span class="campaign-dcard__more">ほか${actions.length - shown.length}件の獲得条件</span>` : ''}</span>` : ''}
+        ${facts.length ? `<span class="campaign-dcard__facts">${escapeHtml(facts.join('・'))}</span>` : ''}
+      </a>
+      ${favoriteButton(c.id, c.is_favorite)}
+    </div>`;
+}
+
 /**
  * 案件のタイル（3列で並べる表示。2026-12-20 先方要望、参考は大手ポイントサイトの「スペシャルセレクト」の並び）。
  * 正方形の画像・案件名（2行まで）・ポイント。favorite を付けると画像の右上にお気に入りの☆を重ねる

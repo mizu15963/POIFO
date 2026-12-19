@@ -490,6 +490,121 @@ a.card:hover {
   height: 20px;
 }
 
+/* 案件の詳しいカード（案件一覧の「詳しく表示」。render.ts の campaignDetailCard）。☆は右上に重ねる */
+.campaign-dcard {
+  position: relative;
+  padding: 12px;
+}
+.campaign-dcard:hover {
+  border-color: var(--color-brand);
+}
+.campaign-dcard__link {
+  display: grid;
+  gap: 10px;
+  color: inherit;
+  text-decoration: none;
+}
+.campaign-dcard__head {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding-right: 32px;
+}
+.campaign-dcard__icon {
+  flex-shrink: 0;
+  width: 72px;
+  height: 72px;
+  border-radius: 12px;
+  object-fit: cover;
+  background: var(--color-brand-bg);
+}
+.campaign-dcard__body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.campaign-dcard__name {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: 700;
+  line-height: 1.4;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+.campaign-dcard__points {
+  font-weight: 800;
+  font-size: 1.3rem;
+  line-height: 1.3;
+  color: var(--color-accent-strong);
+}
+.campaign-dcard__points--none {
+  font-weight: 700;
+  font-size: 0.8rem;
+  color: var(--color-muted);
+}
+.campaign-dcard__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 0.78rem;
+  color: var(--color-muted);
+}
+.campaign-dcard__platforms {
+  display: inline-flex;
+  gap: 4px;
+}
+.campaign-dcard__platforms span {
+  padding: 0 6px;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  font-size: 0.72rem;
+  line-height: 1.6;
+}
+.campaign-dcard__actions {
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--color-page-bg);
+  font-size: 0.85rem;
+}
+.campaign-dcard__action {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.campaign-dcard__action span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.campaign-dcard__action span::before {
+  content: '●';
+  margin-right: 4px;
+  color: var(--color-brand);
+  font-size: 0.6rem;
+  vertical-align: 0.15em;
+}
+.campaign-dcard__action strong {
+  flex-shrink: 0;
+  color: var(--color-accent-strong);
+}
+.campaign-dcard__more {
+  font-size: 0.78rem;
+  color: var(--color-muted);
+}
+.campaign-dcard__facts {
+  font-size: 0.78rem;
+  color: var(--color-muted);
+}
+.campaign-dcard .fav-btn {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+
 /* 案件一覧の表示の切り替え（並べて表示｜詳しく表示） */
 .view-switch {
   display: flex;

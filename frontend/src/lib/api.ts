@@ -46,6 +46,10 @@ export type CampaignSummary = {
   points_is_max: boolean;
   is_featured: boolean;
   ends_at: string | null;
+  /** 対応端末（ios / android / pc）。案件一覧の「詳しく表示」で出す */
+  user_platforms: string[];
+  /** 成果地点（名前・定額のポイント・判定までの日数）。定率の地点は points が null */
+  actions: { name: string | null; points: number | null; approve_days: number | null }[];
   /** ログイン中ならお気に入り登録済みか（未ログインは常に false） */
   is_favorite: boolean;
 };
@@ -94,7 +98,7 @@ export type ExchangeMethod = {
   requires_recipient: boolean;
 };
 
-export type CampaignDetail = CampaignSummary & {
+export type CampaignDetail = Omit<CampaignSummary, 'actions'> & {
   description: string | null;
   conversion_condition: string | null;
   actions: { name: string | null; description: string | null; points: number | null; approve_days: number | null }[];

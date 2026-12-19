@@ -33,7 +33,7 @@ import Visual from '../../components/Visual.astro';
   import { fetchCampaignCategories, fetchCampaigns } from '../../lib/api';
   import { escapeHtml } from '../../lib/format';
   import { bindFavoriteButtons } from '../../lib/favorite';
-  import { campaignCard, campaignTile, emptyState, loadError } from '../../lib/render';
+  import { campaignDetailCard, campaignTile, emptyState, loadError } from '../../lib/render';
   import type { CampaignSummary } from '../../lib/api';
   import { campaignMenuFromSearch } from '../../lib/campaign-menu';
   import { PRE_OPEN } from '../../lib/config';
@@ -54,6 +54,9 @@ import Visual from '../../components/Visual.astro';
     onChange: (id, on) => loaded.forEach((c) => c.id === id && (c.is_favorite = on)),
   });
 
+  // カテゴリの表示名（管理画面 A18）。詳しく表示のカテゴリに使う
+  let categoryLabels = new Map<string, string>();
+
   type View = 'tiles' | 'cards';
   const VIEW_KEY = 'poifo.campaignView';
   const viewSwitch = document.querySelector<HTMLElement>('.view-switch')!;
@@ -66,7 +69,7 @@ import Visual from '../../components/Visual.astro';
   })();
 
   const itemsHtml = (items: CampaignSummary[]) =>
-    items.map((c) => (view === 'tiles' ? campaignTile(c, { favorite: true }) : campaignCard(c))).join('');
+    items.map((c) => (view === 'tiles' ? campaignTile(c, { favorite: true }) : campaignDetailCard(c, (name) => categoryLabels.get(name) || name))).join('');
 
   /** 案件の入れ物を今の表示に合わせて作り直す（タイルは ul、カードは div の縦並び） */
   function renderAll() {
@@ -144,7 +147,10 @@ import Visual from '../../components/Visual.astro';
 
   if (!menu) {
     fetchCampaignCategories()
-      .then((cats) => renderTabs(cats.map((c) => c.name)))
+      .then((cats) => {
+        categoryLabels = new Map(cats.map((c) => [c.name, c.label]));
+        renderTabs(cats.map((c) => c.name));
+      })
       .catch(() => renderTabs([]));
   }
   load();
