@@ -4,17 +4,26 @@ namespace App\Models;
 
 use Database\Factories\AdminFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 
 /**
  * 管理画面のユーザー（運営スタッフ）。ガード admin で認証する。
+ * 権限は管理者（owner: 全部＋管理ユーザの追加・変更・削除）とスタッフ（staff: 管理ユーザ関連以外）。機能仕様 9.4
+ * 削除は操作ログ・振込記録がひもづくので論理削除（deleted_at）。削除した管理ユーザはログインできない
  */
 class Admin extends Authenticatable
 {
     /** @use HasFactory<AdminFactory> */
-    use HasFactory;
+    use HasFactory, SoftDeletes;
 
-    protected $fillable = ['name', 'email', 'password', 'is_active'];
+    public const ROLE_OWNER = 'owner';
+
+    public const ROLE_STAFF = 'staff';
+
+    public const ROLE_LABELS = [self::ROLE_OWNER => '管理者', self::ROLE_STAFF => 'スタッフ'];
+
+    protected $fillable = ['name', 'email', 'password', 'role', 'is_active'];
 
     protected $hidden = ['password', 'two_factor_secret', 'remember_token'];
 
@@ -28,6 +37,16 @@ class Admin extends Authenticatable
             'last_login_at' => 'datetime',
             'is_active' => 'boolean',
         ];
+    }
+
+    public function isOwner(): bool
+    {
+        return $this->role === self::ROLE_OWNER;
+    }
+
+    public function roleLabel(): string
+    {
+        return self::ROLE_LABELS[$this->role] ?? $this->role;
     }
 
     public function hasTwoFactor(): bool

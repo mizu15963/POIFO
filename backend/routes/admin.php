@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\AdminUserController;
 use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\CampaignCategoryController;
 use App\Http\Controllers\Admin\CampaignController;
@@ -11,6 +12,7 @@ use App\Http\Controllers\Admin\NewsController;
 use App\Http\Controllers\Admin\PostbackController;
 use App\Http\Controllers\Admin\ReferralController;
 use App\Http\Controllers\Admin\WithdrawalController;
+use App\Models\Admin;
 use App\Models\PostbackLog;
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
@@ -19,6 +21,7 @@ use Illuminate\Support\Facades\Route;
 // 機能の仕様は docs/specs/functional-spec.md 9章、画面は docs/specs/screen-spec.md 4章
 Route::model('member', User::class);
 Route::model('log', PostbackLog::class);
+Route::model('adminUser', Admin::class);
 
 Route::name('admin.')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
@@ -28,7 +31,7 @@ Route::name('admin.')->group(function () {
     Route::get('/two-factor/setup', [AuthController::class, 'showSetup'])->name('two-factor.setup');
     Route::post('/two-factor/setup', [AuthController::class, 'setup']);
 
-    Route::middleware('auth:admin')->group(function () {
+    Route::middleware(['auth:admin', 'admin.active'])->group(function () {
         Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
         Route::get('/', HomeController::class)->name('home');
 
@@ -98,5 +101,19 @@ Route::name('admin.')->group(function () {
         Route::post('/postbacks/{log}/reprocess', [PostbackController::class, 'reprocess'])->name('postbacks.reprocess');
         Route::post('/conversions/{conversion}/assign', [PostbackController::class, 'assign'])->name('conversions.assign');
         Route::post('/conversions/{conversion}/resolve-conflict', [PostbackController::class, 'resolveConflict'])->name('conversions.resolve-conflict');
+
+        // 管理ユーザの追加・権限変更・停止・削除（管理者だけ。機能仕様 9.4）
+        Route::middleware('admin.owner')->group(function () {
+            Route::get('/admins', [AdminUserController::class, 'index'])->name('admins.index');
+            Route::get('/admins/create', [AdminUserController::class, 'create'])->name('admins.create');
+            Route::post('/admins', [AdminUserController::class, 'store'])->name('admins.store');
+            Route::get('/admins/{adminUser}/edit', [AdminUserController::class, 'edit'])->name('admins.edit');
+            Route::put('/admins/{adminUser}', [AdminUserController::class, 'update'])->name('admins.update');
+            Route::post('/admins/{adminUser}/suspend', [AdminUserController::class, 'suspend'])->name('admins.suspend');
+            Route::post('/admins/{adminUser}/resume', [AdminUserController::class, 'resume'])->name('admins.resume');
+            Route::post('/admins/{adminUser}/password', [AdminUserController::class, 'resetPassword'])->name('admins.password');
+            Route::post('/admins/{adminUser}/two-factor-reset', [AdminUserController::class, 'resetTwoFactor'])->name('admins.two-factor-reset');
+            Route::delete('/admins/{adminUser}', [AdminUserController::class, 'destroy'])->name('admins.destroy');
+        });
     });
 });

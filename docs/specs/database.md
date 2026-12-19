@@ -102,7 +102,7 @@ erDiagram
 
 ### 4.2 `admins`（管理者）
 
-会員とは別の表・別のログイン。二要素認証（認証アプリ）が必須。追加はサーバのコマンド（`admin:create`）で行う。
+会員とは別の表・別のログイン。二要素認証（認証アプリ）が必須。追加は管理画面の「管理ユーザ」（管理者だけ）か、最初の1人はサーバのコマンド（`admin:create`）で行う（機能仕様 9.4）。
 
 | カラム | 型 | NULL | 既定 | 説明 |
 |---|---|---|---|---|
@@ -110,14 +110,16 @@ erDiagram
 | `name` | VARCHAR(255) | | | 名前 |
 | `email` | VARCHAR(255) | | | ログインに使うメールアドレス。一意 |
 | `password` | VARCHAR(255) | | | パスワードのハッシュ |
+| `role` | VARCHAR(16) | | `staff` | 権限。`owner`（管理者）／`staff`（スタッフ）。2026-12-20 の追加時、それまでの行は `owner` にした |
 | `two_factor_secret` | TEXT | ○ | | 認証アプリの秘密鍵。暗号化 |
 | `two_factor_confirmed_at` | TIMESTAMP | ○ | | 認証アプリを登録した日時。空ならログイン後に登録画面へ |
 | `two_factor_last_timestep` | BIGINT UNSIGNED | ○ | | 最後に使った6桁コードの時間枠（同じコードの使い回しを防ぐ） |
 | `is_active` | TINYINT(1) | | 1 | 0 ならログインできない |
 | `last_login_at` | TIMESTAMP | ○ | | 最終ログイン |
 | `remember_token` | VARCHAR(100) | ○ | | Laravel の仕組み用 |
+| `deleted_at` | TIMESTAMP | ○ | | 削除した日時（論理削除）。入っていればログインできず、一覧にも出ない。記録のひもづけのため行は残す |
 
-インデックス: `email`（一意）
+インデックス: `email`（一意。削除した行も含むので、同じアドレスは使い回せない）
 
 ### 4.3 `admin_audit_logs`（操作ログ）
 
