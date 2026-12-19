@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\BankAccount;
 use App\Models\Campaign;
+use App\Models\CampaignCategory;
 use App\Models\Event;
 use App\Models\PointTransaction;
 use App\Models\User;
@@ -26,7 +27,7 @@ class DatabaseSeeder extends Seeder
         foreach ([['サンプル アプリインストール', 'アプリインストール', 300, true], ['サンプル 無料会員登録', '無料会員登録', 500, true], ['サンプル クレジットカード発行', 'クレジットカード（申込・発券）', 8000, false]] as $i => [$name, $category, $points, $featured]) {
             Campaign::updateOrCreate(['provider' => 'sample', 'external_id' => 'sample-'.$i], [
                 'name' => $name,
-                'category' => $category,
+                'category_id' => CampaignCategory::firstOrCreate(['name' => $category])->id,
                 'click_url' => 'https://example.com/click/sample-'.$i,
                 'external_status' => 'started',
                 'max_points' => $points,

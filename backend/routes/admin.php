@@ -57,9 +57,12 @@ Route::name('admin.')->group(function () {
         Route::post('/campaigns/dummies', [CampaignController::class, 'storeDummies'])->name('campaigns.dummies.store');
         Route::delete('/campaigns/dummies', [CampaignController::class, 'destroyDummies'])->name('campaigns.dummies.destroy');
 
-        // カテゴリの表示（メニューのボタンの表示名・並び・出すかどうか。機能仕様 4.7）
+        // カテゴリと ASP のカテゴリの対応表（機能仕様 4.7）
         Route::get('/campaign-categories', [CampaignCategoryController::class, 'index'])->name('campaign-categories.index');
         Route::put('/campaign-categories', [CampaignCategoryController::class, 'update'])->name('campaign-categories.update');
+        Route::post('/campaign-categories', [CampaignCategoryController::class, 'store'])->name('campaign-categories.store');
+        Route::put('/campaign-categories/mappings', [CampaignCategoryController::class, 'updateMappings'])->name('campaign-categories.mappings.update');
+        Route::delete('/campaign-categories/{category}', [CampaignCategoryController::class, 'destroy'])->name('campaign-categories.destroy');
 
         // イベントと参加者
         Route::resource('events', EventController::class);

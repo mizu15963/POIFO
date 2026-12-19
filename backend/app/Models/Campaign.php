@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
@@ -49,6 +50,12 @@ class Campaign extends Model
             ->where('is_hidden', false)
             ->where(fn (Builder $q) => $q->whereNull('starts_at')->orWhere('starts_at', '<=', now()))
             ->where(fn (Builder $q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()));
+    }
+
+    /** ポイフォのカテゴリ（機能仕様 4.7）。category 列は ASP が付けたカテゴリ名なので名前を分けている */
+    public function campaignCategory(): BelongsTo
+    {
+        return $this->belongsTo(CampaignCategory::class, 'category_id');
     }
 
     public function tags(): HasMany

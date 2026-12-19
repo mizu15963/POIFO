@@ -58,7 +58,7 @@ class CampaignController extends Controller
 
         return view('admin.campaigns.index', [
             // お気に入り数はおすすめ設定の参考にする（機能仕様 4.5）
-            'campaigns' => $query->with('tags')->withCount('favorites')->orderByDesc('is_featured')->orderBy('sort_order')->orderByDesc('id')->paginate(50)->withQueryString(),
+            'campaigns' => $query->with(['tags', 'campaignCategory'])->withCount('favorites')->orderByDesc('is_featured')->orderBy('sort_order')->orderByDesc('id')->paginate(50)->withQueryString(),
             'listedIds' => $listedIds,
             'filter' => $filter,
             'keyword' => $keyword,
@@ -237,7 +237,7 @@ class CampaignController extends Controller
     }
 
     /** @return array<string, string> 絞り込みの ASP */
-    private static function providerOptions(): array
+    public static function providerOptions(): array
     {
         return collect(ManualCampaigns::providers())->map(fn ($p) => $p['name'])->all()
             + ['gf_rewards' => 'GF Rewards', DummyCampaigns::PROVIDER => 'ダミー'];

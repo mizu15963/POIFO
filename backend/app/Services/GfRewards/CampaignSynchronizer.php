@@ -3,6 +3,7 @@
 namespace App\Services\GfRewards;
 
 use App\Models\Campaign;
+use App\Services\Campaigns\CategoryMappings;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -21,8 +22,9 @@ class CampaignSynchronizer
         $items = $this->client->fetchAll();
         $now = now();
         $seen = [];
+        $categories = new CategoryMappings;
 
-        DB::transaction(function () use ($items, $now, &$seen) {
+        DB::transaction(function () use ($items, $now, $categories, &$seen) {
             foreach ($items as $item) {
                 if (empty($item['campaign_id']) || empty($item['click_url'])) {
                     continue;
@@ -36,7 +38,9 @@ class CampaignSynchronizer
                         'name' => (string) ($item['name'] ?? ''),
                         'description' => $item['description'] ?? null,
                         'conversion_condition' => $item['conversion_condition'] ?? null,
-                        'category' => $item['category'] ?? null,
+                        // ASP のカテゴリ名は残し、ポイフォのカテゴリは対応表で決める（機能仕様 4.7）
+                        'category' => isset($item['category']) ? mb_substr((string) $item['category'], 0, 64) : null,
+                        'category_id' => $categories->categoryIdFor('gf_rewards', $item['category'] ?? null),
                         'platform' => $item['platform'] ?? null,
                         'user_platforms' => $item['user_platform'] ?? [],
                         'icon_url' => $item['icon_url'] ?? null,
