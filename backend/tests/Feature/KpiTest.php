@@ -88,6 +88,8 @@ class KpiTest extends TestCase
 
         DB::table('point_transactions')->insert([
             ['user_id' => $a->id, 'type' => 'conversion', 'status' => 'confirmed', 'points' => 300, 'conversion_id' => $c1, 'confirmed_at' => '2026-12-10 09:00', 'created_at' => now(), 'updated_at' => now()],
+            ['user_id' => $a->id, 'type' => 'adjustment', 'status' => 'confirmed', 'points' => 50, 'conversion_id' => null, 'confirmed_at' => '2026-12-10 10:00', 'created_at' => now(), 'updated_at' => now()],
+            ['user_id' => $a->id, 'type' => 'adjustment', 'status' => 'confirmed', 'points' => -20, 'conversion_id' => null, 'confirmed_at' => '2026-12-10 11:00', 'created_at' => now(), 'updated_at' => now()],
             ['user_id' => $a->id, 'type' => 'withdrawal', 'status' => 'confirmed', 'points' => -100, 'conversion_id' => null, 'confirmed_at' => '2026-12-11 09:00', 'created_at' => now(), 'updated_at' => now()],
         ]);
         DB::table('withdrawal_requests')->insert([
@@ -108,8 +110,10 @@ class KpiTest extends TestCase
         $this->assertSame(1, $daily['2026-12-10']['approved']);
         $this->assertSame(1, $daily['2026-12-10']['rejected']);
         $this->assertSame(500, $daily['2026-12-10']['revenue']);
-        $this->assertSame(300, $daily['2026-12-10']['points_granted']);
-        $this->assertSame(200, $daily['2026-12-10']['gross_profit']);
+        $this->assertSame(300, $daily['2026-12-10']['points_earned']);
+        // 管理画面からの付与はプラスの調整だけ
+        $this->assertSame(50, $daily['2026-12-10']['points_admin']);
+        $this->assertSame(150, $daily['2026-12-10']['gross_profit']);
         $this->assertSame(1, $daily['2026-12-11']['withdrawals']);
         $this->assertSame(1000, $daily['2026-12-11']['withdrawal_yen']);
 
