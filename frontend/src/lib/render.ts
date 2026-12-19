@@ -55,6 +55,24 @@ export function campaignCard(c: CampaignSummary, options: { ended?: boolean } = 
 }
 
 /**
+ * 案件のタイル（3列で並べる表示。2026-12-20 先方要望、参考は大手ポイントサイトの「スペシャルセレクト」の並び）。
+ * 正方形の画像・案件名（2行まで）・ポイント。favorite を付けると画像の右上にお気に入りの☆を重ねる
+ * （案件一覧では付ける。トップは案件の行と同じく付けない）。リンクの中にボタンを入れられないので、☆はリンクの外に重ねる。
+ */
+export function campaignTile(c: CampaignSummary, options: { favorite?: boolean } = {}): string {
+  const icon = safeUrl(c.icon_url);
+  return `
+    <li class="campaign-tile">
+      <a class="campaign-tile__link" href="/campaigns/detail/?id=${c.id}">
+        ${icon ? `<img class="campaign-tile__img" src="${escapeHtml(icon)}" alt="" loading="lazy" width="120" height="120">` : '<span class="campaign-tile__img campaign-tile__img--none" aria-hidden="true"></span>'}
+        <span class="campaign-tile__name">${escapeHtml(c.name)}</span>
+        <span class="campaign-tile__points${c.points == null ? ' campaign-tile__points--none' : ''}">${campaignPointsHtml(c)}</span>
+      </a>
+      ${options.favorite ? favoriteButton(c.id, c.is_favorite) : ''}
+    </li>`;
+}
+
+/**
  * 空・見つからない・読み込めないときの表示。pose を渡すとキャラクターを上に添える。
  * キャラクターは1画面1体まで（docs/brand/README.md「キャラクターの置き方」）なので、
  * すでにキャラクターがいる画面（トップ・イベント一覧など）では pose を渡さない。
