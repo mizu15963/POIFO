@@ -38,10 +38,11 @@ Artisan::command('points:expire', function (PointExpiry $expiry) {
 
 Schedule::command('points:expire')->dailyAt('03:10')->withoutOverlapping()->onOneServer();
 
-// 管理者の追加（最初の1人もこれで作る）。パスワードは対話で入力し、コマンド履歴に残さない
+// 管理者の追加（最初の1人はこれで作る。2人目からは管理画面の「管理ユーザ」でも追加できる）。
+// 権限は「管理者」（owner）。パスワードは対話で入力し、コマンド履歴に残さない
 Artisan::command('admin:create {email} {name}', function (string $email, string $name) {
-    if (Admin::where('email', Str::lower($email))->exists()) {
-        $this->error('このメールアドレスの管理者は既にいます。');
+    if (Admin::withTrashed()->where('email', Str::lower($email))->exists()) {
+        $this->error('このメールアドレスの管理者は既にいます（削除した管理ユーザを含みます）。');
 
         return 1;
     }
@@ -54,7 +55,7 @@ Artisan::command('admin:create {email} {name}', function (string $email, string 
         return 1;
     }
 
-    Admin::create(['email' => Str::lower($email), 'name' => $name, 'password' => $password, 'is_active' => true]);
+    Admin::create(['email' => Str::lower($email), 'name' => $name, 'password' => $password, 'role' => Admin::ROLE_OWNER, 'is_active' => true]);
     $this->info('管理者を作成しました。初回ログイン時に二要素認証を登録します。');
 })->purpose('管理画面の管理者を追加する');
 

@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Middleware\EnsureAdminIsActive;
+use App\Http\Middleware\EnsureAdminIsOwner;
 use App\Http\Middleware\RestrictViewerHost;
 use App\Http\Middleware\UseViewerHostForUrls;
 use Dedoc\Scramble\Scramble;
@@ -26,7 +28,7 @@ return Application::configure(basePath: dirname(__DIR__))
             Route::middleware(['web', 'viewer.host:admin'])->group(base_path('routes/admin.php'));
             // API 仕様書（Scramble）。管理画面の中に置き、管理者のログイン（パスワード＋二要素認証）が済んだ人だけに見せる。
             // 成果通知の受け口も載るので、api. には出さない。Try It は api. へ送る（AppServiceProvider・config/cors.php）
-            Route::middleware(['web', 'viewer.host:admin', 'auth:admin'])->group(function () {
+            Route::middleware(['web', 'viewer.host:admin', 'auth:admin', 'admin.active'])->group(function () {
                 Scramble::registerUiRoute('docs/api')->name('admin.api-docs.ui');
                 Scramble::registerJsonSpecificationRoute('docs/api.json')->name('admin.api-docs.json');
             });
@@ -38,7 +40,11 @@ return Application::configure(basePath: dirname(__DIR__))
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->alias(['viewer.host' => RestrictViewerHost::class]);
+        $middleware->alias([
+            'viewer.host' => RestrictViewerHost::class,
+            'admin.active' => EnsureAdminIsActive::class,
+            'admin.owner' => EnsureAdminIsOwner::class,
+        ]);
         // リダイレクト先の URL をオリジン名（origin.<domain>）ではなく閲覧者のホスト名で作る
         $middleware->prepend(UseViewerHostForUrls::class);
         // ホストの判定はセッション・認証より先に行う（api. から管理画面の URL を叩いたとき、ログイン画面へ

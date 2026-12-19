@@ -10,11 +10,18 @@
         * { box-sizing: border-box; }
         body { font-family: "Noto Sans JP", "Hiragino Kaku Gothic ProN", Meiryo, sans-serif; color: var(--text); margin: 0; background: #F7FAFA; line-height: 1.6; }
         header { background: var(--text); color: #fff; }
-        header .inner, main { max-width: 1200px; margin: 0 auto; padding: 0 16px; }
-        header .inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; min-height: 52px; gap: 16px; }
-        header a { color: #fff; text-decoration: none; margin-right: 16px; }
+        header .inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; min-height: 52px; gap: 16px; padding: 0 16px; }
+        header a { color: #fff; text-decoration: none; }
         header .brand { font-weight: 700; border-left: 4px solid var(--brand); padding-left: 8px; }
-        main { padding-top: 24px; padding-bottom: 48px; }
+        header .account { display: flex; align-items: center; gap: 16px; }
+        header .account form { margin: 0; }
+        .layout { display: flex; align-items: flex-start; }
+        .sidebar { flex: 0 0 200px; position: sticky; top: 0; max-height: 100vh; overflow-y: auto; background: #fff; border-right: 1px solid var(--border); min-height: calc(100vh - 52px); padding: 12px 0 24px; font-size: .92rem; }
+        .sidebar .group { margin-top: 12px; padding: 0 16px 4px; color: var(--muted); font-size: .78rem; font-weight: 600; }
+        .sidebar a { display: block; padding: 6px 16px; color: var(--text); text-decoration: none; border-left: 3px solid transparent; }
+        .sidebar a:hover { background: var(--brand-bg); }
+        .sidebar a.active { background: var(--brand-bg); border-left-color: var(--brand); font-weight: 600; }
+        main { flex: 1; min-width: 0; max-width: 1200px; margin: 0 auto; padding: 24px 24px 48px; }
         h1 { font-size: 1.3rem; font-weight: 600; margin: 0 0 16px; }
         .card { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
         .narrow { max-width: 420px; margin: 48px auto; }
@@ -53,29 +60,58 @@
 </head>
 <body>
 @auth('admin')
+@php
+    $me = auth('admin')->user();
+    // 左のサイドメニュー（管理ユーザ関連以外の画面）。[見出し => [[表示名, ルート名, 現在地の判定]]]。画面仕様 4章
+    $menu = [
+        '' => [
+            ['ホーム', 'admin.home', 'admin.home'],
+            ['KPI', 'admin.kpi.index', 'admin.kpi.*'],
+        ],
+        '換金・成果' => [
+            ['換金申請', 'admin.withdrawals.index', 'admin.withdrawals.*'],
+            ['成果通知の受信ログ', 'admin.postbacks.index', 'admin.postbacks.*'],
+            ['保留した成果', 'admin.conversions.held', 'admin.conversions.*'],
+        ],
+        '会員' => [
+            ['会員', 'admin.members.index', 'admin.members.*'],
+            ['紹介報酬', 'admin.referrals.rewards', 'admin.referrals.rewards'],
+            ['紹介の設定', 'admin.referrals.settings', 'admin.referrals.settings*'],
+        ],
+        '掲載' => [
+            ['案件', 'admin.campaigns.index', 'admin.campaigns.*'],
+            ['カテゴリ', 'admin.campaign-categories.index', 'admin.campaign-categories.*'],
+            ['イベント', 'admin.events.index', 'admin.events.*'],
+            ['お知らせ', 'admin.news.index', 'admin.news.*'],
+        ],
+    ];
+@endphp
 <header>
     <div class="inner">
-        <nav>
-            <a class="brand" href="{{ route('admin.home') }}">POIFO 管理画面</a>
-            <a href="{{ route('admin.kpi.index') }}">KPI</a>
-            <a href="{{ route('admin.withdrawals.index') }}">換金申請</a>
-            <a href="{{ route('admin.members.index') }}">会員</a>
-            <a href="{{ route('admin.campaigns.index') }}">案件</a>
-            <a href="{{ route('admin.campaign-categories.index') }}">カテゴリ</a>
-            <a href="{{ route('admin.events.index') }}">イベント</a>
-            <a href="{{ route('admin.news.index') }}">お知らせ</a>
-            <a href="{{ route('admin.referrals.rewards') }}">紹介報酬</a>
-            <a href="{{ route('admin.referrals.settings') }}">紹介の設定</a>
-            <a href="{{ route('admin.postbacks.index') }}">成果通知</a>
-            <a href="{{ route('admin.api-docs.ui') }}" target="_blank" rel="noopener">API 仕様書</a>
-        </nav>
-        <form method="post" action="{{ route('admin.logout') }}">
-            @csrf
-            <span class="muted" style="color:#ccc;margin-right:8px">{{ auth('admin')->user()->name }}</span>
-            <button type="submit" class="btn-outline">ログアウト</button>
-        </form>
+        <a class="brand" href="{{ route('admin.home') }}">POIFO 管理画面</a>
+        <div class="account">
+            @if ($me->isOwner())
+                <a href="{{ route('admin.admins.index') }}">管理ユーザ</a>
+            @endif
+            <span style="color:#ccc">{{ $me->name }}（{{ $me->roleLabel() }}）</span>
+            <form method="post" action="{{ route('admin.logout') }}">
+                @csrf
+                <button type="submit" class="btn-outline">ログアウト</button>
+            </form>
+        </div>
     </div>
 </header>
+<div class="layout">
+<nav class="sidebar" aria-label="メニュー">
+    @foreach ($menu as $group => $items)
+        @if ($group !== '')<div class="group">{{ $group }}</div>@endif
+        @foreach ($items as [$label, $route, $pattern])
+            <a href="{{ route($route) }}" @class(['active' => request()->routeIs($pattern)])>{{ $label }}</a>
+        @endforeach
+    @endforeach
+    <div class="group">開発</div>
+    <a href="{{ route('admin.api-docs.ui') }}" target="_blank" rel="noopener">API 仕様書</a>
+</nav>
 @endauth
 <main>
     @if (session('status'))
@@ -86,5 +122,8 @@
     @endif
     @yield('content')
 </main>
+@auth('admin')
+</div>
+@endauth
 </body>
 </html>

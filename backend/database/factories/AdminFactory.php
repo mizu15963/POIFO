@@ -18,8 +18,15 @@ class AdminFactory extends Factory
             'name' => fake()->name(),
             'email' => fake()->unique()->safeEmail(),
             'password' => 'correct-horse-battery',
+            'role' => Admin::ROLE_STAFF,
             'is_active' => true,
         ];
+    }
+
+    /** 権限を「管理者」にする（管理ユーザの画面を使える） */
+    public function owner(): static
+    {
+        return $this->state(fn () => ['role' => Admin::ROLE_OWNER]);
     }
 
     /** 二要素認証を登録済みにする（テストでは secret を渡して使う） */
