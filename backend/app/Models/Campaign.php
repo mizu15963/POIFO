@@ -7,7 +7,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * ASP の案件のキャッシュ。is_hidden / is_featured / sort_order と特集の印（tags）は運営側の設定で、同期では上書きしない。
+ * 案件。GF Rewards の案件は案件連携 API のキャッシュ、AD.TRACK・自社の案件は管理画面で登録したもの（ManualCampaigns、機能仕様 4.9）。
+ * is_hidden / is_featured / sort_order と特集の印（tags）は運営側の設定で、取り込み・登録・CSV では上書きしない。
  */
 class Campaign extends Model
 {
@@ -35,6 +36,8 @@ class Campaign extends Model
             'is_hidden' => 'boolean',
             'is_featured' => 'boolean',
             'referral_excluded' => 'boolean',
+            'reward_amount' => 'decimal:2',
+            'reward_rate' => 'decimal:2',
         ];
     }
 

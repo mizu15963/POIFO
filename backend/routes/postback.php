@@ -4,8 +4,17 @@ use App\Http\Controllers\PostbackController;
 use App\Http\Middleware\VerifyPostbackSource;
 use Illuminate\Support\Facades\Route;
 
-// https://api.<domain>/postback/<POIFO_POSTBACK_PATH_TOKEN>/gf-rewards を GF Rewards の管理画面に登録する。
-// /postback/ 配下は WAF で ASP の送信元 IP だけを許可し、アプリでも秘密の文字列と送信元 IP を確かめる
+// 秘密の文字列と送信元 IP は受け口（ASP）ごと（config poifo.postback.sources）。WAF ではパスごとの IP 制限をしないので、
+// アプリの VerifyPostbackSource が唯一の IP 制限になる
+
+// GF Rewards（2026-12-04 提携終了。IP 許可リストを空にして全て拒否）: https://api.<domain>/postback/<秘密の文字列>/gf-rewards
 Route::match(['get', 'post'], '/{token}/gf-rewards', [PostbackController::class, 'gfRewards'])
-    ->middleware(VerifyPostbackSource::class)
+    ->middleware(VerifyPostbackSource::class.':gf_rewards')
     ->where('token', '[A-Za-z0-9_-]{1,128}');
+
+// AD.TRACK のキックバック（機能仕様 6.6）: https://api.<domain>/postback/<秘密の文字列>/adtrack/{auto|pending|approved|rejected}
+// の4本をセレスに登録する（実際の URL はリポジトリに書かない）
+Route::get('/{token}/adtrack/{kind}', [PostbackController::class, 'adTrack'])
+    ->middleware(VerifyPostbackSource::class.':adtrack')
+    ->where('token', '[A-Za-z0-9_-]{1,128}')
+    ->where('kind', '[A-Za-z0-9_-]{1,32}'); // 4種類以外は KickbackHandler が 400 にする（設定ミスに気付いてもらう）

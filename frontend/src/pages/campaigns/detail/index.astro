@@ -24,7 +24,7 @@ import EmailWarning from '../../../components/EmailWarning.astro';
   import { escapeHtml, formatDate, formatPoints, formatPointsNumber, safeUrl } from '../../../lib/format';
   import { needsEmail, needsWelcome, welcomeUrl } from '../../../lib/email';
   import { pointCardHtml } from '../../../lib/point-card';
-  import { emptyState } from '../../../lib/render';
+  import { emptyState, formatRate } from '../../../lib/render';
   import { whenMe } from '../../../lib/session';
 
   // カードの見出しの左に置く線のアイコン（装飾なので aria-hidden）
@@ -61,7 +61,7 @@ import EmailWarning from '../../../components/EmailWarning.astro';
       const actions = c.actions
         .map(
           (a) =>
-            `<li><span class="detail-actions__main"><strong>${escapeHtml(a.name ?? '')}</strong>${a.points != null ? `：${formatPoints(a.points)}` : ''}${a.approve_days != null ? `（判定まで約${a.approve_days}日）` : ''}</span>${a.description ? `<span class="detail-actions__desc prose">${escapeHtml(a.description)}</span>` : ''}</li>`,
+            `<li><span class="detail-actions__main"><strong>${escapeHtml(a.name ?? '')}</strong>${a.points != null ? `：${formatPoints(a.points)}` : a.points_rate != null ? `：${escapeHtml(formatRate(a.points_rate))}` : ''}${a.approve_days != null ? `（判定まで約${a.approve_days}日）` : ''}</span>${a.description ? `<span class="detail-actions__desc prose">${escapeHtml(a.description)}</span>` : ''}</li>`,
         )
         .join('');
       root.innerHTML = `
@@ -74,7 +74,13 @@ import EmailWarning from '../../../components/EmailWarning.astro';
           </div>
           ${favoriteButton(c.id, c.is_favorite)}
         </div>
-        ${c.points != null ? pointCardHtml({ label: c.points_is_max ? '最大獲得ポイント' : '獲得ポイント', value: formatPointsNumber(c.points) }) : '<p class="detail-points-none">ポイントは獲得条件をご覧ください</p>'}
+        ${
+          c.points != null
+            ? pointCardHtml({ label: c.points_is_max ? '最大獲得ポイント' : '獲得ポイント', value: formatPointsNumber(c.points) })
+            : c.points_rate != null
+              ? `<p class="detail-points-none">獲得ポイント：${escapeHtml(formatRate(c.points_rate))}</p>`
+              : '<p class="detail-points-none">ポイントは獲得条件をご覧ください</p>'
+        }
         ${
           needsWelcome(me)
             ? // メールアドレスを入れて規約に同意するまで案件に進めない。押せない灰色のボタンと、初回登録への案内（登録後はこの案件に戻る）
