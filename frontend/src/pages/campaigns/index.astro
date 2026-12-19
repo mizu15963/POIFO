@@ -18,7 +18,12 @@ import Visual from '../../components/Visual.astro';
       <!-- トップの案件メニュー（おすすめ・はじめて向け など）から来たときは、その説明と「すべての案件を見る」を出し、カテゴリのタブは出さない -->
       <p id="menu-note" class="menu-note" hidden><span id="menu-description"></span><a href="/campaigns/">すべての案件を見る</a></p>
       <nav id="categories" class="tabs" aria-label="カテゴリ" hidden></nav>
-      <div id="campaigns" class="grid grid--2" aria-live="polite"><p class="loading">読み込み中…</p></div>
+      <!-- 表示の切り替え（2026-12-20 先方要望）: 並べて表示（3列のタイル、既定）｜詳しく表示（今までの横長のカード）。選んだ方はこの端末で覚える -->
+      <div class="view-switch" role="group" aria-label="表示の切り替え">
+        <button type="button" data-view="tiles" aria-pressed="true"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="1.5" width="5" height="5" rx="1"/><rect x="9.5" y="1.5" width="5" height="5" rx="1"/><rect x="1.5" y="9.5" width="5" height="5" rx="1"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/></svg>並べて表示</button>
+        <button type="button" data-view="cards" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12M2 8h12M2 13h12"/></svg>詳しく表示</button>
+      </div>
+      <div id="campaigns" aria-live="polite"><p class="loading">読み込み中…</p></div>
       <p><button id="more" class="btn btn--outline" type="button" hidden>もっと見る</button></p>
     </div>
   </section>
@@ -28,7 +33,8 @@ import Visual from '../../components/Visual.astro';
   import { fetchCampaignCategories, fetchCampaigns } from '../../lib/api';
   import { escapeHtml } from '../../lib/format';
   import { bindFavoriteButtons } from '../../lib/favorite';
-  import { campaignCard, emptyState, loadError } from '../../lib/render';
+  import { campaignDetailCard, campaignTile, emptyState, loadError } from '../../lib/render';
+  import type { CampaignSummary } from '../../lib/api';
   import { campaignMenuFromSearch } from '../../lib/campaign-menu';
   import { PRE_OPEN } from '../../lib/config';
 
@@ -41,7 +47,49 @@ import Visual from '../../components/Visual.astro';
   // トップの案件メニュー（?featured=1・?tag=・?sort=points）で開いたとき
   const menu = campaignMenuFromSearch(search);
   let page = 1;
-  bindFavoriteButtons(list);
+  // 読み込んだ案件（表示を切り替えたときに描き直すため持っておく）
+  let loaded: CampaignSummary[] = [];
+  bindFavoriteButtons(list, {
+    // 描き直しても☆の状態が戻らないよう、持っている案件にも反映する
+    onChange: (id, on) => loaded.forEach((c) => c.id === id && (c.is_favorite = on)),
+  });
+
+  // カテゴリの表示名（管理画面 A18）。詳しく表示のカテゴリに使う
+  let categoryLabels = new Map<string, string>();
+
+  type View = 'tiles' | 'cards';
+  const VIEW_KEY = 'poifo.campaignView';
+  const viewSwitch = document.querySelector<HTMLElement>('.view-switch')!;
+  let view: View = (() => {
+    try {
+      return localStorage.getItem(VIEW_KEY) === 'cards' ? 'cards' : 'tiles';
+    } catch {
+      return 'tiles';
+    }
+  })();
+
+  const itemsHtml = (items: CampaignSummary[]) =>
+    items.map((c) => (view === 'tiles' ? campaignTile(c, { favorite: true }) : campaignDetailCard(c, (name) => categoryLabels.get(name) || name))).join('');
+
+  /** 案件の入れ物を今の表示に合わせて作り直す（タイルは ul、カードは div の縦並び） */
+  function renderAll() {
+    viewSwitch.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === view)));
+    list.innerHTML = view === 'tiles' ? `<ul class="campaign-tiles">${itemsHtml(loaded)}</ul>` : `<div class="grid">${itemsHtml(loaded)}</div>`;
+  }
+
+  viewSwitch.addEventListener('click', (ev) => {
+    const button = (ev.target as HTMLElement).closest<HTMLButtonElement>('button[data-view]');
+    if (!button || button.dataset.view === view) return;
+    view = button.dataset.view === 'cards' ? 'cards' : 'tiles';
+    try {
+      localStorage.setItem(VIEW_KEY, view);
+    } catch {
+      // 保存できなくても切り替えはする
+    }
+    if (loaded.length) renderAll();
+    else viewSwitch.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === view)));
+  });
+  viewSwitch.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === view)));
 
   if (menu) {
     category = '';
@@ -60,8 +108,11 @@ import Visual from '../../components/Visual.astro';
         : menu
           ? `${menu.label}は準備中です。`
           : '現在掲載中の案件はありません。';
-      if (page === 1) list.innerHTML = res.data.length ? '' : emptyState(emptyText, 'point');
-      list.insertAdjacentHTML('beforeend', res.data.map((c) => campaignCard(c)).join(''));
+      if (page === 1) loaded = [];
+      loaded.push(...res.data);
+      if (!loaded.length) list.innerHTML = emptyState(emptyText, 'point');
+      else if (page === 1) renderAll();
+      else list.firstElementChild!.insertAdjacentHTML('beforeend', itemsHtml(res.data));
       more.hidden = res.meta.current_page >= res.meta.last_page;
     } catch {
       list.innerHTML = loadError('案件を読み込めませんでした。時間をおいて再度お試しください。');
@@ -96,7 +147,10 @@ import Visual from '../../components/Visual.astro';
 
   if (!menu) {
     fetchCampaignCategories()
-      .then((cats) => renderTabs(cats.map((c) => c.name)))
+      .then((cats) => {
+        categoryLabels = new Map(cats.map((c) => [c.name, c.label]));
+        renderTabs(cats.map((c) => c.name));
+      })
       .catch(() => renderTabs([]));
   }
   load();
