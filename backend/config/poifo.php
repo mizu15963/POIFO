@@ -24,7 +24,7 @@ return [
         'allow_remote_addr_fallback' => (bool) env('POIFO_CLIENT_IP_FALLBACK', false),
     ],
 
-    // ASP からの成果通知（お金に直結するので、WAF に加えてアプリでも多重に確かめる）
+    // ASP からの成果通知（お金に直結するので、CloudFront の Function に加えてアプリでも多重に確かめる）
     'postback' => [
         // 受け口（ASP）ごとの秘密の文字列と送信元 IP（VerifyPostbackSource）。
         // - path_token: 受信 URL に入れる推測されにくい文字列（https://api.<domain>/postback/<これ>/<受け口>）。空なら受け付けない

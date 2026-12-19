@@ -145,6 +145,28 @@ variable "front_basic_auth" {
   }
 }
 
+# ---------------- 成果通知（ポストバック） ----------------
+variable "postback_source_cidrs" {
+  description = <<-EOT
+    成果通知の受け口ごとの許可 IP（CIDR 可、IPv4/IPv6）。キーは URL の受け口の名前（/postback/<秘密の文字列>/<受け口>/... の <受け口>。例: adtrack、gf-rewards）。
+    API 用 CloudFront の Function が、/postback/ 配下で許可 IP 以外・一覧にない受け口を 404 で返す（アプリには届かない）。
+    null（未設定）なら CloudFront では止めず、アプリの確認だけになる。GitHub Secrets: POSTBACK_SOURCE_CIDRS（JSON）
+  EOT
+  type        = map(list(string))
+  default     = null
+  sensitive   = true
+
+  validation {
+    condition = var.postback_source_cidrs == null ? true : alltrue(flatten([
+      for k, v in var.postback_source_cidrs : concat(
+        [can(regex("^[a-z0-9_-]{1,32}$", k))],
+        [for c in v : can(cidrhost(c, 0)) || can(cidrhost("${c}/32", 0)) || can(cidrhost("${c}/128", 0))]
+      )
+    ]))
+    error_message = "POSTBACK_SOURCE_CIDRS は {\"adtrack\": [\"203.0.113.10/32\"]} の形の JSON にしてください（受け口の名前は小文字・数字・-・_、値は IP か CIDR）。"
+  }
+}
+
 # ---------------- WAF ----------------
 variable "admin_allowed_cidrs" {
   description = "admin.（管理画面用の CloudFront）へのアクセスを許可する IP。IPv4（203.0.113.10/32）と IPv6（2001:db8:1:2::/64）を混ぜて書ける。空ならルールを作らない（二要素認証とレート制限で守る）。GitHub Secrets: ADMIN_ALLOWED_CIDRS"
