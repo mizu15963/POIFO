@@ -239,4 +239,19 @@ return [
     'media' => [
         'public_url' => env('MEDIA_PUBLIC_URL'),
     ],
+
+    /*
+     * 外部監視の合図（App\Services\Monitoring\Heartbeat、機能仕様 11.3）。CloudWatch にカスタムメトリクスを送り、
+     * terraform/app/monitoring.tf のアラームが途絶えたら管理者にメールする。
+     * キーはイベント画像と同じ IAM ユーザー（<project>-media-uploader。Terraform で数値を送る権限だけ足してある）
+     */
+    'monitor' => [
+        'enabled' => (bool) env('POIFO_MONITOR_ENABLED', env('APP_ENV') === 'production'),
+        'namespace' => env('POIFO_MONITOR_NAMESPACE', 'poifo'),
+        'region' => env('POIFO_MONITOR_REGION', env('MEDIA_AWS_REGION', 'ap-northeast-1')),
+        'key' => env('POIFO_MONITOR_AWS_ACCESS_KEY_ID', env('MEDIA_AWS_ACCESS_KEY_ID')),
+        'secret' => env('POIFO_MONITOR_AWS_SECRET_ACCESS_KEY', env('MEDIA_AWS_SECRET_ACCESS_KEY')),
+        // デジタルギフトのキュー（digital-gift）も見るか。発行のワーカーを動かしていない間は false にする
+        'gift_queue' => (bool) env('POIFO_MONITOR_GIFT_QUEUE', true),
+    ],
 ];

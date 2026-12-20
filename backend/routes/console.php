@@ -11,6 +11,7 @@ use App\Services\DigitalGift\DigitalGiftClient;
 use App\Services\Exchange\ExchangeMethod;
 use App\Services\Exchange\ExchangeMethods;
 use App\Services\GfRewards\CampaignSynchronizer;
+use App\Services\Monitoring\Heartbeat;
 use App\Services\Points\PointExpiry;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -37,6 +38,13 @@ Artisan::command('points:expire', function (PointExpiry $expiry) {
 })->purpose('有効期限が過ぎた会員のポイントを失効させる');
 
 Schedule::command('points:expire')->dailyAt('03:10')->withoutOverlapping()->onOneServer();
+
+// 外部監視の合図（CloudWatch。止まったら terraform/app/monitoring.tf のアラームがメールする。機能仕様 11.3）
+Artisan::command('monitor:heartbeat', function (Heartbeat $heartbeat) {
+    $heartbeat->beat();
+})->purpose('外部監視の合図を CloudWatch に送り、キューに合図のジョブを入れる');
+
+Schedule::command('monitor:heartbeat')->everyFiveMinutes()->withoutOverlapping()->onOneServer();
 
 // 管理者の追加（最初の1人はこれで作る。2人目からは管理画面の「管理ユーザ」でも追加できる）。
 // 権限は「管理者」（owner）。パスワードは対話で入力し、コマンド履歴に残さない

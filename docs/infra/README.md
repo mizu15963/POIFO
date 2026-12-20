@@ -136,6 +136,17 @@ app の apply で、ロググループ `/poifo/*`（90日で削除）と、書�
 apply ロールに CloudWatch Logs の権限を足したので、**先に bootstrap を手元PCで再 apply**（下の「2回目以降」）してから、**更新（Terraform）** を main で実行する。
 サーバ側の設定は [../server/README.md](../server/README.md) の「ログ（CloudWatch Logs）」。
 
+### 外部監視（CloudWatch のアラーム）を入れるとき
+
+app の apply で、SNS トピック `poifo-alarms` と、合図が途絶えたら知らせるアラーム（`poifo-heartbeat`・`poifo-queue-default`・`poifo-queue-gift`・`poifo-disk-free`）ができる。仕組みは機能仕様 11.3。
+
+1. apply ロールに CloudWatch・SNS の権限を足したので、**先に bootstrap を手元PCで再 apply**（下の「2回目以降」）
+2. **更新（Terraform）** を main で実行
+3. AWS コンソールの SNS → トピック `poifo-alarms` → 「サブスクリプションの作成」で、プロトコル「Eメール」・エンドポイントに通知先のアドレスを入れる（アドレスは公開される Actions ログに出さないよう Terraform では扱わない）
+4. 届いた確認メールの「Confirm subscription」を押す
+
+デジタルギフトの発行ワーカーを動かしていない間は、Variable `MONITOR_GIFT_QUEUE` を `false` にして更新を実行し、サーバの `.env` に `POIFO_MONITOR_GIFT_QUEUE=false` を足す（`poifo-queue-gift` が鳴り続けないように）。
+
 ### 2回目以降・別のPCから（再 apply・引き継ぎ）
 
 管理者のプロファイルで、バケット名を渡して init するだけ。state はバケットにあるので、どのPCからでも同じ結果になる。
