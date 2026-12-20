@@ -92,7 +92,7 @@ CloudFront のオリジン（`origin.<domain>`）は固定 IP を指したまま
 2. **新しいサーバを準備する**: `poifo-api-b` に SSH で入り、上の「手順」の1・3を行う（DB ユーザーは作らない）。
    - `/var/www/poifo/shared/.env` は a と同じ内容（a の `sudo cat` をコピー）
    - `/etc/poifo/server.env` も a と同じ（`ISSUE_CERT=true` なら、DNS で確認するのでこの時点で証明書を取れる）。ただし **`DIGITAL_GIFT_WORKER=false`**（固定 IP がまだ a なので、b からデジタルギフトを発行させない）
-   - `/etc/poifo/deploy-agent.env` は `SERVER_NAME=api-b`、**`MIGRATE=false`**（migrate は a が行う）
+   - `/etc/poifo/deploy-agent.env` は `SERVER_NAME=api-b`、**`MIGRATE=false`**（migrate は a が行う）。a からコピーしてよい（`PHP_FPM_SERVICE` はスクリプトがそのサーバの PHP の版に書き換える）
    - Actions → **デプロイ（バックエンド）** を手動実行する（a が migrate し、b はそれを待ってから同じリリースに切り替える）。
      `curl -s -o /dev/null -w '%{http_code}\n' http://localhost/up` が 200 になり、`sudo journalctl -u poifo-deploy-agent` にエラーがないことを確かめる。
      準備中に b が古いデプロイを取り込もうとして `wait for the primary migrate` で失敗していても、この手動実行で取り込み直せる

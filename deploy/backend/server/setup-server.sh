@@ -120,6 +120,13 @@ install -m 644 "$HERE/php-poifo.ini" "/etc/php/${PHP_VER}/cli/conf.d/99-poifo.in
 # コマンドの php（キューのワーカー・cron・deploy agent が使う）を PHP_VER に固定する。
 # PPA の自動更新で新しい版の CLI が入ると、既定では一番新しい版を指してしまい、拡張の入っていない版で動くため
 update-alternatives --set php "/usr/bin/php${PHP_VER}"
+# deploy agent がデプロイ後に reload する FPM も PHP_VER にそろえる（雛形や古い台からのコピーで古い版が残っていると、
+# nginx は新しい版につながるのに古い版を reload し続け、新しいコードが読み込まれないため）
+if grep -q '^PHP_FPM_SERVICE=' "$CONF_DIR/deploy-agent.env" \
+  && ! grep -qx "PHP_FPM_SERVICE=php${PHP_VER}-fpm" "$CONF_DIR/deploy-agent.env"; then
+  sed -i "s/^PHP_FPM_SERVICE=.*/PHP_FPM_SERVICE=php${PHP_VER}-fpm/" "$CONF_DIR/deploy-agent.env"
+  echo "deploy-agent.env の PHP_FPM_SERVICE を php${PHP_VER}-fpm に書き換えました"
+fi
 systemctl enable -q "php${PHP_VER}-fpm"
 systemctl restart "php${PHP_VER}-fpm"
 
