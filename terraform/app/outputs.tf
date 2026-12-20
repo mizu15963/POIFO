@@ -70,3 +70,8 @@ output "log_agent_user" {
   description = "サーバのログを CloudWatch Logs に送る IAM ユーザー（アクセスキーはコンソールで発行し、サーバの /etc/poifo/log-agent.env に入れる）"
   value       = aws_iam_user.log_agent.name
 }
+
+output "alarm_topic" {
+  description = "外部監視のアラームを送る SNS トピック（コンソールでメールの購読を足す）"
+  value       = aws_sns_topic.alarms.name
+}

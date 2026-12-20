@@ -211,3 +211,10 @@ variable "log_retention_days" {
   type        = number
   default     = 90
 }
+
+# 外部監視（monitoring.tf）
+variable "monitor_gift_queue" {
+  description = "デジタルギフト発行のワーカー（digital-gift キュー）も監視するか（Variable MONITOR_GIFT_QUEUE）"
+  type        = bool
+  default     = true
+}

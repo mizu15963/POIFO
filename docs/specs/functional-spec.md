@@ -885,6 +885,22 @@ GF Rewards から換金系サイトとして求められている対策と、そ
 - 送信できなかったときは画面にエラーを出し、入力した内容は消さない（運営宛ては同期で送り、受付の知らせはキューで送る）
 - API: `POST /v1/contact`（ログインなしで送れる。画面に見えない欄は `website`、確認のチェックは `confirm_help`、種類ごとの項目は上の表のキー）。メール経路は確認メールと同じ SES（SMTP）。SES のサンドボックス中は送り先アドレスも SES で確認済みにしておく
 
+### 11.3 外部監視（2026-12-20 yamada 決定）
+
+サーバ・DB・定期処理・キューのワーカーが止まったら、AWS（CloudWatch のアラーム → SNS）から管理者にメールする。アプリの管理者メール（`POIFO_ALERT_EMAILS`）はキュー経由なので、DB やワーカーが止まると届かないため。費用は CloudWatch・SNS の無料枠の中で月0円の見込み（[案と費用](https://claude.ai/artifact/MQPv1CXrsGRF2P1zsXRPij)）。
+
+| アラーム | 合図 | 知らせる条件 |
+|---|---|---|
+| `poifo-heartbeat` | 5分ごとの定期処理（`monitor:heartbeat`）が DB に問い合わせられたら `Heartbeat`=1 | 15分届かない（サーバ・DB・cron の停止） |
+| `poifo-queue-default` | 定期処理が入れた合図のジョブを通常のワーカーが処理したら `QueueHeartbeat`（Queue=default）=1 | 15分届かない |
+| `poifo-queue-gift` | 同じく `digital-gift` キューのワーカー | 15分届かない（発行のワーカーを動かしていない間は Variable `MONITOR_GIFT_QUEUE=false` とサーバの `POIFO_MONITOR_GIFT_QUEUE=false` で外す） |
+| `poifo-disk-free` | 定期処理が送るディスクの空き `DiskFreePercent` | 15分続けて15%未満 |
+
+- 復旧したときも「OK に戻った」メールが届く
+- 合図はイベント画像と同じ IAM ユーザー（`poifo-media-uploader`、`.env` の `MEDIA_AWS_*`）で送る。送れるのは名前空間 `poifo` の数値だけ
+- 本番（`APP_ENV=production`）だけ送る。送れなくてもアプリは止めない（合図が途絶えるのでアラームで気づける）
+- サーバを2台以上にしたときは、台ごとの合図に分けること（今は1台目の停止を全体の停止とみなす）
+
 ## 12. 設定値
 
 | 項目 | 今の値 | 設定 |

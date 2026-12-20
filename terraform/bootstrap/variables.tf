@@ -54,6 +54,8 @@ variable "apply_regional_actions" {
     "acm:*",
     "route53:*",
     "ses:*",
+    "cloudwatch:*", # 外部監視のアラーム（terraform/app/monitoring.tf）
+    "sns:*",        # アラームのメール送信
     "sts:GetCallerIdentity",
   ]
 }
