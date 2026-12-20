@@ -56,6 +56,36 @@
         h2 { font-size: 1.05rem; margin: 0 0 8px; }
         pre { background: #fff; border: 1px solid var(--border); padding: 12px; border-radius: 8px; overflow-x: auto; font-size: .85rem; }
         code { background: var(--brand-bg); padding: 2px 6px; border-radius: 4px; word-break: break-all; }
+        .menu-toggle { display: none; background: transparent; border: 1px solid #fff; padding: 4px 10px; font-size: .9rem; }
+        .sidebar-backdrop { display: none; }
+        /* スマホ・狭い画面（768px 以下）: 左メニューはしまっておき、「メニュー」ボタンで左から出す。表は横にスクロール */
+        @media (max-width: 768px) {
+            header .inner { padding: 0 12px; gap: 8px; min-height: 48px; flex-wrap: nowrap; }
+            header .brand .full { display: none; }
+            header .brand { font-size: .95rem; }
+            header .account { gap: 10px; font-size: .85rem; }
+            header .account .me { display: none; }
+            header .account button { padding: 4px 10px; font-size: .85rem; }
+            .menu-toggle { display: inline-block; }
+            .sidebar { position: fixed; top: 0; left: 0; bottom: 0; z-index: 30; width: 240px; max-height: none; min-height: 0; transform: translateX(-100%); transition: transform .2s; box-shadow: 2px 0 12px rgba(0,0,0,.15); }
+            body.menu-open .sidebar { transform: none; }
+            body.menu-open .sidebar-backdrop { display: block; position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,.35); }
+            main { padding: 16px 12px 40px; }
+            .card { padding: 12px; }
+            .narrow { margin: 24px auto; }
+            .inline > div { min-width: 0; flex: 1 1 140px; }
+            .grid2 { grid-template-columns: 1fr; }
+            .stats > div { min-width: 0; flex: 1 1 140px; }
+            table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+            th, td { padding: 6px; }
+            th { white-space: nowrap; }
+            td { min-width: 6em; }
+            td.num, td:has(> input[type=checkbox]:only-child) { min-width: 0; }
+            td:has(> form.inline) { min-width: 20em; }
+            .inline label:has(> input[type=checkbox]) { white-space: nowrap; }
+            h1 { font-size: 1.15rem; }
+            input, select, textarea { font-size: 16px; }
+        }
     </style>
 </head>
 <body>
@@ -88,12 +118,15 @@
 @endphp
 <header>
     <div class="inner">
-        <a class="brand" href="{{ route('admin.home') }}">POIFO 管理画面</a>
+        <div style="display:flex;align-items:center;gap:10px">
+            <button type="button" class="menu-toggle" aria-controls="admin-sidebar" aria-expanded="false">メニュー</button>
+            <a class="brand" href="{{ route('admin.home') }}">POIFO<span class="full"> 管理画面</span></a>
+        </div>
         <div class="account">
             @if ($me->isOwner())
                 <a href="{{ route('admin.admins.index') }}">管理ユーザ</a>
             @endif
-            <span style="color:#ccc">{{ $me->name }}（{{ $me->roleLabel() }}）</span>
+            <span class="me" style="color:#ccc">{{ $me->name }}（{{ $me->roleLabel() }}）</span>
             <form method="post" action="{{ route('admin.logout') }}">
                 @csrf
                 <button type="submit" class="btn-outline">ログアウト</button>
@@ -102,7 +135,8 @@
     </div>
 </header>
 <div class="layout">
-<nav class="sidebar" aria-label="メニュー">
+<div class="sidebar-backdrop"></div>
+<nav class="sidebar" id="admin-sidebar" aria-label="メニュー">
     @foreach ($menu as $group => $items)
         @if ($group !== '')<div class="group">{{ $group }}</div>@endif
         @foreach ($items as [$label, $route, $pattern])
@@ -124,6 +158,20 @@
 </main>
 @auth('admin')
 </div>
+<script>
+    // スマホ幅で左メニューを開け閉めする（PC では常に表示）
+    (function () {
+        var button = document.querySelector('.menu-toggle');
+        var backdrop = document.querySelector('.sidebar-backdrop');
+        function set(open) {
+            document.body.classList.toggle('menu-open', open);
+            button.setAttribute('aria-expanded', open ? 'true' : 'false');
+        }
+        button.addEventListener('click', function () { set(!document.body.classList.contains('menu-open')); });
+        backdrop.addEventListener('click', function () { set(false); });
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { set(false); } });
+    })();
+</script>
 @endauth
 </body>
 </html>
