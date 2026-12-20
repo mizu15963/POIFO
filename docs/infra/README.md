@@ -338,6 +338,20 @@ curl -6 https://ifconfig.co
 
 登録・変更したら **更新（Terraform）** を main で手動実行する。回線の範囲が変わって入れなくなったときも、Secret を直して同じように実行すれば戻せる（GitHub 側の作業なので、管理画面に入れなくても直せる）。
 
+### メンテナンス中にする（MAINTENANCE_MODE）
+
+サイトを止める作業（DB のプラン変更・メジャー更新など）のあいだ、CloudFront Function でサイトをメンテナンス表示にする（機能仕様 9.5）。
+サイトのページは `/maintenance/` へリダイレクト、API は 503。成果通知（`/postback/`）・`/v1/maintenance`・管理画面（`admin.`）は通す。
+
+| Variables | 既定 | 内容 |
+|---|---|---|
+| `MAINTENANCE_MODE` | `false` | `true` でメンテナンス中にする |
+
+- 開始: Variables の `MAINTENANCE_MODE` を `true` にする → **更新（Terraform）** を main で手動実行 → plan を確認して apply。数分で効く
+- 終了: `MAINTENANCE_MODE` を `false` にして、同じく apply
+- 前もって管理画面の「メンテナンス予定」に予定を登録しておく（サイトの上部に予定が出て、直前から案件を止める。メンテ画面に終了予定が出る）
+- 手順は [../server/README.md](../server/README.md) の「メンテナンス」
+
 ### 公開前のベーシック認証
 
 作っている途中のサイトを人に見せないよう、フロントの CloudFront Function（`terraform/app/functions/front-index.js`）でベーシック認証をかけられる。

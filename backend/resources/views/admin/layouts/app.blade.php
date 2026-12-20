@@ -114,6 +114,9 @@
             ['イベント', 'admin.events.index', 'admin.events.*'],
             ['お知らせ', 'admin.news.index', 'admin.news.*'],
         ],
+        '運用' => [
+            ['メンテナンス予定', 'admin.maintenance.edit', 'admin.maintenance.*'],
+        ],
     ];
 @endphp
 <header>

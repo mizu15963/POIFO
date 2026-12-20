@@ -145,6 +145,16 @@ variable "front_basic_auth" {
   }
 }
 
+# ---------------- メンテナンス ----------------
+variable "maintenance_mode" {
+  description = <<-EOT
+    true でメンテナンス中にする。CloudFront Function が、サイトの全ページを /maintenance/ へリダイレクトし、API は 503 を返す。
+    成果通知（/postback/）・メンテ状況の API（/v1/maintenance）・管理画面（admin.）は通す。GitHub Variables: MAINTENANCE_MODE
+  EOT
+  type        = bool
+  default     = false
+}
+
 # ---------------- 成果通知（ポストバック） ----------------
 variable "postback_source_cidrs" {
   description = <<-EOT

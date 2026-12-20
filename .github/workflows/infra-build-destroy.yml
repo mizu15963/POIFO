@@ -64,6 +64,7 @@ env:
   TF_VAR_api_a_blueprint_id: ${{ vars.API_A_BLUEPRINT }}
   TF_VAR_api_b_blueprint_id: ${{ vars.API_B_BLUEPRINT }}
   TF_VAR_waf_managed_rules_count_mode: ${{ vars.WAF_COUNT_MODE || 'true' }}
+  TF_VAR_maintenance_mode: ${{ vars.MAINTENANCE_MODE || 'false' }}
   TF_VAR_ssh_allowed_cidrs: ${{ secrets.SSH_ALLOWED_CIDRS || '[]' }}
   TF_VAR_admin_allowed_cidrs: ${{ secrets.ADMIN_ALLOWED_CIDRS || '[]' }}
   TF_VAR_postback_source_cidrs: ${{ secrets.POSTBACK_SOURCE_CIDRS || 'null' }}

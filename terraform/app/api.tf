@@ -63,6 +63,9 @@ resource "aws_cloudfront_function" "api_viewer_host" {
     viewer_host = lower(local.api_host)
     # 成果通知の受け口ごとの許可 IP。未設定（null）なら止めない
     postback_sources = var.postback_source_cidrs == null ? "null" : jsonencode(var.postback_source_cidrs)
+    # メンテナンス中は会員向けの API を 503 にする（成果通知・/v1/maintenance は通す）
+    maintenance  = var.maintenance_mode ? "true" : "false"
+    front_origin = "https://${lower(var.domain_name)}"
   })
 }
 
@@ -75,6 +78,9 @@ resource "aws_cloudfront_function" "admin_viewer_host" {
     viewer_host = lower(local.admin_host)
     # 管理画面用は成果通知を通さない（アプリが api. 以外の受け口を拒否する）ので IP の確認はしない
     postback_sources = "null"
+    # 管理画面はメンテナンス中も通す（作業後の動作確認に使う）
+    maintenance  = "false"
+    front_origin = "https://${lower(var.domain_name)}"
   })
 }
 

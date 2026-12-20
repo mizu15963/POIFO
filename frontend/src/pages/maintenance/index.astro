@@ -1,5 +1,7 @@
 ---
 // メンテナンス画面（/maintenance/）。API がメンテナンス中（503）を返すと、src/lib/api.ts がここへ移動させる。
+// CloudFront でメンテナンス中にしている間（GitHub Variables の MAINTENANCE_MODE=true）は、どのページを開いてもここへリダイレクトされる。
+// 管理画面でメンテナンスの予定を登録していれば、終了予定時刻を出す（/v1/maintenance はメンテナンス中も通す）。
 // メンテナンス中は API が使えないので、共通 CSS・API に頼らない StandaloneLayout を使う。
 // ?back= に元のページのパスが入っていれば、「再読み込みする」でそこへ戻る。
 // ほかのページは開くと /v1/me が 503 になってここへ戻ってくるので、ほかのページへのリンクは置かない。
@@ -14,12 +16,23 @@ import Mascot from '../../components/Mascot.astro';
   <p class="text">
     より快適にご利用いただけるよう、システムのメンテナンスを行っています。ご不便をおかけしますが、終了までしばらくお待ちください。獲得済みのポイントが消えることはありません。
   </p>
+  <p class="text until" id="maintenance-until" hidden></p>
   <div class="actions">
     <a class="btn" href="/" id="maintenance-back">再読み込みする</a>
   </div>
 </StandaloneLayout>
 
 <script>
+  import { fetchMaintenance, formatMaintenanceTime } from '../../lib/maintenance';
+
+  // 終了予定時刻（予定が登録されていて、まだ過ぎていないときだけ）
+  fetchMaintenance().then((m) => {
+    const until = document.getElementById('maintenance-until');
+    if (!until || !m) return;
+    until.textContent = `終了予定：${formatMaintenanceTime(m.ends_at)}ごろ`;
+    until.hidden = false;
+  });
+
   // 元のページへ戻すリンク。外部サイトへ飛ばされないよう、文字列の先頭で判断せずブラウザと同じ規則で URL として解釈し
   // （/\evil.example やタブ入りの値もブラウザは外部 URL とみなすため）、同じオリジンのときだけ使う
   const back = new URLSearchParams(location.search).get('back');
@@ -35,3 +48,9 @@ import Mascot from '../../components/Mascot.astro';
     }
   }
 </script>
+
+<style>
+  .until {
+    font-weight: 700;
+  }
+</style>

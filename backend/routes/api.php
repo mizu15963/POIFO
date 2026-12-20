@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\EmailController;
 use App\Http\Controllers\Api\EventController;
 use App\Http\Controllers\Api\ExchangeMethodController;
 use App\Http\Controllers\Api\FavoriteController;
+use App\Http\Controllers\Api\MaintenanceController;
 use App\Http\Controllers\Api\MeController;
 use App\Http\Controllers\Api\NewsController;
 use App\Http\Controllers\Api\ReferralController;
@@ -25,6 +26,8 @@ Route::prefix('v1')->middleware('throttle:member-api')->group(function () {
     Route::get('/exchange-methods', [ExchangeMethodController::class, 'index']);
     Route::get('/events/{event}', [EventController::class, 'show']);
     // お知らせ（ログインしなくても見られる。docs/specs/functional-spec.md 11.1）
+    // メンテナンスの予定（機能仕様 9.5）。メンテナンス中も通す（bootstrap/app.php と CloudFront Function の除外）
+    Route::get('/maintenance', [MaintenanceController::class, 'show']);
     Route::get('/news', [NewsController::class, 'index']);
     Route::get('/news/{news}', [NewsController::class, 'show']);
     // 紹介URLのコードが使えるか（紹介ページ S26。総当たりを抑えるため IP 単位でも絞る）

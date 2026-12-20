@@ -1,0 +1,53 @@
+---
+// 全ページのヘッダーの上に出す、メンテナンスの予定のお知らせバー（機能仕様 9.5）。
+// 管理画面 A25 で予定を登録している間だけ出す（静的ページなので、表示時に /v1/maintenance を読んで出し分ける）
+---
+
+<p class="maintenance-bar" id="maintenance-bar" hidden></p>
+
+<script>
+  import { fetchMaintenance, formatMaintenancePeriod, formatMaintenanceTime } from '../lib/maintenance';
+
+  fetchMaintenance().then((m) => {
+    const bar = document.getElementById('maintenance-bar');
+    if (!bar || !m) return;
+    const tag = document.createElement('span');
+    tag.className = 'maintenance-bar__tag';
+    tag.textContent = 'メンテナンス予定';
+    const text = document.createElement('span');
+    text.className = 'maintenance-bar__text';
+    text.textContent = m.campaigns_stopped
+      ? `${formatMaintenancePeriod(m)}（案件の利用を一時停止中）`
+      : `${formatMaintenancePeriod(m)}（${formatMaintenanceTime(m.campaigns_stop_at)}から案件を一時停止）`;
+    bar.replaceChildren(tag, text);
+    bar.hidden = false;
+  });
+</script>
+
+<style>
+  .maintenance-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 4px 8px;
+    margin: 0;
+    padding: 6px 12px;
+    background: #fdeeee;
+    border-bottom: 1px solid var(--color-danger);
+    color: var(--color-danger);
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-align: center;
+  }
+  .maintenance-bar[hidden] {
+    display: none;
+  }
+  .maintenance-bar__tag {
+    flex-shrink: 0;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: var(--color-danger);
+    color: #fff;
+  }
+</style>

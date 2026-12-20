@@ -11,6 +11,7 @@ import Footer from '../components/Footer.astro';
 import SideNav from '../components/SideNav.astro';
 import SideAside from '../components/SideAside.astro';
 import PreOpenBar from '../components/PreOpenBar.astro';
+import MaintenanceBar from '../components/MaintenanceBar.astro';
 import { LINE_LOGIN_URL } from '../lib/config';
 
 interface Props {
@@ -59,6 +60,8 @@ const ogImage = new URL('/images/ogp.jpg', Astro.site).href;
       <div class="shell__center">
     <!-- プレオープン中だけ、ヘッダーの上にオレンジのお知らせバー -->
     <PreOpenBar />
+    <!-- メンテナンスの予定を登録している間だけ、その下に赤いお知らせバー -->
+    <MaintenanceBar />
     <Header />
     <main>
       <slot />

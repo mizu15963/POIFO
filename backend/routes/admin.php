@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\CampaignController;
 use App\Http\Controllers\Admin\EventController;
 use App\Http\Controllers\Admin\HomeController;
 use App\Http\Controllers\Admin\KpiController;
+use App\Http\Controllers\Admin\MaintenanceController;
 use App\Http\Controllers\Admin\MemberController;
 use App\Http\Controllers\Admin\NewsController;
 use App\Http\Controllers\Admin\PostbackController;
@@ -75,6 +76,11 @@ Route::name('admin.')->group(function () {
 
         // お知らせ（docs/specs/functional-spec.md 11.1）
         Route::resource('news', NewsController::class)->except(['show'])->parameters(['news' => 'news']);
+
+        // メンテナンスの予定（サイト上部の告知と、直前の案件の停止。機能仕様 9.5）
+        Route::get('/maintenance', [MaintenanceController::class, 'edit'])->name('maintenance.edit');
+        Route::put('/maintenance', [MaintenanceController::class, 'update'])->name('maintenance.update');
+        Route::delete('/maintenance', [MaintenanceController::class, 'destroy'])->name('maintenance.destroy');
 
         // 会員
         Route::get('/members', [MemberController::class, 'index'])->name('members.index');

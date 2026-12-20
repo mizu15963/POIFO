@@ -26,6 +26,7 @@ import EmailWarning from '../../../components/EmailWarning.astro';
   import { pointCardHtml } from '../../../lib/point-card';
   import { emptyState, formatRate } from '../../../lib/render';
   import { whenMe } from '../../../lib/session';
+  import { fetchMaintenance, formatMaintenanceTime } from '../../../lib/maintenance';
 
   // カードの見出しの左に置く線のアイコン（装飾なので aria-hidden）
   const svg = (body: string, cls = 'detail-card__icon') =>
@@ -55,7 +56,7 @@ import EmailWarning from '../../../components/EmailWarning.astro';
       return;
     }
     try {
-      const [c, me] = await Promise.all([fetchCampaign(id), whenMe()]);
+      const [c, me, maintenance] = await Promise.all([fetchCampaign(id), whenMe(), fetchMaintenance()]);
       document.title = `${c.name}｜ポイフォ`;
       const icon = safeUrl(c.icon_url);
       const actions = c.actions
@@ -82,7 +83,11 @@ import EmailWarning from '../../../components/EmailWarning.astro';
               : '<p class="detail-points-none">ポイントは獲得条件をご覧ください</p>'
         }
         ${
-          needsWelcome(me)
+          maintenance?.campaigns_stopped
+            ? // メンテナンスの直前・最中は案件に進ませない（機能仕様 9.5。/go/ もサーバ側で止めている）
+              `<button class="btn btn--block detail-go detail-go--disabled" type="button" disabled>この案件に進む${arrow}</button>
+               <p class="detail-go__maintenance">メンテナンスのため、${escapeHtml(formatMaintenanceTime(maintenance.ends_at))}ごろまで案件の利用を一時停止しています。</p>`
+            : needsWelcome(me)
             ? // メールアドレスを入れて規約に同意するまで案件に進めない。押せない灰色のボタンと、初回登録への案内（登録後はこの案件に戻る）
               `<button class="btn btn--block detail-go detail-go--disabled" type="button" disabled>この案件に進む${arrow}</button>
                <div class="detail-go__email"><p>${needsEmail(me) ? '案件を利用するにはメールアドレスの登録が必要です' : '案件を利用するには利用規約への同意が必要です'}</p><a class="btn btn--outline" href="${escapeHtml(welcomeUrl())}">${needsEmail(me) ? '登録する' : '確認する'}</a></div>`
@@ -194,6 +199,12 @@ import EmailWarning from '../../../components/EmailWarning.astro';
     min-height: 40px;
     padding: 0 18px;
     font-size: 0.9rem;
+  }
+  .detail-go__maintenance {
+    margin: 8px 0 0;
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--color-danger);
   }
   .detail-go__note {
     margin: 6px 0 0;
