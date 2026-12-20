@@ -8,7 +8,7 @@ locals {
     app          = "Laravel（storage/logs/laravel-日付.log）"
     nginx-access = "nginx のアクセスログ"
     nginx-error  = "nginx のエラーログ"
-    php-fpm      = "PHP-FPM（/var/log/php8.4-fpm.log）"
+    php-fpm      = "PHP-FPM（/var/log/php8.5-fpm.log）"
     queue        = "キューのワーカー（poifo-queue / poifo-queue-gift、journald）"
     deploy       = "deploy agent（poifo-deploy-agent、journald）"
     db-backup    = "DB のバックアップ（/var/log/poifo-db-backup.log）"

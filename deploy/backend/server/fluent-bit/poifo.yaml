@@ -52,7 +52,7 @@ pipeline:
 
     - name: tail
       tag: php-fpm
-      path: /var/log/php8.4-fpm.log
+      path: /var/log/php8.5-fpm.log
       db: /var/lib/fluent-bit/tail-php-fpm.db
       storage.type: filesystem
       mem_buf_limit: 5M
