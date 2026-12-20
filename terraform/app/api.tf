@@ -59,7 +59,11 @@ resource "aws_cloudfront_function" "api_viewer_host" {
   name    = "${var.project}-api-viewer-host"
   runtime = "cloudfront-js-2.0"
   publish = true
-  code    = templatefile("${path.module}/functions/viewer-headers.js", { viewer_host = lower(local.api_host) })
+  code = templatefile("${path.module}/functions/viewer-headers.js", {
+    viewer_host = lower(local.api_host)
+    # 成果通知の受け口ごとの許可 IP。未設定（null）なら止めない
+    postback_sources = var.postback_source_cidrs == null ? "null" : jsonencode(var.postback_source_cidrs)
+  })
 }
 
 resource "aws_cloudfront_function" "admin_viewer_host" {
@@ -67,7 +71,11 @@ resource "aws_cloudfront_function" "admin_viewer_host" {
   name    = "${var.project}-admin-viewer-host"
   runtime = "cloudfront-js-2.0"
   publish = true
-  code    = templatefile("${path.module}/functions/viewer-headers.js", { viewer_host = lower(local.admin_host) })
+  code = templatefile("${path.module}/functions/viewer-headers.js", {
+    viewer_host = lower(local.admin_host)
+    # 管理画面用は成果通知を通さない（アプリが api. 以外の受け口を拒否する）ので IP の確認はしない
+    postback_sources = "null"
+  })
 }
 
 resource "aws_cloudfront_distribution" "api" {

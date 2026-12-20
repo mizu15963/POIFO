@@ -78,7 +78,7 @@ GF Rewards ─ https://api.<domain>/postback/<秘密の文字列>/gf-rewards（�
 受け口は ASP ごと。AD.TRACK（`/postback/<秘密の文字列>/adtrack/{auto|pending|approved|rejected}`、機能仕様 6.6）と、
 提携終了した GF Rewards（`/postback/<秘密の文字列>/gf-rewards`。IP 許可リストを空にして全て拒否）。
 
-1. WAF: 全体のレート制限とコアルールだけ（CloudFront の定額プラン Free ではパスごとの IP 制限ができないため、送信元 IP は 3 で確かめる）
+1. CloudFront（API 用の Function）: 受け口ごとの許可 IP（GitHub Secret `POSTBACK_SOURCE_CIDRS`）以外は 404 でアプリに届かせない。ここで止めた分は受信ログに残らない（未設定なら素通しで、3 だけになる）。WAF は全体のレート制限とコアルールだけ
 2. URL の秘密の文字列（`POIFO_POSTBACK_PATH_TOKEN`）。違えば 404。値はアプリの `.env` だけに置き、ASP に URL ごと伝える
 3. 送信元 IP（受け口ごと。`POIFO_ADTRACK_ALLOWED_IPS`・`POIFO_GF_REWARDS_ALLOWED_IPS`、CIDR 可）。IP は CloudFront Function が付ける `x-poifo-viewer-ip` から取る（`X-Forwarded-For` の先頭は偽装できるので使わない）。
    本番で許可リストが空なら全て拒否する

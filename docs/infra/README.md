@@ -169,6 +169,7 @@ gh variable set PROJECT --body "poifo"
 | `DB_MASTER_PASSWORD` | Secrets | 32文字のランダム値 | マネージドDB のマスターユーザー（`dbadmin`）のパスワード。16〜41文字（Lightsail の上限）、`/` `"` `@` は使えない。Laravel 用には権限を絞った別ユーザーを DB 内で作る |
 | `SSH_PUBLIC_KEY` | Variables | `ssh-ed25519 AAAA... poifo` | Lightsail に入れる公開鍵。空なら Lightsail のデフォルト鍵。**サーバ作成時にしか反映されない** |
 | `SSH_ALLOWED_CIDRS` | Secrets | `["203.0.113.10/32"]` | SSH を許可する運用者の IP。空でも Lightsail コンソールのブラウザ SSH は使える |
+| `POSTBACK_SOURCE_CIDRS` | Secrets | `{"adtrack": ["<ASPの送信元IP>/32"]}` | 成果通知の受け口ごとの許可 IP。API 用 CloudFront が許可 IP 以外を 404 で返す。未登録なら CloudFront では止めない。下の「成果通知の受け口の IP 制限」 |
 | `FRONT_BASIC_AUTH` | Secrets | `poifo:<16文字以上のランダム値>` | 公開前のあいだ、フロント（サイト本体）にかけるベーシック認証の「ID:パスワード」。空ならかけない。API（`api.`）と管理画面（`admin.`）にはかけない（成果通知・LINE ログインの戻り先が API のため）。下の「公開前のベーシック認証」 |
 
 段階2（独自ドメイン）で使うもの:
@@ -289,8 +290,27 @@ WAF のルール（定額プラン Free の範囲。マネージドルールは 
 | `poifo-admin`（admin.） | 同一 IP から5分に500回まで（`waf_admin_rate_limit`） / コアルール / `ADMIN_ALLOWED_CIDRS` の IPv4・IPv6 を許可（IP セットだけで判定）。IP 制限ありのときは既定の動作がブロックになり、許可 IP 以外は止まる。未設定なら許可ルールを作らず全体を通す |
 | `poifo-front`（フロント） | コアルール / 同一 IP から5分に1,000回まで |
 
-成果通知（`/postback/`）の送信元 IP の確認と、ログイン関連の回数制限は WAF ではなくアプリで行う
-（Free では URI パスで絞り込むルールが使えないため。送信元 IP は受け口ごとの許可リスト（`POIFO_ADTRACK_ALLOWED_IPS` など）と `x-poifo-viewer-ip`、backend/README.md の「成果通知の受信」）。
+ログイン関連の回数制限は WAF ではなくアプリで行う（Free では URI パスで絞り込むルールが使えないため）。
+成果通知（`/postback/`）の送信元 IP は、下の「成果通知の受け口の IP 制限」で CloudFront とアプリの二重に確かめる。
+
+### 成果通知の受け口の IP 制限（CloudFront Function）
+
+API 用 CloudFront の Function（`terraform/app/functions/viewer-headers.js`）が、`/postback/<秘密の文字列>/<受け口>/...` へのアクセスを
+受け口ごとの許可 IP と比べ、許可 IP 以外・一覧にない受け口は **404 を返してアプリまで届かせない**。
+WAF（Free）ではパスごとの IP 制限ができないための代わりで、Function は Free でも使える。
+アプリ側の確認（`VerifyPostbackSource`、`.env` の `POIFO_ADTRACK_ALLOWED_IPS` など）も残すので二重になる。
+
+- 設定: Secrets に `POSTBACK_SOURCE_CIDRS` を JSON で登録 → **更新（Terraform）** を main で手動実行 → plan を確認して apply
+  ```json
+  {"adtrack": ["<セレスの送信元IP>/32"]}
+  ```
+  キーは URL の受け口の名前（`adtrack`、`gf-rewards` など、`/postback/<秘密の文字列>/` の次）。値は IP か CIDR（IPv6 も可）。
+  一覧にない受け口（提携終了の `gf-rewards` など）と、値が `[]` の受け口は全て 404
+- 未登録なら CloudFront では止めず、今までどおりアプリの確認だけになる
+- 許可 IP を変えるときは、Secret と サーバの `.env`（`POIFO_ADTRACK_ALLOWED_IPS` など）の**両方**を直す。片方だけだと、そちらで止まる
+- **CloudFront で止めた分は、アプリの受信ログ（管理画面）にも管理者への通知にも残らない**。
+  ASP から「届いていない」と言われたら、まず Secret の IP が ASP の送信元と合っているかを確かめる（CloudFront の標準ログは Free では使えない）
+- 秘密の文字列（パス）は Function では見ない（アプリが確かめる）ので、Secret には入れない
 
 ### 管理画面の IP 制限
 

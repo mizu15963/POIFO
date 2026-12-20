@@ -64,7 +64,7 @@ API 仕様書（`/docs/api`、Scramble）は管理画面（admin.）の中に置
 
 - 受け口は ASP ごと。秘密の文字列と IP 許可リストも受け口ごと（`config/poifo.php` の `postback.sources`、ルートで `VerifyPostbackSource::class.':adtrack'`）。ある ASP の IP から別の ASP の受け口に届かないようにする。
 - GF Rewards の応答は **HTTP 200 と本文 `0` / `1` / `2` だけ**（空白・改行・HTML なし）。AD.TRACK は 200（本文 `OK`）／必須項目の欠け・形式不正は 400。どちらも処理中の例外だけ 500（ASP がリトライする）。
-- 受信口は「URL の秘密の文字列 → 送信元 IP（`VerifyPostbackSource`。WAF では IP 制限しないので、これが唯一の IP 制限）→ hash（GF）／必須項目（AD.TRACK、署名がない）→ 案件情報との突き合わせ」の順に多重に確かめる。どれかを外さない。
+- 受信口は「URL の秘密の文字列 → 送信元 IP（`VerifyPostbackSource`。API 用 CloudFront の Function でも受け口ごとに IP を確かめるが、未設定のこともあるので、アプリ側は外さない）→ hash（GF）／必須項目（AD.TRACK、署名がない）→ 案件情報との突き合わせ」の順に多重に確かめる。どれかを外さない。
 - 送信元 IP は `App\Support\ClientIp` で取る（CloudFront Function が付ける `x-poifo-viewer-ip`）。`$request->ip()`（X-Forwarded-For の先頭）は偽装できるので、制限や回数制限のキーに使わない。
 - GF Rewards は `hash`（HMAC-SHA256）を必ず検証する。比較は `hash_equals`。
 - AD.TRACK（機能仕様 6.6）は署名がないので、`sad`（ポイフォの案件ID）の AD.TRACK 案件・`xad`（広告ID）・報酬額・1件の上限で突き合わせ、合わなければ保留。付与ポイントは `price` × インセンティブ率（`ManualCampaigns::pointsFor`、整数で計算）。

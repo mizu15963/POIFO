@@ -4,8 +4,8 @@ use App\Http\Controllers\PostbackController;
 use App\Http\Middleware\VerifyPostbackSource;
 use Illuminate\Support\Facades\Route;
 
-// 秘密の文字列と送信元 IP は受け口（ASP）ごと（config poifo.postback.sources）。WAF ではパスごとの IP 制限をしないので、
-// アプリの VerifyPostbackSource が唯一の IP 制限になる
+// 秘密の文字列と送信元 IP は受け口（ASP）ごと（config poifo.postback.sources）。API 用 CloudFront の Function でも
+// 受け口（URL の3つ目の区切り）ごとに IP を確かめる（docs/infra/README.md）。CloudFront 側は未設定のこともあるので、ここでも必ず確かめる
 
 // GF Rewards（2026-12-04 提携終了。IP 許可リストを空にして全て拒否）: https://api.<domain>/postback/<秘密の文字列>/gf-rewards
 Route::match(['get', 'post'], '/{token}/gf-rewards', [PostbackController::class, 'gfRewards'])
