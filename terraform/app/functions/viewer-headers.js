@@ -10,8 +10,16 @@
 //   WAF（定額プラン Free）ではパスごとの IP 制限ができないため、ここで止めてアプリまで届かせない。
 //   アプリ側の確認（VerifyPostbackSource）も残すので二重になる。ここで止めた分はアプリの受信ログ・通知には残らない。
 //   許可 IP は GitHub Secret → Terraform 変数で渡す（リポジトリには書かない）。受け口が一覧にない・許可 IP が空なら全て 404。
+//
+// メンテナンス中（変数 maintenance_mode が true、API 用だけ）は、オリジンへ渡さずにここで応答する。
+//   成果通知（/postback/）と、メンテ画面が終了予定時刻を読む /v1/maintenance は通す（サーバが動いていれば答える）。
+//   会員 API（/v1/ など）は JSON の 503。フロントの src/lib/api.ts が 503 を受けてメンテ画面へ移る。
+//     フロントは Cookie 付きで別オリジンから呼ぶので、CORS のヘッダーもここで付ける（付けないとブラウザが 503 を読めない）。
+//   LINE ログインなど画面のリクエストは、フロントのメンテ画面へリダイレクトする。
 var VIEWER_HOST = '${viewer_host}';
 var POSTBACK_SOURCES = ${postback_sources};
+var MAINTENANCE = ${maintenance};
+var FRONT_ORIGIN = '${front_origin}';
 
 function handler(event) {
   var request = event.request;
@@ -22,6 +30,10 @@ function handler(event) {
     if (source !== null && !allowed(source, ip)) {
       return { statusCode: 404, statusDescription: 'Not Found', headers: { 'cache-control': { value: 'no-store' } } };
     }
+  }
+
+  if (MAINTENANCE && postbackSource(request.uri) === null && !isMaintenanceApi(request.uri)) {
+    return maintenanceResponse(request);
   }
 
   request.headers['x-poifo-viewer-host'] = { value: VIEWER_HOST };
@@ -44,6 +56,47 @@ function postbackSource(uri) {
   }
   var parts = path.split('/'); // ['', 'postback', <秘密の文字列>, <受け口>, ...]
   return parts.length > 3 ? parts[3] : '';
+}
+
+function isMaintenanceApi(uri) {
+  return uri.replace(/\/+/g, '/').replace(/\/$/, '') === '/v1/maintenance';
+}
+
+function maintenanceResponse(request) {
+  var origin = request.headers.origin ? request.headers.origin.value : '';
+  var headers = { 'cache-control': { value: 'no-store' } };
+  if (origin === FRONT_ORIGIN) {
+    headers['access-control-allow-origin'] = { value: FRONT_ORIGIN };
+    headers['access-control-allow-credentials'] = { value: 'true' };
+    headers.vary = { value: 'Origin' };
+  }
+
+  // CORS のプリフライト（POST など）。通さないとブラウザが本体のリクエストを送らず、503 を受け取れない
+  if (request.method === 'OPTIONS' && origin === FRONT_ORIGIN) {
+    var asked = request.headers['access-control-request-headers'];
+    headers['access-control-allow-methods'] = { value: 'GET, POST, PUT, PATCH, DELETE' };
+    if (asked) {
+      headers['access-control-allow-headers'] = { value: asked.value };
+    }
+    headers['access-control-max-age'] = { value: '60' };
+    return { statusCode: 204, statusDescription: 'No Content', headers: headers };
+  }
+
+  var accept = request.headers.accept ? request.headers.accept.value : '';
+  var isApi = request.uri.indexOf('/v1/') === 0 || request.uri.indexOf('/sanctum/') === 0;
+  if (!isApi && request.method === 'GET' && accept.indexOf('text/html') !== -1) {
+    headers.location = { value: FRONT_ORIGIN + '/maintenance/' };
+    return { statusCode: 302, statusDescription: 'Found', headers: headers };
+  }
+
+  headers['content-type'] = { value: 'application/json' };
+  headers['retry-after'] = { value: '600' };
+  return {
+    statusCode: 503,
+    statusDescription: 'Service Unavailable',
+    headers: headers,
+    body: { encoding: 'text', data: '{"message":"Service Unavailable","maintenance":true}' },
+  };
 }
 
 function allowed(source, ip) {

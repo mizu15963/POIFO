@@ -8,6 +8,7 @@ use App\Models\CampaignCategory;
 use App\Models\CampaignClick;
 use App\Models\Conversion;
 use App\Models\Favorite;
+use App\Models\MaintenanceSchedule;
 use App\Models\User;
 use App\Services\Campaigns\ManualCampaigns;
 use App\Support\ClientIp;
@@ -131,6 +132,11 @@ class CampaignController extends Controller
             return redirect()->away(config('poifo.front_url').'/welcome/?'.http_build_query(['back' => '/campaigns/detail/?id='.$campaign->id]));
         }
 
+        // メンテナンスの直前は案件に進ませない（途中で止まって成果が付かないのを防ぐ。機能仕様 9.5）。案件詳細に戻すと一時停止の表示が出る
+        if (MaintenanceSchedule::campaignsStoppedNow()) {
+            return redirect()->away(config('poifo.front_url').'/campaigns/detail/?id='.$campaign->id);
+        }
+
         CampaignClick::create([
             'user_id' => $user->id,
             'campaign_id' => $campaign->id,
@@ -182,6 +188,11 @@ class CampaignController extends Controller
         // 案件一覧と同じく、メールアドレスを入れるまで進めない（機能仕様 3.5）。登録後はトップに戻す
         if ($user->needsWelcome()) {
             return redirect()->away(config('poifo.front_url').'/welcome/?'.http_build_query(['back' => '/']));
+        }
+
+        // メンテナンスの直前は進ませない（機能仕様 9.5）。トップに戻すと上部に予定が出ている
+        if (MaintenanceSchedule::campaignsStoppedNow()) {
+            return redirect()->away(config('poifo.front_url').'/');
         }
 
         return redirect()->away(self::offerwallUrl($user->uid, $contentId, $apiKey));

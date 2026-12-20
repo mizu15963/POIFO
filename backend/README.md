@@ -207,6 +207,10 @@ LINE を通さずに会員としてログインする。`POIFO_DEBUG_LOGIN_ENABL
 
 ### メンテナンス
 
+サイト全体を止めるメンテナンスは、CloudFront で行う（GitHub Variables の `MAINTENANCE_MODE`。手順は [../docs/server/README.md](../docs/server/README.md) の「メンテナンス」、仕様は機能仕様 9.5）。
+事前の告知と直前の案件の停止は、管理画面の「メンテナンス予定」（`maintenance_schedules`、API `GET /v1/maintenance`）。
+下の `artisan down` は、サーバ側だけで止めたいとき（データの手直しなど）に使う。
+
 ```sh
 sudo -u www-data php /var/www/poifo/current/artisan down --secret=<推測されにくい文字列>   # 開始（どれか1台で実行すれば全台に効く）
 sudo -u www-data php /var/www/poifo/current/artisan up                                     # 終了
@@ -215,6 +219,7 @@ sudo -u www-data php /var/www/poifo/current/artisan up                          
 - `APP_MAINTENANCE_DRIVER=cache`（共有 DB）なので、1台で実行すれば全台がメンテナンス中になる
 - 会員向け API（`/v1/*`）は JSON の 503 を返し、フロントは `/maintenance/` に移る。LINE ログインなど HTML の画面と管理画面は `errors/503.blade.php`
 - `--secret` を付けると、`https://admin.<domain>/<その文字列>` を一度開いたブラウザだけはメンテナンス中も通常どおり使える（作業後の確認用）。文字列はその場限りにして、どこにも保存しない
+- `/v1/maintenance`（メンテナンスの予定）も通す。メンテナンス画面が終了予定時刻を読むため
 - 成果通知（`/postback/`）はメンテナンス中も通常どおり受け付ける（`bootstrap/app.php` の `preventRequestsDuringMaintenance(except:)`。取りこぼすとポイントに直結するため）。DB を止める作業のときは処理中の例外で 500 になり、ASP の再送に任せる
 - メンテナンスの状態は共有 DB のキャッシュに置いているので、DB 自体が止まっているときはメンテナンス画面ではなく 500 になる（フロントは CloudFront の 500 ページや「読み込めませんでした」の表示に任せる）
 
