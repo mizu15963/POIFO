@@ -127,6 +127,16 @@ if grep -q '^PHP_FPM_SERVICE=' "$CONF_DIR/deploy-agent.env" \
   sed -i "s/^PHP_FPM_SERVICE=.*/PHP_FPM_SERVICE=php${PHP_VER}-fpm/" "$CONF_DIR/deploy-agent.env"
   echo "deploy-agent.env の PHP_FPM_SERVICE を php${PHP_VER}-fpm に書き換えました"
 fi
+# 設定のキャッシュ（bootstrap/cache/config.php）を PHP_VER で作り直す。config/database.php の
+# Pdo\Mysql::ATTR_SSL_CA などの定数は、キャッシュに「数値」で焼き込まれ、その数値は PHP の版で違う
+# （8.4 は 1009、8.5 は 1008）。古い版で作ったキャッシュを新しい版で読むと別の SSL 設定として渡り、
+# 「Cannot connect to MySQL using SSL」で DB に一切つながらなくなる（2026-12-20 の障害）
+if [[ -e $APP_DIR/current ]]; then
+  app_user=$(sed -n 's/^APP_USER=//p' "$CONF_DIR/deploy-agent.env" | tail -n 1)
+  for c in config:cache route:cache event:cache; do
+    sudo -u "${app_user:-www-data}" "/usr/bin/php${PHP_VER}" "$APP_DIR/current/artisan" "$c" --no-interaction
+  done
+fi
 systemctl enable -q "php${PHP_VER}-fpm"
 systemctl restart "php${PHP_VER}-fpm"
 
@@ -190,10 +200,11 @@ install -m 644 "$HERE/poifo.cron" /etc/cron.d/poifo
 systemctl daemon-reload
 systemctl enable -q --now poifo-deploy-agent.timer
 if [[ -e $APP_DIR/current ]]; then
-  systemctl enable -q --now poifo-queue
+  # 動いているワーカーは古い版の PHP・古い設定のまま残るので、起動済みでも再起動する
+  systemctl enable -q poifo-queue && systemctl restart poifo-queue
   # デジタルギフトの発行は、先方に登録した固定IPの台だけ（server.env の DIGITAL_GIFT_WORKER=true）
   if [[ "$DIGITAL_GIFT_WORKER" == "true" ]]; then
-    systemctl enable -q --now poifo-queue-gift
+    systemctl enable -q poifo-queue-gift && systemctl restart poifo-queue-gift
     echo "デジタルギフトの発行のワーカー: この台で動かします"
   else
     systemctl disable -q --now poifo-queue-gift 2>/dev/null || true

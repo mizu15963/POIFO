@@ -236,5 +236,7 @@ sudo /usr/local/bin/poifo-db-backup      # 1回試す。ログは /var/log/poifo
 | `/up` が 502 | まだデプロイしていない、または PHP-FPM が止まっている（`systemctl status php8.5-fpm`） |
 | 何でも 403 | 秘密ヘッダーの値が GitHub Secrets と違う。`/etc/poifo/server.env` を直して再実行し、**更新（Terraform）** で CloudFront 側も同じ値か確認 |
 | DB に繋がらない | `.env` の `MYSQL_ATTR_SSL_CA` と `DB_HOST`。アプリ用ユーザーは TLS 必須（`REQUIRE SSL`） |
+| `Cannot connect to MySQL using SSL`（`/up` は 200 なのに管理画面も API も 500） | 設定のキャッシュを別の版の PHP で作った。`Pdo\Mysql::ATTR_SSL_CA` などはキャッシュに数値で入り、その数値が PHP の版で違う（8.4 と 8.5 で1ずれる）。FPM と同じ版で `sudo -u www-data php8.5 /var/www/poifo/current/artisan config:cache` → `sudo systemctl reload php8.5-fpm` → `sudo systemctl restart poifo-queue`。PHP の版を変えるときは `setup-server.sh` がキャッシュを作り直す |
+| `Host '...' is blocked because of many connection errors` | DB への接続の失敗が続き、DB がそのサーバを締め出した。先に失敗の原因（上の行など）を直してから、Lightsail コンソールで DB を再起動すると外れる。2026-12-20 に DB の `max_connect_errors` を 100000 に上げた（Terraform の管理外） |
 | `cannot read s3://.../latest.json` と `403` | `/etc/poifo/deploy-agent.env` のアクセスキー（IAM ユーザー `poifo-deploy-agent`）か `DEPLOY_BUCKET` が違う。`no release yet` はまだ一度もデプロイしていないだけ（正常） |
 | `failed at "..."` | 失敗した段階の名前。詳細は `sudo journalctl -u poifo-deploy-agent`。直したあと同じデプロイを取り込み直すときは `sudo rm /var/www/poifo/.last_deploy_id` → `sudo /usr/local/bin/poifo-deploy-agent`（一度試したデプロイは自動では再試行しない） |
