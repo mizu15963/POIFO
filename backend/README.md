@@ -196,7 +196,7 @@ LINE を通さずに会員としてログインする。`POIFO_DEBUG_LOGIN_ENABL
 | `POIFO_POSTBACK_PATH_TOKEN` | 成果通知の URL に入れる推測されにくい文字列（例: `openssl rand -hex 24` の出力）。AD.TRACK には `https://api.<domain>/postback/<この値>/adtrack/auto` など4本を伝える（機能仕様 6.6） |
 | `POIFO_ADTRACK_ALLOWED_IPS` | AD.TRACK の送信元 IP（カンマ区切り。値は ASP 資料を参照し、リポジトリには書かない） |
 | `POIFO_GF_REWARDS_ALLOWED_IPS` | GF Rewards の送信元 IP。提携終了のため空（本番では全て拒否）。以前の `POIFO_POSTBACK_ALLOWED_IPS` は使わない |
-| `POIFO_ADTRACK_INCENTIVE_RATE` / `POIFO_ADTRACK_MAX_POINTS` | AD.TRACK の会員への率（%、既定 `60`）と1件の付与の上限（既定 `10000`）。率を変えたら `php artisan campaigns:recalculate-points` |
+| `POIFO_ADTRACK_INCENTIVE_RATE` / `POIFO_ADTRACK_MAX_POINTS` | AD.TRACK のインセンティブ率（%、既定 `60`）と1件の付与の上限（既定 `10000`）。率を変えたら `php artisan campaigns:recalculate-points` |
 | `POIFO_CLIENT_IP_HEADER` / `POIFO_CLIENT_IP_FALLBACK` | `x-poifo-viewer-ip` / `false` |
 | `POIFO_ALERT_EMAILS` | 異常を知らせる管理者のメールアドレス（カンマ区切り） |
 | `MAIL_MAILER` / `MAIL_HOST` / `MAIL_PORT` | `smtp` / `email-smtp.ap-northeast-1.amazonaws.com` / `587`（Amazon SES 東京。Lightsail は 25番が塞がっているので使わない） |

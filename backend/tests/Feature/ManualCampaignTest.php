@@ -213,7 +213,7 @@ class ManualCampaignTest extends TestCase
 
         $csv = $this->admin()->get('/campaigns/export')->assertOk()->streamedContent();
 
-        $this->assertStringStartsWith("\xEF\xBB\xBF".str_replace('報酬額,', '報酬額,会員への率,', trim(self::HEADER)), $csv);
+        $this->assertStringStartsWith("\xEF\xBB\xBF".str_replace('報酬額,', '報酬額,インセンティブ率,', trim(self::HEADER)), $csv);
         $this->assertStringContainsString("{$c->id},adtrack,art1,", $csv);
         $this->assertStringContainsString(',定額,1500.5,,掲載中,', $csv);
         $this->assertStringNotContainsString('gfr1', $csv);
@@ -272,7 +272,7 @@ class ManualCampaignTest extends TestCase
 
     public function test_csv_sets_rate_and_old_csv_keeps_it(): void
     {
-        $header = str_replace('報酬額,', '報酬額,会員への率,', self::HEADER);
+        $header = str_replace('報酬額,', '報酬額,インセンティブ率,', self::HEADER);
         $this->admin()->post('/campaigns/import', ['file' => $this->upload($header
             .",adtrack,art1,https://ad-track.example/a,率あり,,,無料会員登録,,,定額,1000,75,掲載中,,\n"
             .",adtrack,art2,https://ad-track.example/b,率なし,,,無料会員登録,,,定額,1000,,掲載中,,\n"
@@ -286,7 +286,7 @@ class ManualCampaignTest extends TestCase
         $this->assertSame(750, Campaign::firstWhere('external_id', 'art1')->max_points);
         $this->assertSame(600, Campaign::firstWhere('external_id', 'art2')->max_points);
 
-        // 会員への率の列がない前の形の CSV で更新しても、案件ごとの率は残る
+        // インセンティブ率の列がない前の形の CSV で更新しても、案件ごとの率は残る
         $this->admin()->post('/campaigns/import', ['file' => $this->upload(self::HEADER
             .",adtrack,art1,https://ad-track.example/a,名前だけ変更,,,無料会員登録,,,定額,2000,掲載中,,\n")]);
         $this->admin()->post('/campaigns/import/apply')->assertRedirect('/campaigns');
@@ -294,6 +294,12 @@ class ManualCampaignTest extends TestCase
         $this->assertSame('名前だけ変更', $c->name);
         $this->assertSame('75.00', (string) $c->incentive_rate);
         $this->assertSame(1500, $c->max_points);
+
+        // 前の見出し「会員への率」の CSV も読める（2026-12-20 に「インセンティブ率」へ改名）
+        $this->admin()->post('/campaigns/import', ['file' => $this->upload(str_replace('報酬額,', '報酬額,会員への率,', self::HEADER)
+            .",adtrack,art1,https://ad-track.example/a,前の見出し,,,無料会員登録,,,定額,1000,50,掲載中,,\n")]);
+        $this->admin()->post('/campaigns/import/apply')->assertRedirect('/campaigns');
+        $this->assertSame('50.00', (string) Campaign::firstWhere('external_id', 'art1')->incentive_rate);
     }
 
     public function test_gf_campaign_sync_is_no_longer_scheduled(): void

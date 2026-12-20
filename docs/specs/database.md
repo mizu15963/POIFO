@@ -157,14 +157,14 @@ GF Rewards の案件は案件連携 API から取り込み（2026-12-17 に定�
 | `icon_url` | VARCHAR(1024) | ○ | | アイコン画像 |
 | `click_url` | VARCHAR(2048) | | | 計測リンク（遷移時に ASP ごとのパラメータを付ける。GF は `user_id=<uid>`、AD.TRACK は `suid=<uid>&sad=<id>`） |
 | `revenue_type` | VARCHAR(32) | ○ | | `fixed_amount`（定額）／`fixed_rate`（定率） |
-| `max_points` | INT UNSIGNED | ○ | | 成果地点のうち最大のポイント（定額案件のみ）。AD.TRACK・自社は報酬額 × 会員への率 |
+| `max_points` | INT UNSIGNED | ○ | | 成果地点のうち最大のポイント（定額案件のみ）。AD.TRACK・自社は報酬額 × インセンティブ率 |
 | `reward_amount` | DECIMAL(12,2) | ○ | | AD.TRACK・自社の定額の報酬額（円、税抜。自社は付けるポイント）。会員には見せない |
 | `reward_rate` | DECIMAL(5,2) | ○ | | AD.TRACK・自社の定率の報酬率（%）。会員には見せない |
-| `incentive_rate` | DECIMAL(5,2) | ○ | | 案件ごとの会員への率（%）。NULL なら ASP 共通の率（機能仕様 5.4。2026-12-20） |
+| `incentive_rate` | DECIMAL(5,2) | ○ | | 案件ごとのインセンティブ率（%）。NULL なら ASP 共通の率（機能仕様 5.4。2026-12-20） |
 | `external_status` | VARCHAR(32) | ○ | | ASP 側の状態: `not_started`／`started`／`paused`／`removed`。AD.TRACK・自社は管理画面の掲載状態（`started` 掲載中／`paused` 停止） |
 | `starts_at` | TIMESTAMP | ○ | | 掲載開始 |
 | `ends_at` | TIMESTAMP | ○ | | 掲載終了 |
-| `conversion_actions` | JSON | ○ | | 成果地点の一覧（名前・説明・ポイント・承認までの日数など）。AD.TRACK・自社は登録時に1つだけ作る（ポイントは計算後の値、定率は会員への率） |
+| `conversion_actions` | JSON | ○ | | 成果地点の一覧（名前・説明・ポイント・承認までの日数など）。AD.TRACK・自社は登録時に1つだけ作る（ポイントは計算後の値、定率はインセンティブ率） |
 | `raw` | JSON | ○ | | ASP から受け取った元のデータ |
 | `synced_at` | TIMESTAMP | ○ | | 最後に取り込んだ日時 |
 | `is_hidden` | TINYINT(1) | | 0 | 運営の設定: 1 ならサイトに出さない |
@@ -230,7 +230,7 @@ GF Rewards の案件は案件連携 API から取り込み（2026-12-17 に定�
 | `status` | VARCHAR(16) | | | `pending`（未承認）／`approved`（承認）／`rejected`（否認） |
 | `hold_reason` | VARCHAR(32) | ○ | | 保留の理由（NULL なら保留していない）: `unknown_user`／`unknown_campaign`／`unknown_action`／`amount_mismatch`／`amount_over_limit`／`amount_over_cap`（AD.TRACK の1件の上限超え） |
 | `held_at` | TIMESTAMP | ○ | | 保留にした日時 |
-| `points` | INT UNSIGNED | | | 通知のポイント（承認で付与する数）。AD.TRACK は `price` × 会員への率 |
+| `points` | INT UNSIGNED | | | 通知のポイント（承認で付与する数）。AD.TRACK は `price` × インセンティブ率 |
 | `expected_points` | INT UNSIGNED | ○ | | 取り込み済みの案件情報でのポイント（定額案件の突き合わせ用。オファーウォール経由は率の比で直した値） |
 | `net_cost` | DECIMAL(12,2) | ○ | | 自社への報酬額（AD.TRACK は `price`） |
 | `cv_at` | TIMESTAMP | ○ | | 成果の発生日時 |

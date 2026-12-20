@@ -12,7 +12,7 @@ use Illuminate\Validation\Rule;
 /**
  * 管理画面（1件ずつの登録・編集、CSV）で登録する案件。AD.TRACK・自社（機能仕様 4.9）。
  *
- * - 会員に見せるポイントは「報酬額 × 会員への率」で計算して max_points と conversion_actions に入れる（機能仕様 5.4）。
+ * - 会員に見せるポイントは「報酬額 × インセンティブ率」で計算して max_points と conversion_actions に入れる（機能仕様 5.4）。
  *   一覧・詳細の API は GF Rewards の案件と同じ列を見るだけで済む
  * - 成果地点は1つ（AD.TRACK の通知に成果地点の区別がないため）
  * - 運営の表示設定（is_hidden・is_featured・sort_order・特集の印・紹介報酬）はここでは変えない
@@ -50,7 +50,7 @@ class ManualCampaigns
     }
 
     /**
-     * 会員への率（%）を 0.01% 単位の整数で（60% → 6000）。案件ごとの率（campaigns.incentive_rate）があればそれ、
+     * インセンティブ率（%）を 0.01% 単位の整数で（60% → 6000）。案件ごとの率（campaigns.incentive_rate）があればそれ、
      * なければ ASP 共通の率（2026-12-20 yamada: 案件ごとに変えられるように）
      */
     public static function incentiveRateBasis(string $provider, mixed $campaignRate = null): int
@@ -73,7 +73,7 @@ class ManualCampaigns
         return (int) $m[1] * 100 + (int) str_pad($m[2] ?? '', 2, '0');
     }
 
-    /** 報酬額（円）× 会員への率 のポイント（1P 未満は切り捨て） */
+    /** 報酬額（円）× インセンティブ率 のポイント（1P 未満は切り捨て） */
     public static function pointsFor(string $provider, mixed $amount, mixed $campaignRate = null): int
     {
         $hundredths = self::toHundredths($amount) ?? 0;
@@ -81,7 +81,7 @@ class ManualCampaigns
         return intdiv($hundredths * self::incentiveRateBasis($provider, $campaignRate), 100 * 10000);
     }
 
-    /** 報酬率（%）× 会員への率 の、会員に見せる率（%。小数第1位まで切り捨て） */
+    /** 報酬率（%）× インセンティブ率 の、会員に見せる率（%。小数第1位まで切り捨て） */
     public static function memberRateFor(string $provider, mixed $rate, mixed $campaignRate = null): float
     {
         $hundredths = self::toHundredths($rate) ?? 0;          // 5.00% → 500
@@ -125,7 +125,7 @@ class ManualCampaigns
                         $fail('報酬額は0より大きい数を入れてください。');
                     }
                 }],
-            // 案件ごとの会員への率（%）。空なら ASP 共通の率
+            // 案件ごとのインセンティブ率（%）。空なら ASP 共通の率
             'incentive_rate' => ['nullable', 'regex:/^\d{1,3}(\.\d{1,2})?$/'],
             'external_status' => ['required', Rule::in(array_keys(self::STATUSES))],
             'starts_at' => ['nullable', 'date'],
@@ -138,7 +138,7 @@ class ManualCampaigns
         return [
             'provider' => 'ASP', 'external_id' => '広告ID', 'click_url' => '計測リンク', 'name' => '案件名',
             'description' => '説明', 'conversion_condition' => '成果条件', 'category' => 'カテゴリ', 'platform' => '対象端末',
-            'icon_url' => 'アイコンURL', 'revenue_type' => '報酬の種類', 'reward' => '報酬額', 'incentive_rate' => '会員への率', 'external_status' => '掲載状態',
+            'icon_url' => 'アイコンURL', 'revenue_type' => '報酬の種類', 'reward' => '報酬額', 'incentive_rate' => 'インセンティブ率', 'external_status' => '掲載状態',
             'starts_at' => '掲載開始', 'ends_at' => '掲載終了',
         ];
     }
@@ -154,14 +154,14 @@ class ManualCampaigns
         $validator = Validator::make($input, self::rules($campaign, $provider), [
             'reward.regex' => '報酬額は数字で入れてください（小数は2桁まで、カンマなし）。',
             'category.in' => 'カテゴリは「カテゴリ」の画面にある名前から選んでください。',
-            'incentive_rate.regex' => '会員への率は数字（%、小数は2桁まで）で入れてください。空なら ASP 共通の率です。',
+            'incentive_rate.regex' => 'インセンティブ率は数字（%、小数は2桁まで）で入れてください。空なら ASP 共通の率です。',
         ], self::attributeNames());
         $validator->after(function ($v) use ($input) {
             if (($input['revenue_type'] ?? null) === 'fixed_rate' && (self::toHundredths($input['reward'] ?? '') ?? 0) > 10000) {
                 $v->errors()->add('reward', '定率の報酬率は100%までです。');
             }
             if (($input['incentive_rate'] ?? null) !== null && ($input['incentive_rate'] ?? '') !== '' && (self::toHundredths($input['incentive_rate']) ?? 0) > 10000) {
-                $v->errors()->add('incentive_rate', '会員への率は100%までです。');
+                $v->errors()->add('incentive_rate', 'インセンティブ率は100%までです。');
             }
         });
 
@@ -227,7 +227,7 @@ class ManualCampaigns
         return $campaign;
     }
 
-    /** 今の会員への率でポイントを計算し直す（率を変えたとき） */
+    /** 今のインセンティブ率でポイントを計算し直す（率を変えたとき） */
     public function recalculateAll(): int
     {
         $count = 0;

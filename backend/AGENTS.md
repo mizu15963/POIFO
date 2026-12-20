@@ -67,7 +67,7 @@ API 仕様書（`/docs/api`、Scramble）は管理画面（admin.）の中に置
 - 受信口は「URL の秘密の文字列 → 送信元 IP（`VerifyPostbackSource`。WAF では IP 制限しないので、これが唯一の IP 制限）→ hash（GF）／必須項目（AD.TRACK、署名がない）→ 案件情報との突き合わせ」の順に多重に確かめる。どれかを外さない。
 - 送信元 IP は `App\Support\ClientIp` で取る（CloudFront Function が付ける `x-poifo-viewer-ip`）。`$request->ip()`（X-Forwarded-For の先頭）は偽装できるので、制限や回数制限のキーに使わない。
 - GF Rewards は `hash`（HMAC-SHA256）を必ず検証する。比較は `hash_equals`。
-- AD.TRACK（機能仕様 6.6）は署名がないので、`sad`（ポイフォの案件ID）の AD.TRACK 案件・`xad`（広告ID）・報酬額・1件の上限で突き合わせ、合わなければ保留。付与ポイントは `price` × 会員への率（`ManualCampaigns::pointsFor`、整数で計算）。
+- AD.TRACK（機能仕様 6.6）は署名がないので、`sad`（ポイフォの案件ID）の AD.TRACK 案件・`xad`（広告ID）・報酬額・1件の上限で突き合わせ、合わなければ保留。付与ポイントは `price` × インセンティブ率（`ManualCampaigns::pointsFor`、整数で計算）。
 - 会員・案件・成果地点が見つからない、またはポイント数が案件APIの値と合わない通知は保留（`conversions.hold_reason`）にし、ポイントを確定しない。保留は自動で解除しない。
 - 入口（`conversions.entry`）は通知の `media_session_1` で決める（`/go/{id}` は `list`、`/go/offerwall` は `ow` を付けて送る）。オファーウォール経由は率が違うので、案件APIの額を `POIFO_INCENTIVE_RATE_OFFERWALL` ÷ `POIFO_INCENTIVE_RATE_LIST` で直して比べる（定額は ±1P まで一致、定率は上限も同じ比）。取り込んでいない案件は入口に関係なく保留。値がない・知らない値は案件一覧として突き合わせる（安全側）。
 - 拒否・保留・処理失敗・大量受信は `AdminAlerter` で管理者にメールする（キューで送る。本文に秘密の値や口座番号を入れない）。
@@ -77,7 +77,7 @@ API 仕様書（`/docs/api`、Scramble）は管理画面（admin.）の中に置
 - 受信したリクエストは結果にかかわらず `postback_logs` に残す。
 - 10秒でタイムアウトされるので、重い処理（通知送信など）は同期で行わずキューに回す。
 - 会員への成果のお知らせメール（機能仕様 6.4）は `SendConversionNotice` ジョブだけで送る（コミット後にキュー）。二度送らないための `conversions.notified_status` はこのジョブだけが書く。成果の状態を変える処理（保留の解除など）を足したら、`ConversionLedger::queueNotice()` を通す。
-- 管理画面で登録する案件（AD.TRACK・自社。機能仕様 4.9）は `ManualCampaigns`（1件ずつ）・`CampaignCsv`（CSV）だけで作る・変える。会員に見せるポイントは報酬額 × 会員への率で `max_points`・`conversion_actions` に入れ、表示設定（非表示・おすすめ・特集の印・並び順・紹介報酬）は変えない。会員への率は案件ごとの `campaigns.incentive_rate`、空なら ASP 共通（`config/poifo.php` の `providers`）。
+- 管理画面で登録する案件（AD.TRACK・自社。機能仕様 4.9）は `ManualCampaigns`（1件ずつ）・`CampaignCsv`（CSV）だけで作る・変える。会員に見せるポイントは報酬額 × インセンティブ率で `max_points`・`conversion_actions` に入れ、表示設定（非表示・おすすめ・特集の印・並び順・紹介報酬）は変えない。インセンティブ率は案件ごとの `campaigns.incentive_rate`、空なら ASP 共通（`config/poifo.php` の `providers`）。
 
 ## 換金と管理画面の決まりごと
 

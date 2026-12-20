@@ -4,7 +4,7 @@
 <h1>案件</h1>
 <div class="card">
     <h2>AD.TRACK・自社の案件</h2>
-    <p class="muted">AD.TRACK には案件一覧の API がないので、セレスからもらった案件をここで登録します。CSV でまとめて登録・更新するか、1件ずつ登録します。会員に見せるポイントは「報酬額 × 会員への率」で計算します。削除はできないので、止めるときは掲載状態を「停止」にします。</p>
+    <p class="muted">AD.TRACK には案件一覧の API がないので、セレスからもらった案件をここで登録します。CSV でまとめて登録・更新するか、1件ずつ登録します。会員に見せるポイントは「報酬額 × インセンティブ率」で計算します。削除はできないので、止めるときは掲載状態を「停止」にします。</p>
     <div class="inline">
         <a class="btn" href="{{ route('admin.campaigns.create') }}">新しく登録</a>
         <a class="btn btn-outline" href="{{ route('admin.campaigns.import') }}">CSV で取り込む</a>

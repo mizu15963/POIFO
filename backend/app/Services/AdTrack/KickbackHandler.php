@@ -15,7 +15,7 @@ use Carbon\CarbonImmutable;
  *
  * - 通知の種類は URL の末尾（auto / pending / approved / rejected）で分ける。status パラメータは使わない
  * - 署名はない（AD.TRACK で入れられる値に署名がない）。守りは秘密の受信パス・送信元 IP（VerifyPostbackSource）と、ここでの突き合わせ
- * - 付与ポイント = price（ポイフォが受け取る報酬額、税抜）× 会員への率。1P 未満は切り捨て（機能仕様 5.4）
+ * - 付与ポイント = price（ポイフォが受け取る報酬額、税抜）× インセンティブ率。1P 未満は切り捨て（機能仕様 5.4）
  * - 重複・状態遷移・台帳・紹介報酬・お知らせメールは ConversionLedger（ASP 共通）
  */
 class KickbackHandler implements CampaignMatcher
@@ -122,7 +122,7 @@ class KickbackHandler implements CampaignMatcher
         return array_values(array_unique($errors));
     }
 
-    /** price × 会員への率（切り捨て）。率は案件ごとの率、なければ ASP 共通（案件が見つからないときも ASP 共通） */
+    /** price × インセンティブ率（切り捨て）。率は案件ごとの率、なければ ASP 共通（案件が見つからないときも ASP 共通） */
     public static function pointsOf(array $params, ?Campaign $campaign = null): int
     {
         return ManualCampaigns::pointsFor(self::PROVIDER, $params['price'] ?? '0', $campaign?->incentive_rate);

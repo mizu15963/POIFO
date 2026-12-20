@@ -23,12 +23,12 @@ Artisan::command('gf:sync-campaigns', function (CampaignSynchronizer $sync) {
     $this->info("案件を同期しました: 更新 {$result['upserted']} 件 / 掲載終了 {$result['removed']} 件");
 })->purpose('GF Rewards の案件一覧を取得して campaigns テーブルに保存する');
 
-// 管理画面で登録した案件（AD.TRACK・自社）の会員向けポイントを、今の会員への率で計算し直す（機能仕様 5.4）。
+// 管理画面で登録した案件（AD.TRACK・自社）の会員向けポイントを、今のインセンティブ率で計算し直す（機能仕様 5.4）。
 // 率（POIFO_ADTRACK_INCENTIVE_RATE）を変えたあとに流す。成果のポイントは変えない
 Artisan::command('campaigns:recalculate-points', function (ManualCampaigns $campaigns) {
     $count = $campaigns->recalculateAll();
     $this->info("案件のポイントを計算し直しました: {$count} 件");
-})->purpose('管理画面で登録した案件の会員向けポイントを、今の会員への率で計算し直す');
+})->purpose('管理画面で登録した案件の会員向けポイントを、今のインセンティブ率で計算し直す');
 
 // ポイントの有効期限切れ（最後に確定ポイントを獲得した日から180日。機能仕様 5.3）。毎日1回、深夜に失効させる
 Artisan::command('points:expire', function (PointExpiry $expiry) {
