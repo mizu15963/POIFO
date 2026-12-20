@@ -9,8 +9,8 @@ Lightsail（Ubuntu 24.04）を作った直後に1回やる作業。スクリプ�
 
 | 項目 | 内容 |
 |---|---|
-| OS | タイムゾーン Asia/Tokyo、スワップ 2GB（1GB のサーバでメモリ不足で落ちないように）、セキュリティ更新の自動適用（unattended-upgrades） |
-| PHP 8.4 | ondrej/php の PPA から php8.4-fpm と拡張（mbstring・intl・xml・curl・mysql・bcmath・zip・opcache）。1GB 向けの FPM 設定、opcache |
+| OS | タイムゾーン Asia/Tokyo、スワップ 2GB（1GB のサーバでメモリ不足で落ちないように）、セキュリティ更新の自動適用（unattended-upgrades。Ubuntu 公式に加えて ondrej/php の PPA も対象なので、PHP の修正も自動で入る） |
+| PHP 8.5 | ondrej/php の PPA から php8.5-fpm と拡張（mbstring・intl・xml・curl・mysql・bcmath・zip。opcache は 8.5 から本体に組み込み）。1GB 向けの FPM 設定、opcache |
 | nginx | 80番は常にアプリを動かす（LB は HTTP で届くため）。秘密ヘッダー `X-Origin-Verify` がなければ 403。例外は `/up`（LB のヘルスチェック）と Let's Encrypt の確認だけ。証明書があれば 443番も同じ設定で動かす |
 | Let's Encrypt | `ISSUE_CERT=true` のとき `origin.<domain>` の証明書を取る。確認は DNS（Route 53 の TXT レコード）なので、固定 IP がまだ別のサーバを指していても取れる。更新は certbot の自動更新、更新後に nginx を読み直す |
 | デプロイ | deploy agent（1分ごとにリリースを取りに行く）、キューのワーカー、Laravel のスケジューラ（cron）。仕組みは [../deploy/README.md](../deploy/README.md) |
@@ -92,7 +92,7 @@ CloudFront のオリジン（`origin.<domain>`）は固定 IP を指したまま
 2. **新しいサーバを準備する**: `poifo-api-b` に SSH で入り、上の「手順」の1・3を行う（DB ユーザーは作らない）。
    - `/var/www/poifo/shared/.env` は a と同じ内容（a の `sudo cat` をコピー）
    - `/etc/poifo/server.env` も a と同じ（`ISSUE_CERT=true` なら、DNS で確認するのでこの時点で証明書を取れる）。ただし **`DIGITAL_GIFT_WORKER=false`**（固定 IP がまだ a なので、b からデジタルギフトを発行させない）
-   - `/etc/poifo/deploy-agent.env` は `SERVER_NAME=api-b`、**`MIGRATE=false`**（migrate は a が行う）
+   - `/etc/poifo/deploy-agent.env` は `SERVER_NAME=api-b`、**`MIGRATE=false`**（migrate は a が行う）。a からコピーしてよい（`PHP_FPM_SERVICE` はスクリプトがそのサーバの PHP の版に書き換える）
    - Actions → **デプロイ（バックエンド）** を手動実行する（a が migrate し、b はそれを待ってから同じリリースに切り替える）。
      `curl -s -o /dev/null -w '%{http_code}\n' http://localhost/up` が 200 になり、`sudo journalctl -u poifo-deploy-agent` にエラーがないことを確かめる。
      準備中に b が古いデプロイを取り込もうとして `wait for the primary migrate` で失敗していても、この手動実行で取り込み直せる
@@ -126,7 +126,7 @@ sudo /opt/poifo-src/deploy/backend/server/setup-server.sh
 
 1. `/etc/poifo/server.env` に `DIGITAL_GIFT_WORKER=true` を入れてスクリプトを再実行する（`poifo-queue-gift` が動く）。2台目以降と入れ替え中の待機側は `false`
 2. `/var/www/poifo/shared/.env` に接続情報（`DIGITAL_GIFT_BASE_URL`・`DIGITAL_GIFT_ACCESS_KEY`・`DIGITAL_GIFT_SECRET`）を入れ、デプロイ後に疎通を確かめる: `sudo -u www-data php /var/www/poifo/current/artisan digital-gift:brands`
-3. 交換先ごとに購入 ID を作る: `sudo -u www-data php /var/www/poifo/current/artisan digital-gift:create-purchase dg_bank`（`digital_gift` も）。出た行を `.env` に入れ、`sudo -u www-data php /var/www/poifo/current/artisan config:cache`・`sudo systemctl reload php8.4-fpm`・`sudo -u www-data php /var/www/poifo/current/artisan queue:restart` を実行すると会員サイトに交換先が出る（PHP-FPM はデプロイのとき以外ファイルを読み直さないので、`.env` を変えたら reload が要る）
+3. 交換先ごとに購入 ID を作る: `sudo -u www-data php /var/www/poifo/current/artisan digital-gift:create-purchase dg_bank`（`digital_gift` も）。出た行を `.env` に入れ、`sudo -u www-data php /var/www/poifo/current/artisan config:cache`・`sudo systemctl reload php8.5-fpm`・`sudo -u www-data php /var/www/poifo/current/artisan queue:restart` を実行すると会員サイトに交換先が出る（PHP-FPM はデプロイのとき以外ファイルを読み直さないので、`.env` を変えたら reload が要る）
 4. 本番に切り替えるときは、先に固定 IP を先方に登録してもらう（1週間ほど）。`timedatectl` で `System clock synchronized: yes` を確かめる（ワンタイムパスワードは時刻がずれると通らない）
 
 発行できないときは管理画面の申請一覧に理由が出て、管理者にメールが届く。承認済みのまま30分ごとにやり直す。
@@ -158,7 +158,7 @@ sudo /usr/local/bin/poifo-db-backup      # 1回試す。ログは /var/log/poifo
 | `/poifo/app` | Laravel（`/var/www/poifo/shared/storage/logs/laravel-日付.log`）。スタックトレースは1件にまとまる |
 | `/poifo/nginx-access` | nginx のアクセスログ |
 | `/poifo/nginx-error` | nginx のエラーログ |
-| `/poifo/php-fpm` | PHP-FPM（`/var/log/php8.4-fpm.log`） |
+| `/poifo/php-fpm` | PHP-FPM（`/var/log/php8.5-fpm.log`） |
 | `/poifo/queue` | キューのワーカー（`poifo-queue`・`poifo-queue-gift`。どちらかは `SYSTEMD_UNIT` で分かる） |
 | `/poifo/deploy` | deploy agent（`poifo-deploy-agent`） |
 | `/poifo/db-backup` | DB のバックアップ（`/var/log/poifo-db-backup.log`） |
@@ -208,7 +208,7 @@ sudo /usr/local/bin/poifo-db-backup      # 1回試す。ログは /var/log/poifo
 | 「Ubuntu 24.04 向けです」 | インスタンスのブループリントが違う。Terraform の既定（`ubuntu_24_04`）で作り直す |
 | 「証明書を取れませんでした」 | 段階2の apply 前（Route 53 のゾーンや証明書用の権限がない）、またはネームサーバの委任が未反映。LB ありなら証明書は要らない（`ISSUE_CERT=false`） |
 | `systemctl is-active fluent-bit` が active でない | `journalctl -u fluent-bit -n 50`。`AccessDenied` はアクセスキーの間違いか、Terraform の apply 前（ロググループがない）。`ResourceNotFoundException` もロググループがない |
-| `/up` が 502 | まだデプロイしていない、または PHP-FPM が止まっている（`systemctl status php8.4-fpm`） |
+| `/up` が 502 | まだデプロイしていない、または PHP-FPM が止まっている（`systemctl status php8.5-fpm`） |
 | 何でも 403 | 秘密ヘッダーの値が GitHub Secrets と違う。`/etc/poifo/server.env` を直して再実行し、**更新（Terraform）** で CloudFront 側も同じ値か確認 |
 | DB に繋がらない | `.env` の `MYSQL_ATTR_SSL_CA` と `DB_HOST`。アプリ用ユーザーは TLS 必須（`REQUIRE SSL`） |
 | `cannot read s3://.../latest.json` と `403` | `/etc/poifo/deploy-agent.env` のアクセスキー（IAM ユーザー `poifo-deploy-agent`）か `DEPLOY_BUCKET` が違う。`no release yet` はまだ一度もデプロイしていないだけ（正常） |

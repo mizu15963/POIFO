@@ -1,6 +1,6 @@
 # POIFO バックエンド
 
-ポイフォの API・ASP 成果通知（ポストバック）の受信・管理画面。Laravel 13 / PHP 8.4 / MySQL 8.4。
+ポイフォの API・ASP 成果通知（ポストバック）の受信・管理画面。Laravel 13 / PHP 8.5 / MySQL 8.4。
 作業ルールは [AGENTS.md](AGENTS.md)（Claude Code は [CLAUDE.md](CLAUDE.md) から読み込む）。
 
 ## 本番の構成

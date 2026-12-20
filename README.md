@@ -5,7 +5,7 @@
 | ディレクトリ | 内容 | 説明 |
 | --- | --- | --- |
 | [frontend/](frontend/) | 会員向けサイト（Astro 7・静的出力）→ S3＋CloudFront | [README](frontend/README.md)・[作業ルール](frontend/AGENTS.md) |
-| [backend/](backend/) | API・ASPポストバック受信・管理画面（Laravel 13・PHP 8.4）→ Lightsail、DB は Lightsail マネージドDB（MySQL 8.4） | [README](backend/README.md)・[作業ルール](backend/AGENTS.md) |
+| [backend/](backend/) | API・ASPポストバック受信・管理画面（Laravel 13・PHP 8.5）→ Lightsail、DB は Lightsail マネージドDB（MySQL 8.4） | [README](backend/README.md)・[作業ルール](backend/AGENTS.md) |
 | [terraform/](terraform/) | AWS 環境（Terraform） | [docs/infra/README.md](docs/infra/README.md) |
 | [docs/](docs/) | 仕様書・連携資料の要点・ブランド資産 | [docs/README.md](docs/README.md) |
 

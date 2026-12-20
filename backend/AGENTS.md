@@ -1,6 +1,6 @@
 # backend/ の作業ルール（AI エージェント・開発者共通）
 
-POIFO（ポイフォ）のバックエンド。Laravel 13 / PHP 8.4 / MySQL 8.4。
+POIFO（ポイフォ）のバックエンド。Laravel 13 / PHP 8.5 / MySQL 8.4。
 API（`api.<domain>`）・ASP のポストバック受信（`api.<domain>/postback/`）・管理画面（`admin.<domain>`）を **1つの Laravel** で動かす。
 全体の構成は [README.md](README.md) と [../docs/infra/README.md](../docs/infra/README.md) を先に読むこと。
 

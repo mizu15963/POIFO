@@ -13,7 +13,7 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 CONF_DIR=/etc/poifo
 APP_DIR=/var/www/poifo
-PHP_VER=8.4
+PHP_VER=8.5
 
 log() { printf '\n==> %s\n' "$*"; }
 die() { printf 'エラー: %s\n' "$*" >&2; exit 1; }
@@ -62,10 +62,22 @@ if ! grep -rqs "ondrej/php" /etc/apt/sources.list.d/; then
   add-apt-repository -y ppa:ondrej/php   # Ubuntu 24.04 の標準は PHP 8.3 のため
 fi
 apt-get update -q
+php_pkgs=("php${PHP_VER}-fpm" "php${PHP_VER}-cli" "php${PHP_VER}-mbstring" "php${PHP_VER}-intl" "php${PHP_VER}-xml"
+  "php${PHP_VER}-curl" "php${PHP_VER}-mysql" "php${PHP_VER}-bcmath" "php${PHP_VER}-zip")
+# PHP 8.5 から OPcache は本体に組み込み。別パッケージがある版だけ入れる
+if apt-cache policy "php${PHP_VER}-opcache" | grep -q 'Candidate: [0-9]'; then
+  php_pkgs+=("php${PHP_VER}-opcache")
+fi
 apt-get install -y -q \
-  nginx certbot python3-certbot-dns-route53 jq unzip curl mysql-client unattended-upgrades \
-  "php${PHP_VER}-fpm" "php${PHP_VER}-cli" "php${PHP_VER}-mbstring" "php${PHP_VER}-intl" "php${PHP_VER}-xml" \
-  "php${PHP_VER}-curl" "php${PHP_VER}-mysql" "php${PHP_VER}-bcmath" "php${PHP_VER}-zip" "php${PHP_VER}-opcache"
+  nginx certbot python3-certbot-dns-route53 jq unzip curl mysql-client unattended-upgrades "${php_pkgs[@]}"
+# 自動更新（unattended-upgrades）は既定で Ubuntu 公式だけが対象。PHP（ondrej/php の PPA）の修正も自動で入れる。
+# PHP-FPM はパッケージの更新時に自動で再起動される
+cat > /etc/apt/apt.conf.d/52poifo-unattended-upgrades <<'EOF'
+// setup-server.sh が置く。ondrej/php の PPA も自動更新の対象にする
+Unattended-Upgrade::Origins-Pattern {
+        "origin=LP-PPA-ondrej-php";
+};
+EOF
 dpkg-reconfigure -f noninteractive unattended-upgrades
 
 if ! command -v aws >/dev/null; then
@@ -105,6 +117,16 @@ log "PHP ${PHP_VER}"
 install -m 644 "$HERE/php-fpm-poifo.conf" "/etc/php/${PHP_VER}/fpm/pool.d/zz-poifo.conf"
 install -m 644 "$HERE/php-poifo.ini" "/etc/php/${PHP_VER}/fpm/conf.d/99-poifo.ini"
 install -m 644 "$HERE/php-poifo.ini" "/etc/php/${PHP_VER}/cli/conf.d/99-poifo.ini"
+# コマンドの php（キューのワーカー・cron・deploy agent が使う）を PHP_VER に固定する。
+# PPA の自動更新で新しい版の CLI が入ると、既定では一番新しい版を指してしまい、拡張の入っていない版で動くため
+update-alternatives --set php "/usr/bin/php${PHP_VER}"
+# deploy agent がデプロイ後に reload する FPM も PHP_VER にそろえる（雛形や古い台からのコピーで古い版が残っていると、
+# nginx は新しい版につながるのに古い版を reload し続け、新しいコードが読み込まれないため）
+if grep -q '^PHP_FPM_SERVICE=' "$CONF_DIR/deploy-agent.env" \
+  && ! grep -qx "PHP_FPM_SERVICE=php${PHP_VER}-fpm" "$CONF_DIR/deploy-agent.env"; then
+  sed -i "s/^PHP_FPM_SERVICE=.*/PHP_FPM_SERVICE=php${PHP_VER}-fpm/" "$CONF_DIR/deploy-agent.env"
+  echo "deploy-agent.env の PHP_FPM_SERVICE を php${PHP_VER}-fpm に書き換えました"
+fi
 systemctl enable -q "php${PHP_VER}-fpm"
 systemctl restart "php${PHP_VER}-fpm"
 

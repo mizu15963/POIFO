@@ -74,11 +74,11 @@ jobs:
             exit 1
           fi
 
-      # サーバと同じ PHP 8.4・同じ拡張でそろえる（composer の依存解決がサーバと食い違わないように）
+      # サーバと同じ PHP 8.5・同じ拡張でそろえる（composer の依存解決がサーバと食い違わないように）
       - uses: shivammathur/setup-php@2.40.0
         if: steps.ready.outputs.ok == 'true'
         with:
-          php-version: "8.4"
+          php-version: "8.5"
           extensions: mbstring, pdo_sqlite, pdo_mysql, intl, xml, curl
           coverage: none
 
