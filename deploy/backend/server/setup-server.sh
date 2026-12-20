@@ -117,6 +117,9 @@ log "PHP ${PHP_VER}"
 install -m 644 "$HERE/php-fpm-poifo.conf" "/etc/php/${PHP_VER}/fpm/pool.d/zz-poifo.conf"
 install -m 644 "$HERE/php-poifo.ini" "/etc/php/${PHP_VER}/fpm/conf.d/99-poifo.ini"
 install -m 644 "$HERE/php-poifo.ini" "/etc/php/${PHP_VER}/cli/conf.d/99-poifo.ini"
+# コマンドの php（キューのワーカー・cron・deploy agent が使う）を PHP_VER に固定する。
+# PPA の自動更新で新しい版の CLI が入ると、既定では一番新しい版を指してしまい、拡張の入っていない版で動くため
+update-alternatives --set php "/usr/bin/php${PHP_VER}"
 systemctl enable -q "php${PHP_VER}-fpm"
 systemctl restart "php${PHP_VER}-fpm"
 
