@@ -188,7 +188,7 @@ return [
         'dg_bank' => [
             'name' => '銀行振込',
             'short_name' => '銀行振込',
-            'description' => 'お届けするデジタルギフトのURLから、ご本人名義の口座を入力して受け取ります。手数料は無料です。',
+            'description' => 'お届けするデジタルギフト®のURLから、ご本人名義の口座を入力して受け取ります。手数料は無料です。',
             'category' => '現金',
             'delivery_note' => '審査のあと、受け取り用のURLをメールでお届け',
             'icon' => null,
@@ -209,14 +209,16 @@ return [
             'handler' => DigitalGiftBankHandler::class,
         ],
         'digital_gift' => [
-            'name' => 'デジタルギフト',
-            'short_name' => 'デジタルギフト',
+            // 「デジタルギフト」は株式会社リアルワールドの商標。文字で書くときは必ず®を付ける（レギュレーション）
+            'name' => 'デジタルギフト®',
+            'short_name' => 'デジタルギフト®',
             'description' => 'Amazonギフトカード・PayPayマネーライト・各種ポイントなどから、受け取るときに選べます（金額によっては選べない受取先があります）。手数料は無料です。',
             'category' => 'ギフト券・ポイント',
             'delivery_note' => '審査のあと、受け取り用のURLをメールでお届け',
             'icon' => null,
-            // 専用の商標ロゴ（yamada）。フロントの public に置いた画像のパス（例 /images/exchange/digital-gift.png）を入れる
-            'logo' => env('POIFO_EXCHANGE_DIGITAL_GIFT_LOGO'),
+            // 専用の商標ロゴ（2026-12-21 受領のレクタングル版、frontend/public/images/exchange/digital-gift.png）。
+            // 使い方はデジタルギフト社のレギュレーション（デジタルでは高さ40px以上・周りに余白・変形や縁取りをしない）。原本は共有フォルダ partners/digital-gift/logo/
+            'logo' => env('POIFO_EXCHANGE_DIGITAL_GIFT_LOGO') ?: '/images/exchange/digital-gift.png',
             'status' => env('POIFO_EXCHANGE_DIGITAL_GIFT_STATUS') ?: (env('DIGITAL_GIFT_PURCHASE_ID_DIGITAL_GIFT') ? 'open' : 'hidden'),
             'sort' => 2,
             // 500円単位で10,000円まで（2026-12-17 クライアント）。「500-10000/500」は 500 から 10000 まで 500 刻みの20件
