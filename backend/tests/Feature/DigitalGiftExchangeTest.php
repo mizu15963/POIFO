@@ -127,7 +127,7 @@ class DigitalGiftExchangeTest extends TestCase
 
         $request = WithdrawalRequest::sole();
         $this->assertSame(['purchase_id' => self::PURCHASE], $request->recipient_snapshot);
-        $this->assertSame('ポイント交換（デジタルギフト）', PointTransaction::where('withdrawal_request_id', $request->id)->value('description'));
+        $this->assertSame('ポイント交換（デジタルギフト®）', PointTransaction::where('withdrawal_request_id', $request->id)->value('description'));
     }
 
     public function test_approving_queues_the_issue_job_on_the_digital_gift_queue(): void

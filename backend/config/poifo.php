@@ -188,7 +188,7 @@ return [
         'dg_bank' => [
             'name' => '銀行振込',
             'short_name' => '銀行振込',
-            'description' => 'お届けするデジタルギフトのURLから、ご本人名義の口座を入力して受け取ります。手数料は無料です。',
+            'description' => 'お届けするデジタルギフト®のURLから、ご本人名義の口座を入力して受け取ります。手数料は無料です。',
             'category' => '現金',
             'delivery_note' => '審査のあと、受け取り用のURLをメールでお届け',
             'icon' => null,
@@ -209,8 +209,9 @@ return [
             'handler' => DigitalGiftBankHandler::class,
         ],
         'digital_gift' => [
-            'name' => 'デジタルギフト',
-            'short_name' => 'デジタルギフト',
+            // 「デジタルギフト」は株式会社リアルワールドの商標。文字で書くときは必ず®を付ける（レギュレーション）
+            'name' => 'デジタルギフト®',
+            'short_name' => 'デジタルギフト®',
             'description' => 'Amazonギフトカード・PayPayマネーライト・各種ポイントなどから、受け取るときに選べます（金額によっては選べない受取先があります）。手数料は無料です。',
             'category' => 'ギフト券・ポイント',
             'delivery_note' => '審査のあと、受け取り用のURLをメールでお届け',
