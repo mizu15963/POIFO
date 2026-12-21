@@ -87,15 +87,18 @@ import PointCard from '../../../components/PointCard.astro';
   .exchange-balance {
     margin-bottom: 16px;
   }
+  /* アイコン・ロゴを上に置いて本文を下に並べる。ロゴの交換先（デジタルギフト）と文字の始まる位置をそろえるため、どの交換先も同じ形にする（2026-12-21 yamada さん） */
   #methods :global(.method-card) {
     display: flex;
+    flex-direction: column;
     gap: 12px;
     align-items: flex-start;
   }
   #methods :global(.method-card img),
   #methods :global(.method-card__icon) {
-    width: 48px;
-    height: 48px;
+    /* ロゴの高さ（40px）に合わせる */
+    width: 40px;
+    height: 40px;
     flex-shrink: 0;
     border-radius: 12px;
   }
@@ -105,10 +108,6 @@ import PointCard from '../../../components/PointCard.astro';
     background: var(--color-brand-bg);
     font-size: 1.3rem;
     font-weight: 700;
-  }
-  /* ロゴのある交換先は、ロゴを上に置いて本文を下に並べる */
-  #methods :global(.method-card--logo) {
-    flex-direction: column;
   }
   #methods :global(.method-card img.method-card__logo) {
     display: block;
