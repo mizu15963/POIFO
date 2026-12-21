@@ -278,10 +278,12 @@ import PointCard from '../../../../components/PointCard.astro';
     font-weight: 700;
     text-align: right;
   }
+  /* デジタルギフトのロゴはレギュレーションで高さ40px以上（デジタル）・周りに余白。縦横比は変えない */
   .method-logo {
     display: block;
-    max-width: 220px;
-    max-height: 48px;
+    max-width: 100%;
+    height: 48px;
+    width: auto;
     margin: 0 0 12px;
     object-fit: contain;
   }

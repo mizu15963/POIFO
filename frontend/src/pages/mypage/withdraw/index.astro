@@ -113,10 +113,10 @@ import PointCard from '../../../components/PointCard.astro';
   #methods :global(.method-card img.method-card__logo) {
     display: block;
     border-radius: 0;
-    max-width: 180px;
-    max-height: 40px;
+    /* デジタルギフトのロゴはレギュレーションで高さ40px以上（デジタル）。縦横比は変えない */
+    max-width: 240px;
+    height: 40px;
     width: auto;
-    height: auto;
     object-fit: contain;
   }
   #methods :global(.method-card__body) {

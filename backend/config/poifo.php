@@ -215,8 +215,9 @@ return [
             'category' => 'ギフト券・ポイント',
             'delivery_note' => '審査のあと、受け取り用のURLをメールでお届け',
             'icon' => null,
-            // 専用の商標ロゴ（yamada）。フロントの public に置いた画像のパス（例 /images/exchange/digital-gift.png）を入れる
-            'logo' => env('POIFO_EXCHANGE_DIGITAL_GIFT_LOGO'),
+            // 専用の商標ロゴ（2026-12-21 受領のレクタングル版、frontend/public/images/exchange/digital-gift.png）。
+            // 使い方はデジタルギフト社のレギュレーション（デジタルでは高さ40px以上・周りに余白・変形や縁取りをしない）。原本は共有フォルダ partners/digital-gift/logo/
+            'logo' => env('POIFO_EXCHANGE_DIGITAL_GIFT_LOGO') ?: '/images/exchange/digital-gift.png',
             'status' => env('POIFO_EXCHANGE_DIGITAL_GIFT_STATUS') ?: (env('DIGITAL_GIFT_PURCHASE_ID_DIGITAL_GIFT') ? 'open' : 'hidden'),
             'sort' => 2,
             // 500円単位で10,000円まで（2026-12-17 クライアント）。「500-10000/500」は 500 から 10000 まで 500 刻みの20件
