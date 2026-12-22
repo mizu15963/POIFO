@@ -165,7 +165,8 @@ return [
             'category' => '現金',
             'delivery_note' => '審査のあと、受け取り用のURLをメールでお届け',
             'icon' => null,
-            'logo' => null,
+            // 先方支給のロゴ（2026-12-22）。ロゴに「銀行振込」の文字が入っているので、詳細画面では名前の見出しを隠す
+            'logo' => env('POIFO_EXCHANGE_DG_BANK_LOGO') ?: '/images/exchange/bank-transfer.png',
             'status' => env('POIFO_EXCHANGE_DG_BANK_STATUS') ?: (env('DIGITAL_GIFT_PURCHASE_ID_DG_BANK') ? 'open' : 'hidden'),
             'sort' => 1,
             // 1,000〜30,000円の1,000円単位（2026-12-17 クライアント。銀行振込は1,000円から受け取れると先方に確認済み、yamada）
