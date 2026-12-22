@@ -467,12 +467,13 @@ AD.TRACK（セレス）の成果通知（キックバック）。送られる UR
 - 秘密の文字列は今の `POIFO_POSTBACK_PATH_TOKEN` を使う（GF Rewards には渡していないため。2026-12-17 yamada さん）。次の ASP からは ASP ごとに新しく作る。実際の URL はセレスにだけ伝え、リポジトリには書かない
 - AD.TRACK で入れられる値は資料の一覧（`suid`・`sad`・`xuid`・`xad`・`price`・`retail`・`cv_id`・`date`・`r_date`・`f_date`・`status`）に限られ、署名は付けられない。守りは「秘密の受信パス」「送信元 IP」と下の突き合わせになる
 - 自動承認は承認（確定）として扱う。成果の日時（`cv_at`）は `date`／`r_date`、承認・否認の日時（`authenticated_at`）は `date`／`f_date`。あとの通知に日時がなくても前の値を残す
+- 日時は表示用で判定には使わないので、**付いていない・読めないときは受け取った時刻**にする（2026-12-22 の連携テストで、自動承認の通知に `date` が付いてこなかった。yamada さん）。受け取った時刻は受信ログのパラメータに `_received_at` として残し、再処理でも同じ時刻を使う
 - `cv_id` で1件の成果として扱い、今の状態遷移（判定中 → 確定／否認、確定後は変えない、順番が前後しても二重にしない、確定後に違う状態が来たら記録して管理者が確かめる）をそのまま使う
 
 **確かめる順番**
 1. URL の秘密の文字列。違えば 404
 2. 送信元 IP。**IP 許可リストは ASP（受け口）ごとに分ける**（`POIFO_ADTRACK_ALLOWED_IPS`。GF Rewards の IP から AD.TRACK の受け口は叩けない）。違えば 404。本番でリストが空なら全て拒否
-3. 必須項目と形式。必須: `suid`・`sad`・`xad`・`cv_id`・`price`・URL の末尾に合った日時（auto=`date`、pending=`r_date`、approved/rejected=`f_date`）。`retail` は任意。欠け・形式不正（`price` が数字でない、日時が読めない、末尾が4種類以外）は 400
+3. 必須項目と形式。必須: `suid`・`sad`・`xad`・`cv_id`・`price`。`retail` と、URL の末尾に合った日時（auto=`date`、pending=`r_date`、approved/rejected=`f_date`）は任意。欠け・形式不正（`price` が数字でない、末尾が4種類以外）は 400
 4. 案件情報との突き合わせ。合わなければ **保留**（ポイントを確定しない。管理者が確認して解除。6.5 と同じ）
    - `sad`（ポイフォの案件ID）の AD.TRACK 案件がない、または `xad` がその案件の広告ID と違う → `unknown_campaign`
    - 会員（`suid`）が見つからない → `unknown_user`
