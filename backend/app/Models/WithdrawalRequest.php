@@ -26,7 +26,7 @@ class WithdrawalRequest extends Model
     protected function casts(): array
     {
         return [
-            // 申請時点の受け取り情報（銀行振込なら口座。BankTransferHandler::snapshot）
+            // 申請時点の受け取り情報（デジタルギフトは購入ID。DigitalGiftHandler::recipientSnapshot）
             'recipient_snapshot' => 'encrypted:array',
             'yen_per_point' => 'float',
             'reviewed_at' => 'datetime',
@@ -42,9 +42,9 @@ class WithdrawalRequest extends Model
     /** 月末の確認・CSV 出力で、いま何をすべき申請かを判断するための表示名 */
     public const STATUS_LABELS = [
         self::STATUS_REQUESTED => '申請中',
-        self::STATUS_APPROVED => '承認済み（振込待ち）',
+        self::STATUS_APPROVED => '承認済み（発行待ち）',
         self::STATUS_REJECTED => '却下',
-        self::STATUS_PAID => '振込済み',
+        self::STATUS_PAID => '発行済み',
     ];
 
     public function statusLabel(): string
@@ -72,12 +72,8 @@ class WithdrawalRequest extends Model
 
     public function exchangeMethodName(): string
     {
-        return app(ExchangeMethods::class)->nameOf($this->exchange_method ?? ExchangeMethod::BANK_TRANSFER);
-    }
-
-    public function isBankTransfer(): bool
-    {
-        return ($this->exchange_method ?? ExchangeMethod::BANK_TRANSFER) === ExchangeMethod::BANK_TRANSFER;
+        // 設定から消した交換先（廃止した手作業の銀行振込 bank_transfer など）はコードのまま出す
+        return app(ExchangeMethods::class)->nameOf((string) $this->exchange_method);
     }
 
     /** デジタルギフトで発行する交換先か（機能仕様 7.7） */
@@ -86,17 +82,9 @@ class WithdrawalRequest extends Model
         return in_array($this->exchange_method, ExchangeMethod::DIGITAL_GIFT_CODES, true);
     }
 
-    /** 管理画面の行に出す状態（デジタルギフトは「発行待ち」「発行済み」） */
+    /** 管理画面の行に出す状態 */
     public function displayStatusLabel(): string
     {
-        if ($this->isDigitalGift()) {
-            return match ($this->status) {
-                self::STATUS_APPROVED => '承認済み（発行待ち）',
-                self::STATUS_PAID => '発行済み',
-                default => $this->statusLabel(),
-            };
-        }
-
         return $this->statusLabel();
     }
 

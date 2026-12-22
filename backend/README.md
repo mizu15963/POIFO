@@ -40,14 +40,12 @@ GF Rewards ─ https://api.<domain>/postback/<秘密の文字列>/gf-rewards（�
 | `GET /v1/me/favorites`、`PUT/DELETE /v1/me/favorites/{campaign}` | api. | 会員 | お気に入りの一覧・登録・解除（1人200件まで） |
 | `POST /v1/logout` | api. | 会員 | ログアウト |
 | `POST /v1/me/leave` | api. | 会員 | 退会（`agree` が必要。手続き中の換金申請があるとできない） |
-| `GET/PUT /v1/me/bank-account` | api. | 会員 | 振込先口座の表示（口座番号は末尾3桁以外伏せ字）・登録／変更。同じ口座がほかの会員にあれば登録できない |
-| `GET/POST /v1/me/withdrawals` | api. | 会員 | 換金申請の履歴（残高・最低ポイント・口座登録の有無つき）・申請 |
+| `GET/POST /v1/me/withdrawals` | api. | 会員 | 換金申請の履歴（利用可能ポイントつき）・申請（`points` と交換先コード `method` が必須） |
 | `GET/POST /postback/{token}/gf-rewards` | api. | パスの文字列・送信元IP・hash | GF Rewards の成果通知。本文 `0`/`1`/`2` を返す（下の「成果通知の受信」） |
 | `GET /login` → `/two-factor/challenge` | admin. | — | 管理者ログイン（パスワード → 認証アプリの6桁コード）。初回は `/two-factor/setup` で登録 |
-| `GET /` | admin. | 管理者 | ホーム（未確認・振込待ちの件数） |
-| `GET /withdrawals` | admin. | 管理者 | 換金申請の一覧（申請月・状態で絞り込み、同一口座・同一名義の警告） |
-| `POST /withdrawals/bulk` | admin. | 管理者 | 選んだ申請を承認／却下（ポイントを戻す）／振込済みにする |
-| `GET /withdrawals/export` | admin. | 管理者 | 振込用 CSV（UTF-8 BOM 付き・CRLF。Excel で開ける） |
+| `GET /` | admin. | 管理者 | ホーム（未確認・発行待ちの件数） |
+| `GET /withdrawals` | admin. | 管理者 | 換金申請の一覧（申請月・状態・交換先で絞り込み、ギフトの発行エラー） |
+| `POST /withdrawals/bulk` | admin. | 管理者 | 選んだ申請を承認（ギフトを自動で発行）／却下（ポイントを戻す） |
 | `/members` | admin. | 管理者 | 会員の検索・詳細・停止／再開・ポイントの手動調整 |
 | `/campaigns` | admin. | 管理者 | 案件の表示設定（非表示・おすすめ・並び順）、お気に入り数 |
 | `/news` | admin. | 管理者 | お知らせの登録・編集・削除（下書きのみ） |
@@ -67,7 +65,7 @@ GF Rewards ─ https://api.<domain>/postback/<秘密の文字列>/gf-rewards（�
 | `campaigns` / `campaign_clicks` | 案件のキャッシュ（運営の表示設定つき）とクリック記録 |
 | `postback_logs` / `conversions` | 成果通知の受信ログ（拒否したものも全件）と、cv_id ごとの成果（未承認／承認／否認、保留の理由） |
 | `point_transactions` | ポイント台帳（判定中・確定・否認）。残高は確定分の合計 |
-| `bank_accounts` / `withdrawal_requests` | 振込先口座（口座番号は暗号化）と換金申請（審査期間・全銀CSV出力の単位） |
+| `withdrawal_requests` | 換金申請（申請時点の交換先・レート・受け取り情報の控え、ギフトの発行結果） |
 | `events` / `event_participants` | イベント（みんなでポイ活）と参加（イベントと会員の組で1行。参加したかどうかはこの表で判定） |
 | `admins` / `admin_audit_logs` | 管理者（2FA 用の列あり）と操作ログ |
 
@@ -98,21 +96,19 @@ php artisan postback:release <ID> --by=<管理者のメールアドレス>  # �
 拒否・保留を含めて全件を `postback_logs` に残す。次の場合は `POIFO_ALERT_EMAILS` にメールで知らせる（同じ種類は10分に1通。送信はキュー）:
 パスの文字列や送信元 IP の不一致、署名の不一致、保留、処理の失敗、1分間に `POIFO_POSTBACK_BURST_PER_MINUTE` 件を超える受信。
 
-会員単位の回数制限: 会員 API 全体は1分120回、口座の登録・変更は1分3回・1日5回、換金申請は1分3回・1日10回、案件への遷移（`/go/{id}`）は1分30回。
+会員単位の回数制限: 会員 API 全体は1分120回、換金申請は1分3回・1日10回、案件への遷移（`/go/{id}`）は1分30回。
 LINE ログインの入口（`/auth/line/*`）は IP（`x-poifo-viewer-ip`）ごとに5分50回（`AppServiceProvider`）。WAF は IP ごとの全体の制限だけなので、パスごとの制限はアプリで行う。
 
-### 換金（当面は月1回・手作業で振込）
+### 換金（デジタルギフト®で発行）
 
-交換先は `config/poifo.php` の `exchange_methods` で交換先ごとに設定する（いまは銀行振込 `bank_transfer` だけ。条件は `GET /v1/exchange-methods`）。
-銀行振込の条件は交換先を分ける前と同じ環境変数（`POIFO_YEN_PER_POINT`・`POIFO_MIN_WITHDRAWAL_POINTS`・`POIFO_WITHDRAWAL_REVIEW_DAYS`）で変えられる。
+交換先は `config/poifo.php` の `exchange_methods` で交換先ごとに設定する（いまは `dg_bank`＝銀行振込・`digital_gift`＝デジタルギフト®。条件は `GET /v1/exchange-methods`）。どちらもデジタルギフト®の API でギフトを発行する（機能仕様 7.7）。人の手の銀行振込（`bank_transfer`）と振込先口座の登録は 2026-12-22 に削除した。
 
-1. 会員が換金を申請 → 申請時点の口座情報を保存し、ポイントを台帳から引く（審査期間 `POIFO_WITHDRAWAL_REVIEW_DAYS` 日は承認できない）
-2. 月末に管理者が `admin.<domain>/withdrawals` でその月の申請を確認し、承認する（不審なものは却下 → ポイントを会員に戻す）
-3. 状態「承認済み（振込待ち）」で CSV を出力（銀行振込の申請だけ。氏名・口座名義カナ・銀行／支店コードと名前・種別・口座番号・振込額）
-4. 銀行で人の手で振り込む → 振り込んだ申請を選んで「振込済みにする」
+1. 会員が交換先と金額を選んで申請 → ポイントを台帳から引く（審査期間は交換先ごと、既定7日。そのあいだは承認できない）
+2. 管理者が `admin.<domain>/withdrawals` で申請を確認し、承認する（不審なものは却下 → ポイントを会員に戻す）
+3. 承認すると `digital-gift` キューのジョブがギフトを発行して「発行済み」にし、会員にURLをメールで送る（発行できないときは理由を一覧に出し、30分ごとにやり直す）
 
-CSV の出力・承認・却下・振込済み・ログインは `admin_audit_logs` に記録する。
-会員は frontend の `/mypage/bank/`（口座登録）と `/mypage/withdraw/`（申請）から使う。
+承認・却下・ログインは `admin_audit_logs` に記録する。
+会員は frontend の `/mypage/withdraw/`（申請）と `/mypage/?tab=exchanges`（交換履歴・ギフトの受け取り）から使う。
 
 ### 管理者の追加
 

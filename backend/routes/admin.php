@@ -41,10 +41,9 @@ Route::name('admin.')->group(function () {
         Route::get('/kpi', [KpiController::class, 'index'])->name('kpi.index');
         Route::get('/kpi/export', [KpiController::class, 'export'])->name('kpi.export');
 
-        // 換金申請（月末に確認 → CSV を出して銀行で振り込む → 振込済みにする）
+        // 換金申請（確認して承認・却下。承認するとデジタルギフト®を自動で発行する）
         Route::get('/withdrawals', [WithdrawalController::class, 'index'])->name('withdrawals.index');
         Route::post('/withdrawals/bulk', [WithdrawalController::class, 'bulk'])->name('withdrawals.bulk');
-        Route::get('/withdrawals/export', [WithdrawalController::class, 'export'])->name('withdrawals.export');
 
         // 案件の表示設定（GF Rewards の案件の中身は取り込むので変えない）
         Route::get('/campaigns', [CampaignController::class, 'index'])->name('campaigns.index');

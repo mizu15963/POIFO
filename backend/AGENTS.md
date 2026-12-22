@@ -82,10 +82,10 @@ API 仕様書（`/docs/api`、Scramble）は管理画面（admin.）の中に置
 ## 換金と管理画面の決まりごと
 
 - 換金の状態は `WithdrawalService` だけで変える（申請 → 承認 → 完了、却下はポイントを戻す）。コントローラや画面から `status` を直接書き換えない。
-- 交換先（いまは銀行振込 `bank_transfer` だけ）は `config/poifo.php` の `exchange_methods` に交換先ごとの条件を持つ。申請・審査・却下・台帳の流れは `WithdrawalService` で共通にし、交換先ごとに違う部分（受け取り情報の控えなど）は `App\Services\Exchange\ExchangeMethodHandler` の実装に置く。交換先コードは申請に保存するので、変えない・使い回さない。新しい交換先の受け取り情報は専用のテーブルを足し、`bank_accounts` に混ぜない。
-- 申請には申請時点のレート・手数料・受け取り情報（`recipient_snapshot`、暗号化）を保存する。振込に使う口座情報はこの控えから出し、CSV や一覧に現在の `bank_accounts` を使わない。振込用 CSV は銀行振込の申請だけを出す。
-- 個人情報（氏名・口座番号）を出す画面・CSV は管理画面（admin.）だけ。出力したら操作ログに残す。会員向け API に口座番号を返さない。
-- 会員の更新系 API（特にお金・口座に関わるもの）には会員単位の回数制限（`AppServiceProvider::configureRateLimiting`）を付ける。
+- 交換先（いまはデジタルギフトで発行する `dg_bank`・`digital_gift`）は `config/poifo.php` の `exchange_methods` に交換先ごとの条件を持つ。申請・審査・却下・台帳の流れは `WithdrawalService` で共通にし、交換先ごとに違う部分（受け取り情報の控えなど）は `App\Services\Exchange\ExchangeMethodHandler` の実装に置く。交換先コードは申請に保存するので、変えない・使い回さない。受け取り情報が要る交換先を足すときは、その交換先専用のテーブルを作る（口座のテーブル `bank_accounts` は 2026-12-22 に削除した）。
+- 申請には申請時点のレート・手数料・受け取り情報（`recipient_snapshot`、暗号化）を保存する。
+- 個人情報を出す画面・CSV は管理画面（admin.）だけ。出力したら操作ログに残す。
+- 会員の更新系 API（特にお金に関わるもの）には会員単位の回数制限（`AppServiceProvider::configureRateLimiting`）を付ける。
 - 会員の状態（有効・停止・退会）は `MemberService` だけで変える。停止・退会した会員のセッションは `EnsureMemberIsActive` が次の API 呼び出しで切る。
 - イベントの参加は `event_participants`（イベントと会員の組で1行）で判定し、状態は `EventParticipationService` だけで変える。上限人数はイベントの行を `lockForUpdate()` してから数える。参加ポイントは `point_transactions.event_participant_id`（unique）で1回だけ付与する。参加URL（`join_url`、Zoom・Google Meet）は参加した会員にだけ、開催当日（開始日の0時、`Event::joinUrlOpensAt()`）から返す。イベント画像は `EventImageStore` でフロントの S3 バケットの `media/` に置く（サーバのディスクに置かない）。
 - 友達紹介の報酬は `ReferralService` だけで付ける・状態を変える。紹介報酬の台帳の行（`referral` / `referral_initial`）は友達の成果の台帳の行と同じ状態にそろえ（`ConversionLedger` が成果を処理したトランザクションの中で `syncForConversion()` を呼ぶ）、確定・否認になったものは変えない。同じ成果からは `referral_rewards` の `conversion_id` + `type`（unique）で1回だけ。ランクと初回特典の数字は DB（`referral_ranks` / `referral_settings`、管理画面 A17）に持ち、config に書かない。紹介した友達の名前や使った案件を会員向け API に返さない。

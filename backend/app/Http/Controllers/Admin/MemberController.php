@@ -54,7 +54,6 @@ class MemberController extends Controller
             'conversions' => $member->conversions()->latest('id')->limit(30)->get(),
             'participations' => $member->eventParticipations()->with('event')->latest('id')->limit(20)->get(),
             'clicks' => CampaignClick::query()->with('campaign')->where('user_id', $member->id)->latest('id')->limit(20)->get(),
-            'bank' => $member->bankAccount,
         ]);
     }
 

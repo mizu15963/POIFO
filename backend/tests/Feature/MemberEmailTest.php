@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Mail\EmailVerificationMail;
-use App\Models\BankAccount;
 use App\Models\Campaign;
 use App\Models\EmailVerification;
 use App\Models\PointTransaction;
@@ -232,22 +231,22 @@ class MemberEmailTest extends TestCase
 
     public function test_withdrawal_requires_verified_email(): void
     {
-        config(['poifo.exchange_methods.bank_transfer.min_points' => 1000]);
+        config([
+            'poifo.exchange_methods.digital_gift.status' => 'open',
+            'poifo.exchange_methods.digital_gift.purchase_id' => str_repeat('b', 40),
+            'poifo.exchange_methods.digital_gift.denominations' => '1000-10000/500',
+        ]);
         $user = User::factory()->withoutEmail()->create();
         PointTransaction::create(['user_id' => $user->id, 'type' => 'conversion', 'status' => 'confirmed', 'points' => 2500]);
-        BankAccount::register($user, [
-            'bank_code' => '0001', 'bank_name' => 'みずほ銀行', 'branch_code' => '001', 'branch_name' => '東京営業部',
-            'account_type' => 'ordinary', 'account_number' => '0123456', 'account_holder_kana' => 'ヤマダ タロウ', 'holder_name' => '山田 太郎',
-        ]);
         $this->actingAs($user)->asApiHost()->postJson('/v1/me/email', ['email' => 'a@example.com'])->assertOk();
 
         // 確認待ちでは申請できない
-        $this->actingAs($user)->asApiHost()->postJson('/v1/me/withdrawals', ['points' => 2000])
+        $this->actingAs($user)->asApiHost()->postJson('/v1/me/withdrawals', ['points' => 2000, 'method' => 'digital_gift'])
             ->assertUnprocessable()->assertJsonPath('errors.email.0', 'ポイント交換の申請には、メールアドレスの確認が必要です。登録情報から確認してください。');
         $this->assertSame(1, PointTransaction::where('user_id', $user->id)->count());
 
         $this->asApiHost()->postJson('/v1/email/verify', ['token' => $this->sentToken('a@example.com')])->assertOk();
-        $this->actingAs($user)->asApiHost()->postJson('/v1/me/withdrawals', ['points' => 2000])->assertCreated();
+        $this->actingAs($user)->asApiHost()->postJson('/v1/me/withdrawals', ['points' => 2000, 'method' => 'digital_gift'])->assertCreated();
     }
 
     public function test_leaving_clears_email(): void

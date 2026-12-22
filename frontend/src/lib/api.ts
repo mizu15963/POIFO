@@ -93,8 +93,6 @@ export type ExchangeMethod = {
   step_points: number;
   max_points: number | null;
   yen_per_point: number;
-  /** いま申請したときの受け取りの日程（銀行振込だけ。例「2027年1月末締め・2027年2月28日から5営業日以内にお振込み」） */
-  payment_schedule_now?: string | null;
   fee: { type: 'none' | 'fixed' | 'percent'; amount_yen: number; percent: number };
   review_days: number;
   requires_recipient: boolean;
@@ -156,29 +154,6 @@ export type PointHistoryItem = {
 
 type Paged<T> = { data: T[]; meta: { current_page: number; last_page: number } };
 
-export type BankAccount = {
-  bank_code: string;
-  bank_name: string | null;
-  branch_code: string;
-  branch_name: string | null;
-  account_type: 'ordinary' | 'checking' | 'savings';
-  account_type_label: string;
-  account_number_masked: string;
-  account_holder_kana: string;
-  holder_name: string | null;
-};
-
-export type BankAccountInput = {
-  bank_code: string;
-  bank_name: string;
-  branch_code: string;
-  branch_name: string;
-  account_type: string;
-  account_number: string;
-  account_holder_kana: string;
-  holder_name: string;
-};
-
 export type WithdrawalItem = {
   id: number;
   exchange_method: string;
@@ -188,8 +163,6 @@ export type WithdrawalItem = {
   status: 'requested' | 'approved' | 'rejected' | 'paid';
   created_at: string;
   paid_at: string | null;
-  /** 銀行振込の振込日程（手続き中のものだけ。例「2027年1月末締め・2027年2月28日から5営業日以内にお振込み」） */
-  payment_schedule: string | null;
   /** デジタルギフトの受け取り用URLと有効期限（発行済みのものだけ） */
   gift: { url: string; expires_at: string | null } | null;
 };
@@ -198,12 +171,6 @@ export type WithdrawalList = {
   data: WithdrawalItem[];
   meta: {
     available_points: number;
-    min_points: number;
-    max_points: number | null;
-    yen_per_point: number;
-    has_bank_account: boolean;
-    /** いま申請したときの振込日程 */
-    payment_schedule_now: string;
   };
 };
 
@@ -297,19 +264,12 @@ export async function cancelEvent(id: string): Promise<EventDetail> {
 
 export const fetchPointHistory = (page = 1) => request<Paged<PointHistoryItem>>(`/v1/me/points?page=${page}`);
 
-export const fetchBankAccount = async () => (await request<{ data: BankAccount | null }>('/v1/me/bank-account')).data;
-
-export async function saveBankAccount(input: BankAccountInput): Promise<BankAccount> {
-  const init = await withCsrf({ method: 'PUT', body: JSON.stringify(input), headers: { 'Content-Type': 'application/json' } });
-  return (await request<{ data: BankAccount }>('/v1/me/bank-account', init)).data;
-}
-
 export const fetchWithdrawals = () => request<WithdrawalList>('/v1/me/withdrawals');
 
-/** 交換を申請する。銀行振込なら振込日程（payment_schedule）が返る */
-export async function requestWithdrawal(points: number, method = 'bank_transfer'): Promise<{ payment_schedule: string | null }> {
+/** 交換を申請する（method は交換先コード） */
+export async function requestWithdrawal(points: number, method: string): Promise<{ id: number }> {
   const init = await withCsrf({ method: 'POST', body: JSON.stringify({ points, method }), headers: { 'Content-Type': 'application/json' } });
-  return (await request<{ data: { payment_schedule: string | null } }>('/v1/me/withdrawals', init)).data;
+  return (await request<{ data: { id: number } }>('/v1/me/withdrawals', init)).data;
 }
 
 /** メールアドレスを登録・変更して確認メールを送る（422 なら errors.email にメッセージ） */

@@ -1,6 +1,5 @@
 ---
 // 交換先の詳細・申請（docs/specs/screen-spec.md S20）。/mypage/withdraw/detail/?method=<交換先コード>
-// 受け取り情報が要る交換先を足すときは、その交換先専用の登録画面を振込先口座（S11）と同じように作り、ここで出し分ける
 import BaseLayout from '../../../../layouts/BaseLayout.astro';
 import Mascot from '../../../../components/Mascot.astro';
 import PointCard from '../../../../components/PointCard.astro';
@@ -10,7 +9,6 @@ import PointCard from '../../../../components/PointCard.astro';
   <section class="section">
     <div class="container narrow">
       <h1 class="section__title" id="title">ポイント交換</h1>
-      <p id="saved" class="notice" hidden>振込先口座を登録しました。</p>
       <div id="loading"><p class="loading">読み込み中…</p></div>
       <!-- 申請が完了したときの表示（キャラクターは完了のときに置く。docs/brand/README.md） -->
       <div id="done" class="done" hidden>
@@ -32,13 +30,7 @@ import PointCard from '../../../../components/PointCard.astro';
           <a class="btn btn--block" href="/mypage/account/">登録情報でメールアドレスを確認する</a>
         </div>
 
-        <div id="bank-missing" hidden>
-          <p>換金するには、先に振込先口座を登録してください。</p>
-          <a class="btn btn--block" href="/mypage/bank/">振込先口座を登録する</a>
-        </div>
-
         <form id="withdraw-form" class="form" hidden novalidate>
-          <div class="card recipient" id="recipient" hidden></div>
           <!-- ポイント表示はほかの画面と同じ共通カード（2026-11-29 yamada さん） -->
           <PointCard label="利用可能ポイント" valueId="available" sideId="pending" />
           <div id="form-errors" class="form-errors" role="alert" hidden></div>
@@ -51,7 +43,6 @@ import PointCard from '../../../../components/PointCard.astro';
           <p class="lead" id="rule"></p>
           <p class="lead" id="preview" aria-live="polite"></p>
           <button class="btn btn--block" type="submit">申請する</button>
-          <p id="bank-change" hidden><a class="more-link" href="/mypage/bank/">振込先口座を確認・変更する</a></p>
         </form>
 
         <ul class="lead guide-list" id="gift-notes" hidden>
@@ -60,12 +51,6 @@ import PointCard from '../../../../components/PointCard.astro';
           <li>ギフトの有効期限は発行から90日です。期限を過ぎると受け取れません。</li>
           <li>申請したポイントは、申請の時点で残高から差し引かれます。審査の結果お渡しできない場合は、ポイントをお戻しします。</li>
         </ul>
-
-        <ul class="lead guide-list" id="notes" hidden>
-          <li>申請は毎月末日で締め、翌月末日から5営業日以内（金融機関の営業日）にお振込みします。</li>
-          <li>振込先は、ご本人名義の国内の金融機関の口座に限ります。</li>
-          <li>申請したポイントは、申請の時点で残高から差し引かれます。審査の結果お振込みできない場合は、ポイントをお戻しします。</li>
-        </ul>
       </div>
       <p><a class="more-link" href="/mypage/withdraw/">交換先の一覧へ戻る</a></p>
     </div>
@@ -73,7 +58,7 @@ import PointCard from '../../../../components/PointCard.astro';
 </BaseLayout>
 
 <script>
-  import { ApiError, fetchBankAccount, fetchExchangeMethods, requestWithdrawal } from '../../../../lib/api';
+  import { ApiError, fetchExchangeMethods, requestWithdrawal } from '../../../../lib/api';
   import { denominationStep, exchangeFeeText, exchangeYen, isDigitalGift } from '../../../../lib/exchange';
   import { escapeHtml, formatPoints, safeUrl } from '../../../../lib/format';
   import { setPointCardSide, setPointCardValue } from '../../../../lib/point-card';
@@ -87,8 +72,6 @@ import PointCard from '../../../../components/PointCard.astro';
   const form = document.getElementById('withdraw-form') as HTMLFormElement;
   const errors = document.getElementById('form-errors')!;
   const input = form.elements.namedItem('points') as HTMLInputElement;
-
-  if (params.get('bank') === 'saved') document.getElementById('saved')!.hidden = false;
 
   whenMe().then(async (me) => {
     if (!me) return;
@@ -120,16 +103,13 @@ import PointCard from '../../../../components/PointCard.astro';
         ['交換レート', `1P＝${method.yen_per_point}円`],
         ['手数料', exchangeFeeText(method)],
         ...(method.delivery_note ? [['受け取りまでの目安', method.delivery_note]] : []),
-        ...(method.payment_schedule_now ? [['いま申請すると', method.payment_schedule_now]] : []),
       ]
         .map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd></div>`)
         .join('');
       setPointCardValue(document.getElementById('available')!, me.points.available);
       setPointCardSide(document.getElementById('pending')!, me.points.pending);
 
-      const isBank = method.code === 'bank_transfer';
       const isGift = isDigitalGift(method.code);
-      document.getElementById('notes')!.hidden = !isBank;
       document.getElementById('gift-notes')!.hidden = !isGift;
       document.getElementById('gift-bank-note')!.hidden = method.code !== 'dg_bank';
 
@@ -137,17 +117,6 @@ import PointCard from '../../../../components/PointCard.astro';
         document.getElementById('stopped')!.hidden = false;
       } else if (!me.email_verified) {
         document.getElementById('email-missing')!.hidden = false;
-      } else if (isBank) {
-        const bank = await fetchBankAccount();
-        if (!bank) {
-          document.getElementById('bank-missing')!.hidden = false;
-        } else {
-          const recipient = document.getElementById('recipient')!;
-          recipient.innerHTML = `<span class="lead">振込先</span><span>${escapeHtml(bank.bank_name ?? '')} ${escapeHtml(bank.branch_name ?? '')}</span><span>${escapeHtml(bank.account_type_label)} ${escapeHtml(bank.account_number_masked)}</span>`;
-          recipient.hidden = false;
-          document.getElementById('bank-change')!.hidden = false;
-          form.hidden = false;
-        }
       } else {
         form.hidden = false;
       }
@@ -222,13 +191,9 @@ import PointCard from '../../../../components/PointCard.astro';
         const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
         button.disabled = true;
         try {
-          const result = await requestWithdrawal(points, method.code);
+          await requestWithdrawal(points, method.code);
           // 完了をこの画面で見せてから、交換履歴（S09）へ進んでもらう
-          const schedule = result.payment_schedule
-            ? `${result.payment_schedule}します。`
-            : isGift
-              ? '審査のあと、ギフトの受け取り用URLをメールでお届けします。'
-              : '審査のあと、受け取りまで日数がかかります。';
+          const schedule = isGift ? '審査のあと、ギフトの受け取り用URLをメールでお届けします。' : '審査のあと、受け取りまで日数がかかります。';
           document.getElementById('done-text')!.textContent = `${formatPoints(points)}を「${method.name}」に交換申請しました。${schedule}状況は交換履歴で確認できます。`;
           content.hidden = true;
           document.getElementById('done')!.hidden = false;
@@ -257,9 +222,6 @@ import PointCard from '../../../../components/PointCard.astro';
     margin: 0 0 8px;
     font-weight: 700;
     font-size: 1.15rem;
-  }
-  #notes {
-    margin-top: 20px;
   }
   .terms {
     display: grid;
@@ -336,9 +298,5 @@ import PointCard from '../../../../components/PointCard.astro';
   .denominations__list :global(.denomination__points) {
     font-size: 0.8rem;
     color: var(--color-muted);
-  }
-  .recipient {
-    display: grid;
-    gap: 2px;
   }
 </style>

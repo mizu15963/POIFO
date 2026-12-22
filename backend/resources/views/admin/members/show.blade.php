@@ -114,17 +114,6 @@
             </ul>
         @endif
     </div>
-    <div class="card">
-        <h2>振込先口座</h2>
-        @if ($bank)
-            <p>{{ $bank->holder_name }}（{{ $bank->account_holder_kana }}）<br>
-            {{ $bank->bank_name }}（{{ $bank->bank_code }}） {{ $bank->branch_name }}（{{ $bank->branch_code }}）<br>
-            {{ \App\Models\BankAccount::accountTypeLabel($bank->account_type) }} ****{{ substr((string) $bank->account_number, -3) }}</p>
-            <p class="muted">更新 {{ $bank->updated_at?->format('Y/n/j H:i') }}</p>
-        @else
-            <p class="muted">未登録</p>
-        @endif
-    </div>
 </div>
 
 <h2>ポイント履歴（新しい順・50件まで）</h2>

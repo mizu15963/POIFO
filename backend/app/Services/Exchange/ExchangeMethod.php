@@ -9,8 +9,6 @@ use App\Services\Withdrawals\WithdrawalException;
  */
 final class ExchangeMethod
 {
-    public const BANK_TRANSFER = 'bank_transfer';
-
     /** デジタルギフトで発行する交換先（機能仕様 7.7） */
     public const DG_BANK = 'dg_bank';
 

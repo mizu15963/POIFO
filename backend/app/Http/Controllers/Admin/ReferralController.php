@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\BankAccount;
 use App\Models\PointTransaction;
 use App\Models\ReferralRank;
 use App\Models\ReferralReward;
@@ -13,11 +12,11 @@ use App\Services\Admin\AuditLogger;
 use App\Services\Referrals\ReferralException;
 use App\Services\Referrals\ReferralService;
 use App\Services\Referrals\ReferralSettingsService;
+use App\Support\Csv;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -41,7 +40,6 @@ class ReferralController extends Controller
         return view('admin.referrals.rewards', [
             'rewards' => $rewards,
             'filters' => $filters,
-            'sameBank' => $this->sameBankPairs(collect($rewards->items())),
         ]);
     }
 
@@ -49,16 +47,15 @@ class ReferralController extends Controller
     {
         $filters = $this->filters($request);
         $rewards = $this->query($filters)->with(['referrer', 'referee', 'pointTransaction', 'conversion'])->latest('id')->get();
-        $sameBank = $this->sameBankPairs($rewards);
 
         $this->audit->log(Auth::guard('admin')->user(), 'referral.export', payload: array_filter($filters) + ['count' => $rewards->count()]);
 
-        return response()->streamDownload(function () use ($rewards, $sameBank) {
+        return response()->streamDownload(function () use ($rewards) {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, ['報酬ID', '日時', '紹介した人（会員ID）', '紹介した友達（会員ID）', '種類', '元の成果（cv_id）', '元にしたポイント', '率（%）', 'ランク', 'ポイント', '状態', '確定日時', '注意'], escape: '', eol: "\r\n");
+            fputcsv($out, ['報酬ID', '日時', '紹介した人（会員ID）', '紹介した友達（会員ID）', '種類', '元の成果（cv_id）', '元にしたポイント', '率（%）', 'ランク', 'ポイント', '状態', '確定日時'], escape: '', eol: "\r\n");
             foreach ($rewards as $r) {
-                fputcsv($out, array_map(WithdrawalController::csvCell(...), [
+                fputcsv($out, array_map(Csv::cell(...), [
                     $r->id,
                     $r->created_at?->format('Y-m-d H:i'),
                     $r->referrer?->uid,
@@ -71,7 +68,6 @@ class ReferralController extends Controller
                     $r->points,
                     PointTransaction::STATUS_LABELS[$r->pointTransaction?->status] ?? '',
                     $r->pointTransaction?->confirmed_at?->format('Y-m-d H:i') ?? '',
-                    isset($sameBank[$r->referrer_user_id.':'.$r->referee_user_id]) ? '同じ振込先口座' : '',
                 ]), escape: '', eol: "\r\n");
             }
             fclose($out);
@@ -211,27 +207,5 @@ class ReferralController extends Controller
             ->when($f['status'], fn ($q) => $q->whereHas('pointTransaction', fn ($t) => $t->where('status', $f['status'])))
             ->when($f['from'], fn ($q) => $q->where('created_at', '>=', CarbonImmutable::parse($f['from'])->startOfDay()))
             ->when($f['to'], fn ($q) => $q->where('created_at', '<=', CarbonImmutable::parse($f['to'])->endOfDay()));
-    }
-
-    /**
-     * 紹介した人と紹介した友達の振込先口座が同じ（同じ口座・同じ名義）組（機能仕様 15.6）。
-     *
-     * @return array<string, true> キーは「紹介した人のid:友達のid」
-     */
-    public static function sameBankPairs(Collection $rewards): array
-    {
-        $userIds = $rewards->flatMap(fn ($r) => [$r->referrer_user_id, $r->referee_user_id])->unique()->values();
-        $banks = BankAccount::query()->whereIn('user_id', $userIds)->get(['user_id', 'account_fingerprint', 'holder_name_key'])->keyBy('user_id');
-
-        $pairs = [];
-        foreach ($rewards as $r) {
-            $a = $banks[$r->referrer_user_id] ?? null;
-            $b = $banks[$r->referee_user_id] ?? null;
-            if ($a && $b && ($a->account_fingerprint === $b->account_fingerprint || ($a->holder_name_key && $a->holder_name_key === $b->holder_name_key))) {
-                $pairs[$r->referrer_user_id.':'.$r->referee_user_id] = true;
-            }
-        }
-
-        return $pairs;
     }
 }
