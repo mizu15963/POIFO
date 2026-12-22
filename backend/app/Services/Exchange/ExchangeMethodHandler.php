@@ -9,7 +9,7 @@ use App\Services\Withdrawals\WithdrawalException;
  * 交換先ごとに違う処理。申請・審査・却下・台帳の流れは WithdrawalService で共通にし、ここには差し替える部分だけを置く。
  *
  * 交換先を足すときは、このインターフェイスを実装して config/poifo.php の exchange_methods に登録する。
- * 受け取り情報が要る交換先は、その交換先用のテーブルを足す（銀行口座の bank_accounts に混ぜない）。
+ * 今の交換先（デジタルギフト®）は受け取り情報が要らない。会員はギフトのURLから受取先を選ぶ。
  */
 interface ExchangeMethodHandler
 {

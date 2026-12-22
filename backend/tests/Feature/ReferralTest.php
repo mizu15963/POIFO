@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\Admin;
 use App\Models\AdminAuditLog;
-use App\Models\BankAccount;
 use App\Models\Campaign;
 use App\Models\Conversion;
 use App\Models\PointTransaction;
@@ -322,12 +321,9 @@ class ReferralTest extends TestCase
         $admin = Admin::factory()->create();
         [$referrer, $friend] = $this->pair();
         $this->postback($friend, 1000, 0);
-        foreach ([$referrer, $friend] as $u) {
-            BankAccount::register($u, ['bank_code' => '0001', 'bank_name' => 'テスト銀行', 'branch_code' => '001', 'branch_name' => '本店', 'account_type' => 'ordinary', 'account_number' => '1234567', 'account_holder_kana' => 'ﾃｽﾄ', 'holder_name' => 'テスト']);
-        }
 
         $this->actingAs($admin, 'admin')->asAdminHost()->get('/members/'.$referrer->id)->assertOk()->assertSee('友達紹介');
-        $this->actingAs($admin, 'admin')->asAdminHost()->get('/referral-rewards')->assertOk()->assertSee('同じ振込先口座');
+        $this->actingAs($admin, 'admin')->asAdminHost()->get('/referral-rewards')->assertOk()->assertSee($friend->uid);
         $csv = $this->actingAs($admin, 'admin')->asAdminHost()->get('/referral-rewards/export?status=pending')->assertOk()->streamedContent();
         $this->assertStringContainsString($friend->uid, $csv);
 

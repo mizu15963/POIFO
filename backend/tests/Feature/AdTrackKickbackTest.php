@@ -12,6 +12,7 @@ use App\Models\PostbackLog;
 use App\Models\User;
 use App\Services\Campaigns\ManualCampaigns;
 use App\Services\Conversions\ConversionLedger;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
@@ -148,21 +149,42 @@ class AdTrackKickbackTest extends TestCase
     {
         $user = User::factory()->create();
 
-        // 発生の通知に r_date がない（末尾と日時の項目が合わない）
-        $params = $this->params($user, ['f_date' => '2026-12-25 09:00:00']);
-        unset($params['r_date']);
-        $this->send('pending', $params)->assertStatus(400);
-
         $this->send('pending', $this->params($user, ['price' => 'abc']))->assertStatus(400);
         $this->send('pending', $this->params($user, ['cv_id' => '']))->assertStatus(400);
-        $this->send('pending', $this->params($user, ['r_date' => 'not a date']))->assertStatus(400);
         // 末尾が4種類以外
         $this->send('status', $this->params($user))->assertStatus(400);
 
         $this->assertSame(0, Conversion::count());
-        $this->assertSame(5, PostbackLog::where('result', 'invalid_params')->where('provider', 'adtrack')->count());
-        $this->assertStringContainsString('r_date', PostbackLog::orderBy('id')->first()->error);
+        $this->assertSame(3, PostbackLog::where('result', 'invalid_params')->where('provider', 'adtrack')->count());
+        $this->assertStringContainsString('price', PostbackLog::orderBy('id')->first()->error);
         Mail::assertQueued(AdminAlert::class);
+    }
+
+    public function test_notice_without_date_uses_the_received_time(): void
+    {
+        // 2026-12-22 の連携テストで、自動承認の通知に date が付いてこなかった。日時は表示用なので受け取った時刻で受け付ける
+        $this->travelTo(CarbonImmutable::parse('2026-12-22 23:55:02', 'Asia/Tokyo'));
+        $user = User::factory()->create();
+
+        $auto = $this->params($user, ['cv_id' => 'cv-auto']);
+        unset($auto['r_date']);
+        $this->send('auto', $auto)->assertOk();
+        $c = Conversion::firstWhere('cv_id', 'cv-auto');
+        $this->assertSame(Conversion::STATUS_APPROVED, $c->status);
+        $this->assertSame('2026-12-22 23:55:02', $c->cv_at->setTimezone('Asia/Tokyo')->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-12-22 23:55:02', $c->authenticated_at->setTimezone('Asia/Tokyo')->format('Y-m-d H:i:s'));
+        // 受け取った時刻を受信ログに残す（再処理でも同じ時刻を使う）
+        $this->assertArrayHasKey('_received_at', PostbackLog::firstWhere('cv_id', 'cv-auto')->params);
+
+        // クエリで _received_at を送られても使わない
+        $forged = $this->params($user, ['cv_id' => 'cv-forged', '_received_at' => '2020-01-01 00:00:00']);
+        unset($forged['r_date']);
+        $this->send('pending', $forged)->assertOk();
+        $this->assertSame('2026-12-22 23:55:02', Conversion::firstWhere('cv_id', 'cv-forged')->cv_at->setTimezone('Asia/Tokyo')->format('Y-m-d H:i:s'));
+
+        // 読めない日時も受け取った時刻にする
+        $this->send('pending', $this->params($user, ['cv_id' => 'cv-bad-date', 'r_date' => 'not a date']))->assertOk();
+        $this->assertSame('2026-12-22 23:55:02', Conversion::firstWhere('cv_id', 'cv-bad-date')->cv_at->setTimezone('Asia/Tokyo')->format('Y-m-d H:i:s'));
     }
 
     public function test_wrong_path_or_ip_is_not_found_and_gf_ips_cannot_reach_adtrack(): void

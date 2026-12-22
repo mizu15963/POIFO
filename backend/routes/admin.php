@@ -12,6 +12,7 @@ use App\Http\Controllers\Admin\MemberController;
 use App\Http\Controllers\Admin\NewsController;
 use App\Http\Controllers\Admin\PostbackController;
 use App\Http\Controllers\Admin\ReferralController;
+use App\Http\Controllers\Admin\WikiController;
 use App\Http\Controllers\Admin\WithdrawalController;
 use App\Models\Admin;
 use App\Models\PostbackLog;
@@ -40,10 +41,9 @@ Route::name('admin.')->group(function () {
         Route::get('/kpi', [KpiController::class, 'index'])->name('kpi.index');
         Route::get('/kpi/export', [KpiController::class, 'export'])->name('kpi.export');
 
-        // 換金申請（月末に確認 → CSV を出して銀行で振り込む → 振込済みにする）
+        // 換金申請（確認して承認・却下。承認するとデジタルギフト®を自動で発行する）
         Route::get('/withdrawals', [WithdrawalController::class, 'index'])->name('withdrawals.index');
         Route::post('/withdrawals/bulk', [WithdrawalController::class, 'bulk'])->name('withdrawals.bulk');
-        Route::get('/withdrawals/export', [WithdrawalController::class, 'export'])->name('withdrawals.export');
 
         // 案件の表示設定（GF Rewards の案件の中身は取り込むので変えない）
         Route::get('/campaigns', [CampaignController::class, 'index'])->name('campaigns.index');
@@ -107,6 +107,10 @@ Route::name('admin.')->group(function () {
         Route::post('/postbacks/{log}/reprocess', [PostbackController::class, 'reprocess'])->name('postbacks.reprocess');
         Route::post('/conversions/{conversion}/assign', [PostbackController::class, 'assign'])->name('conversions.assign');
         Route::post('/conversions/{conversion}/resolve-conflict', [PostbackController::class, 'resolveConflict'])->name('conversions.resolve-conflict');
+
+        // 仕様 wiki（docs/specs/ の文書を章ごとに見る・検索する。機能仕様 9.6）
+        Route::get('/wiki', [WikiController::class, 'index'])->name('wiki.index');
+        Route::get('/wiki/{document}/{chapter?}', [WikiController::class, 'show'])->name('wiki.show');
 
         // 管理ユーザの追加・権限変更・停止・削除（管理者だけ。機能仕様 9.4）
         Route::middleware('admin.owner')->group(function () {

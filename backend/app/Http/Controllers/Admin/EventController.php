@@ -8,6 +8,7 @@ use App\Models\EventParticipant;
 use App\Services\Admin\AuditLogger;
 use App\Services\Events\EventParticipationService;
 use App\Services\Media\EventImageStore;
+use App\Support\Csv;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -181,7 +182,7 @@ class EventController extends Controller
         return response()->streamDownload(function () use ($participants) {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF");
-            $row = fn (array $cols) => fwrite($out, implode(',', array_map(fn ($v) => '"'.str_replace('"', '""', WithdrawalController::csvCell((string) $v)).'"', $cols))."\r\n");
+            $row = fn (array $cols) => fwrite($out, implode(',', array_map(fn ($v) => '"'.str_replace('"', '""', Csv::cell((string) $v)).'"', $cols))."\r\n");
             $row(['会員ID', '表示名', '認証コード', '状態', '開始時の確認', '終了時の確認', '参加日時', '取り消し日時', '承認日時']);
             foreach ($participants as $p) {
                 $row([

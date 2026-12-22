@@ -37,12 +37,11 @@
     <thead><tr><th>日時</th><th>紹介した人</th><th>紹介した友達</th><th>種類</th><th>元の成果</th><th>元のポイント</th><th>率</th><th>ランク</th><th>ポイント</th><th>状態</th></tr></thead>
     <tbody>
     @forelse ($rewards as $r)
-        @php($warn = isset($sameBank[$r->referrer_user_id.':'.$r->referee_user_id]))
-        <tr @class(['warn' => $warn])>
+        <tr>
             <td>{{ $r->created_at?->format('Y/n/j H:i') }}</td>
             <td><a href="{{ route('admin.members.show', $r->referrer_user_id) }}">{{ $r->referrer?->display_name ?? '（表示名なし）' }}</a><div class="muted">{{ $r->referrer?->uid }}</div></td>
             <td><a href="{{ route('admin.members.show', $r->referee_user_id) }}">{{ $r->referee?->display_name ?? '（表示名なし）' }}</a><div class="muted">{{ $r->referee?->uid }}</div></td>
-            <td>{{ \App\Models\ReferralReward::TYPE_LABELS[$r->type] ?? $r->type }}@if ($warn)<div class="muted">同じ振込先口座</div>@endif</td>
+            <td>{{ \App\Models\ReferralReward::TYPE_LABELS[$r->type] ?? $r->type }}</td>
             <td>{{ $r->conversion?->campaign_name }}<div class="muted">{{ $r->conversion?->cv_id }}</div></td>
             <td class="num">{{ number_format($r->base_points) }}</td>
             <td class="num">{{ $r->rate !== null ? \App\Models\ReferralRank::formatBps(\App\Models\ReferralRank::toBps($r->rate)).'%' : '-' }}</td>

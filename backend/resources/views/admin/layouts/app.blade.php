@@ -117,6 +117,9 @@
         '運用' => [
             ['メンテナンス予定', 'admin.maintenance.edit', 'admin.maintenance.*'],
         ],
+        '資料' => [
+            ['仕様 wiki', 'admin.wiki.index', 'admin.wiki.*'],
+        ],
     ];
 @endphp
 <header>

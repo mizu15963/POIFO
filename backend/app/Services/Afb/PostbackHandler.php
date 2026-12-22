@@ -70,7 +70,9 @@ class PostbackHandler implements CampaignMatcher
         $uid = self::parsePaid((string) $params['paid'])['uid'];
         $campaign = self::campaignOf($params);
         $points = self::pointsOf($params, $campaign);
-        $time = self::parseDate($params['time']);
+        // 日時は表示用で判定には使わないので、ない・読めないときは受け取った時刻にする（AD.TRACK と同じ）
+        $time = self::parseDate($params['time'] ?? null)
+            ?? CarbonImmutable::parse($params[PostbackReceiver::RECEIVED_AT_PARAM] ?? 'now')->setTimezone(config('app.timezone'));
         $decided = $status !== Conversion::STATUS_PENDING;
 
         $outcome = $this->ledger->record(self::PROVIDER, (string) $params['u'], $status, User::firstWhere('uid', $uid), [
@@ -108,7 +110,7 @@ class PostbackHandler implements CampaignMatcher
     }
 
     /**
-     * 必須項目と形式（400 にするもの）。judgetime・amount は任意。
+     * 必須項目と形式（400 にするもの）。amount は任意、日時（time・judgetime）はなくても受け付ける。
      *
      * @return list<string> 足りない・読めない項目
      */
@@ -129,9 +131,6 @@ class PostbackHandler implements CampaignMatcher
         }
         if (($params['amount'] ?? '') !== '' && ManualCampaigns::toHundredths($params['amount']) === null) {
             $errors[] = 'amount';
-        }
-        if (self::parseDate($params['time'] ?? null) === null) {
-            $errors[] = 'time';
         }
 
         return $errors;

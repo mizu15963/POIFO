@@ -11,6 +11,7 @@ use App\Models\PostbackLog;
 use App\Models\User;
 use App\Services\Campaigns\ManualCampaigns;
 use App\Services\Conversions\ConversionLedger;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
@@ -126,7 +127,7 @@ class AfbPostbackTest extends TestCase
     public function test_missing_or_malformed_params_get_400(): void
     {
         $user = User::factory()->create();
-        $bad = [['judge' => '2'], ['judge' => ''], ['price' => 'abc'], ['u' => ''], ['paid' => ''], ['adid' => ''], ['time' => '2026/12/23'], ['amount' => 'x']];
+        $bad = [['judge' => '2'], ['judge' => ''], ['price' => 'abc'], ['u' => ''], ['paid' => ''], ['adid' => ''], ['amount' => 'x']];
 
         foreach ($bad as $overrides) {
             $this->send($this->params($user, $overrides))->assertStatus(400);
@@ -135,6 +136,22 @@ class AfbPostbackTest extends TestCase
         $this->assertSame(0, Conversion::count());
         $this->assertSame(count($bad), PostbackLog::where('result', 'invalid_params')->where('provider', 'afb')->count());
         Mail::assertQueued(AdminAlert::class);
+    }
+
+    public function test_notice_without_readable_time_uses_the_received_time(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-23 23:55:02', 'Asia/Tokyo'));
+        $user = User::factory()->create();
+
+        // クエリで _received_at を送られても使わない
+        $params = $this->params($user, ['u' => 'none', '_received_at' => '2020-01-01 00:00:00']);
+        unset($params['time']);
+        $this->send($params)->assertOk();
+        $this->send($this->params($user, ['u' => 'bad', 'time' => 'not a date']))->assertOk();
+
+        foreach (['none', 'bad'] as $u) {
+            $this->assertSame('2026-12-23 23:55:02', Conversion::firstWhere('cv_id', $u)->cv_at->setTimezone('Asia/Tokyo')->format('Y-m-d H:i:s'));
+        }
     }
 
     public function test_token_and_ip_are_separate_from_adtrack(): void

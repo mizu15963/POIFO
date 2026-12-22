@@ -13,6 +13,9 @@ use Throwable;
  */
 abstract class RewardPostbackReceiver
 {
+    /** 受け取った時刻。通知に日時がないときの成果日時に使う。クエリで届いた値は PostbackController が捨てる */
+    public const RECEIVED_AT_PARAM = '_received_at';
+
     public function __construct(private AdminAlerter $alerter, private PostbackAlerts $alerts) {}
 
     /** campaigns.provider・postback_logs.provider の値 */
@@ -25,12 +28,15 @@ abstract class RewardPostbackReceiver
     abstract protected function handle(array $params): array;
 
     /**
-     * 結果は $log に書いて保存する（例外のときは result=error）。
+     * 受け取った時刻を _received_at として足して残す。結果は $log に書いて保存する（例外のときは result=error）。
      *
      * @return array{result: string, hold_reason?: string, errors?: list<string>}|null 処理中に例外が起きたときは null
      */
     public function receive(PostbackLog $log, array $params): ?array
     {
+        // 再処理では最初に受け取った時刻のまま
+        $params[self::RECEIVED_AT_PARAM] ??= now()->toIso8601String();
+
         $cvId = $params[$this->cvIdParam()] ?? null;
         $log->fill([
             'provider' => $this->provider(),

@@ -19,7 +19,7 @@
 | 6 | `postback_logs` | 成果通知の受信ログ（全件） | 6章 |
 | 7 | `conversions` | 成果（`cv_id` ごとに1行） | 6章 |
 | 8 | `point_transactions` | ポイント台帳 | 5章 |
-| 9 | `bank_accounts` | 振込先口座 | 7.4 |
+| 9 | ~~`bank_accounts`~~ | 振込先口座（2026-12-22 削除） | 7.3 |
 | 10 | `withdrawal_requests` | 換金（ポイント交換）の申請 | 7章 |
 | 11 | `events` | イベント | 8.1 |
 | 12 | `event_participants` | イベントの参加 | 8.2 |
@@ -43,12 +43,11 @@ erDiagram
     conversions ||--o| point_transactions : "成果1件に1行"
     withdrawal_requests ||--o{ point_transactions : "換金・返却"
     event_participants ||--o| point_transactions : "参加ポイント1回"
-    users ||--o| bank_accounts : "1人1口座"
     users ||--o{ withdrawal_requests : "申請"
     events ||--o{ event_participants : ""
     users ||--o{ event_participants : "参加"
     admins ||--o{ admin_audit_logs : "操作"
-    admins ||--o{ withdrawal_requests : "審査・振込"
+    admins ||--o{ withdrawal_requests : "審査"
     admins ||--o{ event_participants : "参加確認"
     users ||--o{ favorites : "お気に入り"
     campaigns ||--o{ favorites : ""
@@ -262,47 +261,30 @@ GF Rewards の案件は案件連携 API から取り込み（2026-12-17 に定�
 
 インデックス: `user_id` + `status`、`conversion_id`（一意）、`event_participant_id`（一意）、`withdrawal_request_id`
 
-### 4.9 `bank_accounts`（振込先口座）
+### 4.9 `bank_accounts`（振込先口座、2026-12-22 削除）
 
-1人1口座。退会しても残す（同じ口座の再利用を見つけるため）。
-
-| カラム | 型 | NULL | 既定 | 説明 |
-|---|---|---|---|---|
-| `id` | BIGINT UNSIGNED | | | 主キー |
-| `user_id` | BIGINT UNSIGNED | | | 会員（→ `users`）。一意 |
-| `bank_code` | CHAR(4) | | | 金融機関コード |
-| `bank_name` | VARCHAR(255) | ○ | | 金融機関名 |
-| `branch_code` | CHAR(3) | | | 支店コード |
-| `branch_name` | VARCHAR(255) | ○ | | 支店名 |
-| `account_type` | VARCHAR(16) | | | `ordinary`（普通）／`checking`（当座）／`savings`（貯蓄） |
-| `account_number` | TEXT | | | 口座番号。暗号化 |
-| `account_holder_kana` | VARCHAR(255) | | | 口座名義（全銀の半角カナにそろえて保存） |
-| `holder_name` | VARCHAR(255) | ○ | | 氏名（漢字）。振込用 CSV に出す |
-| `account_fingerprint` | CHAR(64) | | | 銀行・支店・種別・番号から作ったハッシュ（HMAC）。同じ口座がほかの会員にないかを調べる |
-| `holder_name_key` | VARCHAR(255) | | | 空白を除いた名義。同じ名義の検知に使う |
-
-インデックス: `user_id`（一意）、`account_fingerprint`、`holder_name_key`
+人の手の銀行振込と一緒に削除した（マイグレーション `2026_12_22_000100_drop_bank_accounts`、機能仕様 7.3）。同じマイグレーションで、過去の `bank_transfer` の申請に残っていた口座の控え（`withdrawal_requests.recipient_snapshot`）を空にした。
 
 ### 4.10 `withdrawal_requests`（換金の申請）
 
-申請 → 審査（承認／却下）→ 完了（振込済みなど）。交換先が増えても同じ表に入れる。
+申請 → 審査（承認／却下）→ 完了（ギフトの発行済み）。交換先が増えても同じ表に入れる。
 
 | カラム | 型 | NULL | 既定 | 説明 |
 |---|---|---|---|---|
 | `id` | BIGINT UNSIGNED | | | 主キー（申請ID） |
 | `user_id` | BIGINT UNSIGNED | | | 会員（→ `users`） |
-| `exchange_method` | VARCHAR(40) | | `bank_transfer` | 交換先コード（設定は `config/poifo.php` の `exchange_methods`） |
+| `exchange_method` | VARCHAR(40) | | `bank_transfer` | 交換先コード（設定は `config/poifo.php` の `exchange_methods`）。列の既定値は昔の名残で、アプリは必ず指定する。過去の `bank_transfer` の申請も残る |
 | `points` | INT UNSIGNED | | | 交換したポイント |
 | `yen_per_point` | DECIMAL(12,4) | ○ | | 申請時点の交換レート |
 | `amount_yen` | INT UNSIGNED | | | 換金額（円） |
 | `fee_yen` | INT UNSIGNED | | 0 | 手数料（円）。振込額は `amount_yen - fee_yen` |
 | `status` | VARCHAR(16) | | `requested` | `requested`（申請中）／`approved`（承認済み）／`paid`（完了）／`rejected`（却下） |
-| `recipient_snapshot` | TEXT | ○ | | 申請時点の受け取り情報の控え（銀行振込なら口座情報）。暗号化 |
+| `recipient_snapshot` | TEXT | ○ | | 申請時点の受け取り情報の控え（デジタルギフトなら購入ID）。暗号化。人の手の銀行振込の控え（口座情報）は 2026-12-22 に空にした |
 | `reviewable_after` | TIMESTAMP | ○ | | 審査期間の終わり。これより前は承認できない |
 | `reviewed_by` | BIGINT UNSIGNED | ○ | | 承認・却下した管理者（→ `admins`） |
 | `reviewed_at` | TIMESTAMP | ○ | | 承認・却下した日時 |
 | `review_note` | VARCHAR(255) | ○ | | 審査のメモ |
-| `export_batch` | VARCHAR(32) | ○ | | 振込用 CSV を出したときのまとまりの番号 |
+| `export_batch` | VARCHAR(32) | ○ | | 振込用 CSV を出したときのまとまりの番号（CSV は 2026-12-22 に削除。過去の値だけ残る） |
 | `paid_at` | TIMESTAMP | ○ | | 完了にした日時 |
 | `paid_by` | BIGINT UNSIGNED | ○ | | 完了にした管理者（→ `admins`）。デジタルギフトの自動発行は空 |
 | `gift_request_id` | VARCHAR(40) | ○ | | デジタルギフトの発行のリクエストID（冪等キー。一意）。デポジット不足などで作り直すときは空に戻す |
