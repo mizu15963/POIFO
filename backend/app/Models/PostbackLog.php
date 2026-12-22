@@ -22,12 +22,25 @@ class PostbackLog extends Model
         return ['params' => 'array', 'hash_valid' => 'boolean', 'reprocessed_at' => 'datetime'];
     }
 
-    /** 通知に入っていた会員ID（users.uid）。GF Rewards は user_id、AD.TRACK は suid */
+    /** 署名を付けない ASP（守りは秘密の受信パスと送信元 IP）。受信ログの詳細で「署名: なし」と出す */
+    public const UNSIGNED_PROVIDERS = [KickbackHandler::PROVIDER, AfbPostbackHandler::PROVIDER];
+
+    /** 通知に入っていた会員ID（users.uid）。GF Rewards は user_id、AD.TRACK は suid、afb は paid（uid＋案件ID）の uid 部分 */
     public function memberUid(): ?string
     {
-        $uid = $this->params['user_id'] ?? $this->params['suid'] ?? null;
+        $params = $this->params ?? [];
+        $uid = match ($this->provider) {
+            AfbPostbackHandler::PROVIDER => is_scalar($params['paid'] ?? null) && (string) $params['paid'] !== ''
+                ? AfbPostbackHandler::parsePaid((string) $params['paid'])['uid'] : null,
+            default => $params['user_id'] ?? $params['suid'] ?? null,
+        };
 
         return is_scalar($uid) && (string) $uid !== '' ? (string) $uid : null;
+    }
+
+    public function isUnsigned(): bool
+    {
+        return in_array($this->provider, self::UNSIGNED_PROVIDERS, true);
     }
 
     /** 「処理失敗」で、まだ管理画面から再処理していないか */

@@ -161,6 +161,12 @@ class AdminManagementTest extends TestCase
             ->assertSee('テスト太郎')->assertSee($memberUrl, false)->assertSee('該当する会員なし');
         $this->admin()->get("/postbacks/{$log->id}")->assertOk()
             ->assertSee('テスト太郎')->assertSee($memberUrl, false)->assertSee('AD.TRACK は署名を付けない');
+
+        // afb は paid（uid＋案件ID）から会員を引く。afb も署名なし
+        $afb = PostbackLog::create(['provider' => 'afb', 'method' => 'GET', 'params' => ['paid' => $user->uid.'13', 'judge' => '0'], 'result' => 'pending']);
+        $this->assertSame($user->uid, $afb->memberUid());
+        $this->admin()->get("/postbacks/{$afb->id}")->assertOk()
+            ->assertSee('テスト太郎')->assertSee($memberUrl, false)->assertSee('afb は署名を付けない');
     }
 
     public function test_postback_logs_hide_the_hash_and_held_conversions_can_be_released(): void
