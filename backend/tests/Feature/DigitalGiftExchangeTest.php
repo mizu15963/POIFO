@@ -116,14 +116,16 @@ class DigitalGiftExchangeTest extends TestCase
             ->assertJsonValidationErrors('points')
             ->assertJsonFragment(['points' => ['1,000P〜10,000P の 500P 単位で申請してください。']]);
 
-        // 最低は1,000円（500円は選べない）
-        $this->actingAs($user)->asApiHost()->postJson('/v1/me/withdrawals', ['points' => 500, 'method' => 'digital_gift'])
-            ->assertStatus(422)
-            ->assertJsonValidationErrors('points');
-
-        $this->actingAs($user)->asApiHost()->postJson('/v1/me/withdrawals', ['points' => 10500, 'method' => 'digital_gift'])
-            ->assertStatus(422)
-            ->assertJsonValidationErrors('points');
+        // 最低は1,000円（500円は選べない）・上限は10,000円。申請APIの回数制限にかからないよう、条件のチェックを直接確かめる
+        $method = ExchangeMethod::fromConfig('digital_gift', config('poifo.exchange_methods.digital_gift'));
+        foreach ([500, 10500] as $points) {
+            try {
+                $method->assertPoints($points);
+                $this->fail("{$points}P は申請できないはず");
+            } catch (WithdrawalException) {
+                $this->addToAssertionCount(1);
+            }
+        }
 
         $this->actingAs($user)->asApiHost()->postJson('/v1/me/withdrawals', ['points' => 1000, 'method' => 'digital_gift'])
             ->assertCreated()
