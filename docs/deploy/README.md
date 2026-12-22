@@ -6,9 +6,11 @@
 | 変更したディレクトリ | 動くワークフロー | 配置先 |
 |---|---|---|
 | `frontend/` | **デプロイ（フロント）** `deploy-frontend.yml` | S3 `poifo-front-<アカウントID>` に同期 → CloudFront のキャッシュ削除 |
-| `backend/` | **デプロイ（バックエンド）** `deploy-backend.yml` | S3 `poifo-deploy-<アカウントID>` にリリースを置く → サーバが取り込む |
+| `backend/` `docs/specs/` | **デプロイ（バックエンド）** `deploy-backend.yml` | S3 `poifo-deploy-<アカウントID>` にリリースを置く → サーバが取り込む |
 | `terraform/` | 更新（Terraform）`infra-update.yml` | AWS のリソース（[../infra/README.md](../infra/README.md)） |
-| `frontend/` `backend/`（PR） | アプリ CI `app-ci.yml` | なし（テスト・ビルドだけ） |
+| `frontend/` `backend/` `docs/specs/`（PR） | アプリ CI `app-ci.yml` | なし（テスト・ビルドだけ） |
+
+`docs/specs/` は管理画面の仕様 wiki に載せるため、リリースの `resources/specs/` に同梱する（文書だけの変更でもバックエンドをデプロイする）。
 
 どのワークフローも main に入ったときに動く。手動実行（Run workflow）もできる。
 

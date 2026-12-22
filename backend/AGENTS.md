@@ -93,7 +93,7 @@ API 仕様書（`/docs/api`、Scramble）は管理画面（admin.）の中に置
 - ポイントの有効期限（最後に確定ポイントを獲得した日から180日、機能仕様 5.3）は `users.last_point_earned_at` で持ち、`PointTransaction` の `saved` イベント（`PointExpiry::recordEarned`）で進める。付与・確定する場所を足しても台帳の行を Eloquent で保存すれば延びるので、クエリビルダーの `update()` で確定にしない。失効は `points:expire`（毎日）で、台帳に `expiry` の行を足す。
 - 利用規約への同意は `users.terms_agreed_at` / `terms_version`。版（`config/poifo.php` の `terms_version`）を上げると全員が次のログインで S27 に戻る。案件に進めるかは `User::needsWelcome()`（メールアドレス未登録 または 規約に未同意）で判定する。
 - お問い合わせ（機能仕様 11.2）は `ContactService` で送り、DB に保存しない。運営宛て（`CONTACT_TO_ADDRESS`）は同期で送って失敗を画面に返し、送った人への受付の知らせはキューで送る。受付の知らせには入力内容を載せない（任意のアドレスに送れるので迷惑メールの中継になる）。本文はログに出さない。
-- 機能の仕様は [../docs/specs/functional-spec.md](../docs/specs/functional-spec.md)、画面（管理画面を含む）は [../docs/specs/screen-spec.md](../docs/specs/screen-spec.md)、テーブル定義は [../docs/specs/database.md](../docs/specs/database.md)。仕様やマイグレーションを変えたらこれらの文書も直す。
+- 機能の仕様は [../docs/specs/functional-spec.md](../docs/specs/functional-spec.md)、画面（管理画面を含む）は [../docs/specs/screen-spec.md](../docs/specs/screen-spec.md)、テーブル定義は [../docs/specs/database.md](../docs/specs/database.md)。仕様やマイグレーションを変えたらこれらの文書も直す（管理画面の仕様 wiki にもそのまま出る。見出しを変えたらリンク切れを `SpecWikiTest` で確かめる）。
 - 管理者のログインは「パスワード → 二要素認証」が両方通ってから `Auth::guard('admin')->login()` する。途中の状態でログイン扱いにしない。
 
 ## コーディング

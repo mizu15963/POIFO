@@ -4,7 +4,7 @@
 #   3. 各サーバの deploy agent（deploy/backend/server/）が1分以内に取り込み、切り替えて status/<デプロイID>/<サーバ名>.json に結果を書く
 #      （migrate は MIGRATE=true の1台だけ。ほかの台はその完了を待ってから切り替える）
 #   4. このジョブは API_SERVER_COUNT 台分の結果を待ち、1台でも失敗ならジョブも失敗にする
-# main に backend/ の変更が入ると自動で動く。手動実行では過去のコミットを指定して戻すこともできる（DB の migrate は戻らない）
+# main に backend/（と、仕様 wiki に載せる docs/specs/）の変更が入ると自動で動く。手動実行では過去のコミットを指定して戻すこともできる（DB の migrate は戻らない）
 name: デプロイ（バックエンド）
 
 on:
@@ -12,6 +12,7 @@ on:
     branches: [main]
     paths:
       - "backend/**"
+      - "docs/specs/**" # 管理画面の仕様 wiki に載せる
       - ".github/workflows/deploy-backend.yml"
   workflow_dispatch:
     inputs:
@@ -98,6 +99,8 @@ jobs:
           rm -f .env
           composer install --no-dev --optimize-autoloader --no-interaction --no-progress --prefer-dist
           echo "$sha" > REVISION
+          # 管理画面の仕様 wiki（機能仕様 9.6）が読む文書
+          cp -r ../docs/specs resources/specs
           # .env と storage はサーバの共有ディレクトリを使うので入れない
           tar -czf "$RUNNER_TEMP/release.tar.gz" --exclude-vcs \
             --exclude=./.env --exclude=./.env.* --exclude=./storage --exclude=./tests \
