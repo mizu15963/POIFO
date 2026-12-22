@@ -17,12 +17,15 @@ class KickbackReceiver
     public function __construct(private KickbackHandler $handler, private AdminAlerter $alerter, private PostbackAlerts $alerts) {}
 
     /**
-     * $params には URL の末尾を _kind として入れておく。結果は $log に書いて保存する（例外のときは result=error）。
+     * $params には URL の末尾を _kind として入れておく。受け取った時刻を _received_at として足して残す。結果は $log に書いて保存する（例外のときは result=error）。
      *
      * @return array{result: string, hold_reason?: string, errors?: list<string>}|null 処理中に例外が起きたときは null
      */
     public function receive(PostbackLog $log, array $params): ?array
     {
+        // 受け取った時刻。日時（date など）が付いていない通知の成果日時に使う。再処理では最初に受け取った時刻のまま
+        $params[KickbackHandler::RECEIVED_AT_PARAM] ??= now()->toIso8601String();
+
         $log->fill([
             'provider' => KickbackHandler::PROVIDER,
             'params' => $params,

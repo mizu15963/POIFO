@@ -22,7 +22,10 @@ class KickbackHandler implements CampaignMatcher
 {
     public const PROVIDER = 'adtrack';
 
-    /** URL の末尾 → 成果の状態と、その通知で必須の日時の項目 */
+    /** 受け取った時刻（KickbackReceiver が足す）。日時のない通知の代わりに使う */
+    public const RECEIVED_AT_PARAM = '_received_at';
+
+    /** URL の末尾 → 成果の状態と、その通知の日時の項目（なければ受け取った時刻） */
     public const KINDS = [
         'auto' => ['status' => Conversion::STATUS_APPROVED, 'date' => 'date'],
         'pending' => ['status' => Conversion::STATUS_PENDING, 'date' => 'r_date'],
@@ -49,7 +52,10 @@ class KickbackHandler implements CampaignMatcher
 
         $kind = self::KINDS[$params[self::KIND_PARAM]];
         $user = User::firstWhere('uid', (string) $params['suid']);
-        $date = self::parseDate($params[$kind['date']]);
+        // 日時は表示用で判定には使わないので、ない・読めないときは受け取った時刻にする（2026-12-22 テストで自動承認の通知に date が付かなかった）
+        $date = self::parseDate($params[$kind['date']] ?? null)
+            ?? self::parseDate($params[self::RECEIVED_AT_PARAM] ?? null)
+            ?? CarbonImmutable::now();
         $campaign = self::campaignOf($params);
         $points = self::pointsOf($params, $campaign);
 
@@ -114,9 +120,6 @@ class KickbackHandler implements CampaignMatcher
         }
         if (($params['retail'] ?? '') !== '' && ManualCampaigns::toHundredths($params['retail']) === null) {
             $errors[] = 'retail';
-        }
-        if (self::parseDate($params[$kind['date']] ?? null) === null) {
-            $errors[] = $kind['date'];
         }
 
         return array_values(array_unique($errors));
