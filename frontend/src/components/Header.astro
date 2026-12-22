@@ -89,12 +89,12 @@ const links: { href: string; label: string; show?: 'member' }[] = [
       </button>
     </div>
 
-    <!-- ログイン中: サイト共通のポイントカード＋交換・通帳 / 未ログイン: 登録・ログイン（どちらも LINE ログイン） -->
+    <!-- ログイン中: サイト共通のポイントカード＋交換・マイページ / 未ログイン: 登録・ログイン（どちらも LINE ログイン） -->
     <div class="drawer__member" data-show="member">
       <PointCard label="利用可能ポイント" valueId="menu-points" sideId="menu-pending" href="/mypage/" />
       <div class="drawer__actions">
         <a class="btn" href="/mypage/withdraw/">ポイント交換</a>
-        <a class="btn btn--outline" href="/mypage/">ポイント通帳</a>
+        <a class="btn btn--outline" href="/mypage/">マイページ</a>
       </div>
     </div>
     <div class="drawer__guest" data-show="guest">
