@@ -52,6 +52,8 @@ class PostbackController extends Controller
     public function adTrack(Request $request, KickbackReceiver $receiver): Response
     {
         $params = array_map(fn ($v) => is_scalar($v) || $v === null ? $v : json_encode($v), $request->query());
+        // 受け取った時刻はこちらで足す値なので、クエリで送られてきても使わない
+        unset($params[KickbackHandler::RECEIVED_AT_PARAM]);
         $params[KickbackHandler::KIND_PARAM] = (string) $request->route('kind');
 
         $log = new PostbackLog([

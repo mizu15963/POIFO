@@ -176,6 +176,12 @@ class AdTrackKickbackTest extends TestCase
         // 受け取った時刻を受信ログに残す（再処理でも同じ時刻を使う）
         $this->assertArrayHasKey('_received_at', PostbackLog::firstWhere('cv_id', 'cv-auto')->params);
 
+        // クエリで _received_at を送られても使わない
+        $forged = $this->params($user, ['cv_id' => 'cv-forged', '_received_at' => '2020-01-01 00:00:00']);
+        unset($forged['r_date']);
+        $this->send('pending', $forged)->assertOk();
+        $this->assertSame('2026-12-22 23:55:02', Conversion::firstWhere('cv_id', 'cv-forged')->cv_at->setTimezone('Asia/Tokyo')->format('Y-m-d H:i:s'));
+
         // 読めない日時も受け取った時刻にする
         $this->send('pending', $this->params($user, ['cv_id' => 'cv-bad-date', 'r_date' => 'not a date']))->assertOk();
         $this->assertSame('2026-12-22 23:55:02', Conversion::firstWhere('cv_id', 'cv-bad-date')->cv_at->setTimezone('Asia/Tokyo')->format('Y-m-d H:i:s'));
