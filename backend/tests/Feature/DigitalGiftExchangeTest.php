@@ -101,12 +101,6 @@ class DigitalGiftExchangeTest extends TestCase
         $this->assertNull($listed->denominationStep());
     }
 
-    public function test_manual_bank_transfer_is_hidden_by_default(): void
-    {
-        // phpunit.xml ではテストのために open にしているので、既定値（.env に書かないとき）を確かめる
-        $this->assertStringContainsString("env('POIFO_EXCHANGE_BANK_TRANSFER_STATUS', 'hidden')", file_get_contents(config_path('poifo.php')));
-    }
-
     public function test_request_needs_one_of_the_denominations_and_no_bank_account(): void
     {
         $user = $this->member();
@@ -255,14 +249,6 @@ class DigitalGiftExchangeTest extends TestCase
             ->assertOk()
             ->assertSee('発行できていません')
             ->assertSee($after->fresh()->gift_error_at->format('n/j H:i'));
-    }
-
-    public function test_gift_requests_cannot_be_marked_paid_by_hand(): void
-    {
-        $request = $this->approvedRequest();
-
-        $this->expectException(WithdrawalException::class);
-        app(WithdrawalService::class)->markPaid($request, Admin::factory()->create());
     }
 
     public function test_issue_pending_requeues_approved_requests_without_a_gift(): void

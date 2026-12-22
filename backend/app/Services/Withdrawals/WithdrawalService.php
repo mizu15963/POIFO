@@ -7,7 +7,6 @@ use App\Models\Admin;
 use App\Models\PointTransaction;
 use App\Models\User;
 use App\Models\WithdrawalRequest;
-use App\Services\Exchange\ExchangeMethod;
 use App\Services\Exchange\ExchangeMethods;
 use App\Services\Points\PointBalance;
 use Illuminate\Support\Facades\DB;
@@ -15,19 +14,19 @@ use Illuminate\Support\Facades\DB;
 /**
  * ポイント交換（換金）の共通の流れ。交換先（銀行振込など）ごとに違う部分は ExchangeMethodHandler に分けている。
  *
- *   申請（requested）── 承認 ──> 承認済み（approved）── 処理後 ──> 完了（paid）
+ *   申請（requested）── 承認 ──> 承認済み（approved）── 発行 ──> 完了（paid）
  *        └──────────── 却下（rejected）<────┘   ※却下するとポイントを戻す
  *
  * ポイントは申請の時点で台帳から引く（二重に申請・利用されないように）。
- * 人の手の銀行振込（bank_transfer）は月1回、管理者が申請を確認して CSV を出し、人の手で振り込む。
- * デジタルギフトの交換先（dg_bank・digital_gift）は、承認するとキューで自動に発行して完了になる（機能仕様 7.7）。
+ * 交換先はどれもデジタルギフト®（dg_bank・digital_gift）で、承認するとキューで自動に発行して完了になる（機能仕様 7.7）。
+ * ポイフォは口座情報を受け取らない（銀行振込も、会員がギフトのURLから口座を入れて受け取る）。
  */
 class WithdrawalService
 {
     public function __construct(private PointBalance $balance, private ExchangeMethods $methods) {}
 
-    /** 会員の交換申請（会員向け画面・API から使う）。交換先を省略したら銀行振込 */
-    public function request(User $user, int $points, string $method = ExchangeMethod::BANK_TRANSFER): WithdrawalRequest
+    /** 会員の交換申請（会員向け画面・API から使う） */
+    public function request(User $user, int $points, string $method): WithdrawalRequest
     {
         return DB::transaction(function () use ($user, $points, $method) {
             // 同じ会員の同時申請で残高を超えないよう、会員の行をロックしてから残高を見る
@@ -118,18 +117,6 @@ class WithdrawalService
                 'admin_id' => $admin->id,
                 'confirmed_at' => now(),
             ]);
-        });
-    }
-
-    /** 交換先ごとの方法で処理し終えたあとに記録する（銀行振込なら振り込んだあと） */
-    public function markPaid(WithdrawalRequest $request, Admin $admin): void
-    {
-        $this->transition($request, [WithdrawalRequest::STATUS_APPROVED], function (WithdrawalRequest $r) use ($admin) {
-            if ($r->isDigitalGift()) {
-                throw new WithdrawalException("申請 #{$r->id} はデジタルギフトのため、発行すると自動で完了になります。");
-            }
-
-            $r->update(['status' => WithdrawalRequest::STATUS_PAID, 'paid_at' => now(), 'paid_by' => $admin->id]);
         });
     }
 

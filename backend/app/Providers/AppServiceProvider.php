@@ -99,11 +99,5 @@ class AppServiceProvider extends ServiceProvider
 
         // お問い合わせ（未ログインでも呼ぶ）: 1時間5回の送信回数とは別に、入力エラーでの連打も抑える
         RateLimiter::for('contact', fn (Request $request) => Limit::perMinute(10)->by('contact:'.(ClientIp::trusted($request) ?? 'unknown')));
-
-        // 振込先口座の登録・変更: 他人の口座を総当たりで試す・頻繁に付け替えるのを抑える
-        RateLimiter::for('bank-account-update', fn (Request $request) => [
-            Limit::perMinute(3)->by('bank-min:'.$key($request)),
-            Limit::perDay(5)->by('bank-day:'.$key($request)),
-        ]);
     }
 }

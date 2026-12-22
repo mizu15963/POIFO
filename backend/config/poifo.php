@@ -1,6 +1,5 @@
 <?php
 
-use App\Services\Exchange\BankTransferHandler;
 use App\Services\Exchange\DigitalGiftBankHandler;
 use App\Services\Exchange\DigitalGiftGiftHandler;
 
@@ -157,32 +156,6 @@ return [
     ],
 
     'exchange_methods' => [
-        'bank_transfer' => [
-            'name' => '銀行振込（手作業）',
-            // ポイント履歴に「ポイント交換（銀行振込）」と出す名前
-            'short_name' => '銀行振込',
-            'description' => '登録した口座（ご本人名義の国内の口座）に、毎月末締めで翌月末から5営業日以内にお振込みします。',
-            // 交換先一覧の分け方（現金・ギフト券・電子マネーなど）と、受け取りまでの目安
-            'category' => '現金',
-            'delivery_note' => '毎月末締め、翌月末から5営業日以内に振込',
-            'icon' => null,
-            // 人の手で月1回振り込む方式。デジタルギフトの銀行振込（dg_bank）に置き換えたので、会員サイトには出さない（2026-12-17 yamada）。
-            // 管理画面の申請一覧・CSV は当面残す
-            'status' => env('POIFO_EXCHANGE_BANK_TRANSFER_STATUS', 'hidden'),
-            'sort' => 1,
-            // 環境変数の名前は交換先を分ける前のまま（既存の .env をそのまま使う）
-            'min_points' => (int) env('POIFO_MIN_WITHDRAWAL_POINTS', 1000),
-            'step_points' => 1,
-            // 1回の上限（利用規約13条。2026-12-01）
-            'max_points' => (int) env('POIFO_MAX_WITHDRAWAL_POINTS', 100000),
-            // 1ポイント = 何円か
-            'yen_per_point' => (float) env('POIFO_YEN_PER_POINT', 1),
-            'fee' => ['type' => 'none'],
-            // 申請から承認できるまでの審査期間（日）
-            'review_days' => (int) env('POIFO_WITHDRAWAL_REVIEW_DAYS', 7),
-            'handler' => BankTransferHandler::class,
-        ],
-
         // デジタルギフトで発行する交換先（機能仕様 7.7）。購入ID（php artisan digital-gift:create-purchase <コード> で作る）が
         // 未設定なら会員サイトに出さない。額面を変えたら購入IDを作り直して入れ替える（購入IDの額面は後から変えられない）
         'dg_bank' => [

@@ -1,6 +1,5 @@
 <?php
 
-use App\Http\Controllers\Api\BankAccountController;
 use App\Http\Controllers\Api\CampaignController;
 use App\Http\Controllers\Api\ContactController;
 use App\Http\Controllers\Api\EmailController;
@@ -67,10 +66,8 @@ Route::prefix('v1')->middleware('throttle:member-api')->group(function () {
         // 退会（手続き中の換金申請があるときはできない。docs/specs/functional-spec.md 3.4）
         Route::post('/me/leave', [MeController::class, 'leave'])->middleware('throttle:withdrawal-request');
 
-        // 振込先口座と換金申請（更新系は CSRF トークンが必要。フロントは withCsrf() を通す）。
+        // 換金申請（更新系は CSRF トークンが必要。フロントは withCsrf() を通す）。
         // 回数制限は会員単位（AppServiceProvider::configureRateLimiting）
-        Route::get('/me/bank-account', [BankAccountController::class, 'show']);
-        Route::put('/me/bank-account', [BankAccountController::class, 'update'])->middleware('throttle:bank-account-update');
         Route::get('/me/withdrawals', [WithdrawalController::class, 'index']);
 
         // イベントへの参加・取り消し（docs/specs/functional-spec.md 8.2）

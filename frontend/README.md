@@ -25,8 +25,7 @@
 | `/auth/error/?reason=` | ログイン失敗 |
 | `/mypage/` | マイページ＝ポイント通帳（ポイント・明細／交換履歴／案件の利用履歴のタブ。`?tab=`。要ログイン） |
 | `/mypage/points/` | マイページの明細タブへ移る（旧ポイント履歴のブックマーク用） |
-| `/mypage/account/` | 登録情報（会員ID・登録日・振込先口座・退会。要ログイン） |
-| `/mypage/bank/` | 振込先口座の登録・変更（要ログイン） |
+| `/mypage/account/` | 登録情報（会員ID・登録日・退会。要ログイン） |
 | `/mypage/withdraw/` | ポイント交換＝交換先の一覧（要ログイン） |
 | `/mypage/withdraw/detail/?method=` | 交換先の詳細・申請（要ログイン） |
 | `/mypage/favorites/` | お気に入りの案件（要ログイン） |
