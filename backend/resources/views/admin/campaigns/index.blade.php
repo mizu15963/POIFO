@@ -3,8 +3,8 @@
 @section('content')
 <h1>案件</h1>
 <div class="card">
-    <h2>AD.TRACK・自社の案件</h2>
-    <p class="muted">AD.TRACK には案件一覧の API がないので、セレスからもらった案件をここで登録します。CSV でまとめて登録・更新するか、1件ずつ登録します。会員に見せるポイントは「報酬額 × インセンティブ率」で計算します。削除はできないので、止めるときは掲載状態を「停止」にします。</p>
+    <h2>AD.TRACK・afb・自社の案件</h2>
+    <p class="muted">AD.TRACK・afb の案件は自動で取り込めないので、ここで登録します。CSV でまとめて登録・更新するか、1件ずつ登録します。会員に見せるポイントは「報酬額 × インセンティブ率」で計算します。削除はできないので、止めるときは掲載状態を「停止」にします。</p>
     <div class="inline">
         <a class="btn" href="{{ route('admin.campaigns.create') }}">新しく登録</a>
         <a class="btn btn-outline" href="{{ route('admin.campaigns.import') }}">CSV で取り込む</a>
@@ -49,7 +49,7 @@
         <div><label for="q">案件名・広告ID</label><input id="q" type="text" name="q" value="{{ $keyword }}"></div>
         <div><button type="submit" class="btn-outline">表示</button></div>
     </form>
-    <p class="muted">GF Rewards の案件の中身（名前・ポイント・期間）は取り込んだものなので、表示の仕方だけ変えられます。AD.TRACK・自社の案件は「編集」で中身も変えられます。並びは「おすすめ → 並び順（小さいほど前）→ 新しい順」です。「はじめて向け」「ゲーム案件特集」「みんなで挑戦中」に印を付けると、会員サイトのトップの案件メニューからその一覧に出ます（高還元はポイントの多い順で自動）。「紹介報酬の対象外」にした案件・率の上限（%）を入れた案件は、紹介した人への紹介報酬が付かない・その率までになります（確定済みの報酬は変わりません）。</p>
+    <p class="muted">GF Rewards の案件の中身（名前・ポイント・期間）は取り込んだものなので、表示の仕方だけ変えられます。AD.TRACK・afb・自社の案件は「編集」で中身も変えられます。並びは「おすすめ → 並び順（小さいほど前）→ 新しい順」です。「はじめて向け」「ゲーム案件特集」「みんなで挑戦中」に印を付けると、会員サイトのトップの案件メニューからその一覧に出ます（高還元はポイントの多い順で自動）。「紹介報酬の対象外」にした案件・率の上限（%）を入れた案件は、紹介した人への紹介報酬が付かない・その率までになります（確定済みの報酬は変わりません）。</p>
 </div>
 @include('admin.partials.pager', ['paginator' => $campaigns])
 <div class="table-wrap">

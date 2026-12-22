@@ -7,12 +7,13 @@ use App\Models\Conversion;
 use App\Models\PointTransaction;
 use App\Models\User;
 use App\Services\AdTrack\KickbackHandler;
+use App\Services\Afb\PostbackHandler as AfbPostbackHandler;
 use App\Services\GfRewards\PostbackHandler;
 use App\Services\Referrals\ReferralService;
 use Illuminate\Support\Facades\DB;
 
 /**
- * 成果（conversions）とポイント台帳への反映。ASP 共通（GF Rewards・AD.TRACK）。
+ * 成果（conversions）とポイント台帳への反映。ASP 共通（GF Rewards・AD.TRACK・afb）。
  *
  * - cv_id で重複・状態遷移を管理する（未承認 → 承認／否認。確定後の変更は受け付けない）
  *   確定後に違う状態（承認 ⇔ 否認）の通知が来たら、台帳は変えずに conversions.conflict_status に記録して管理者が確かめる
@@ -27,6 +28,7 @@ class ConversionLedger
     public const MATCHERS = [
         'gf_rewards' => PostbackHandler::class,
         'adtrack' => KickbackHandler::class,
+        'afb' => AfbPostbackHandler::class,
     ];
 
     public function __construct(private ReferralService $referrals) {}

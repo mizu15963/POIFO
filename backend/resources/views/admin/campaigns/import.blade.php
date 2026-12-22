@@ -3,7 +3,7 @@
 @section('content')
 <h1>案件の CSV 取り込み</h1>
 <div class="card">
-    <p class="muted">AD.TRACK・自社の案件をまとめて登録・更新します。文字コードは UTF-8（Excel では「CSV UTF-8（コンマ区切り）」で保存）、1行目は見出しです。今の案件は <a href="{{ route('admin.campaigns.export') }}">CSV で書き出し</a>て、直して取り込み直せます。</p>
+    <p class="muted">AD.TRACK・afb・自社の案件をまとめて登録・更新します。文字コードは UTF-8（Excel では「CSV UTF-8（コンマ区切り）」で保存）、1行目は見出しです。今の案件は <a href="{{ route('admin.campaigns.export') }}">CSV で書き出し</a>て、直して取り込み直せます。</p>
     <ul class="muted">
         <li>列: {{ implode('・', $columns) }}</li>
         <li>ポイフォ案件ID があればその案件を更新します（ASP は変えられません）。空なら「ASP＋広告ID」で探して、あれば更新、なければ新しく登録します</li>

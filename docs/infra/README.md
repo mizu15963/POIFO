@@ -313,7 +313,7 @@ WAF（Free）ではパスごとの IP 制限ができないための代わりで
 
 - 設定: Secrets に `POSTBACK_SOURCE_CIDRS` を JSON で登録 → **更新（Terraform）** を main で手動実行 → plan を確認して apply
   ```json
-  {"adtrack": ["<セレスの送信元IP>/32"]}
+  {"adtrack": ["<セレスの送信元IP>/32"], "afb": ["<afb の送信元IP>/32"]}
   ```
   キーは URL の受け口の名前（`adtrack`、`gf-rewards` など、`/postback/<秘密の文字列>/` の次）。値は IP か CIDR（IPv6 も可）。
   一覧にない受け口（提携終了の `gf-rewards` など）と、値が `[]` の受け口は全て 404
