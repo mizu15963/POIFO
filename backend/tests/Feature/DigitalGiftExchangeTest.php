@@ -43,7 +43,7 @@ class DigitalGiftExchangeTest extends TestCase
             'poifo.digital_gift.secret' => 'GEZDGNBVGY3TQOJQ',
             'poifo.exchange_methods.digital_gift.status' => 'open',
             'poifo.exchange_methods.digital_gift.purchase_id' => self::PURCHASE,
-            'poifo.exchange_methods.digital_gift.denominations' => '500-10000/500',
+            'poifo.exchange_methods.digital_gift.denominations' => '1000-10000/500',
             'poifo.exchange_methods.digital_gift.logo' => '/images/exchange/digital-gift.png',
         ]);
     }
@@ -81,15 +81,15 @@ class DigitalGiftExchangeTest extends TestCase
         $this->asApiHost()->getJson('/v1/exchange-methods')
             ->assertOk()
             ->assertJsonMissing(['code' => 'dg_bank'])
-            ->assertJsonFragment(['code' => 'digital_gift', 'denominations' => range(500, 10000, 500), 'min_points' => 500, 'logo' => '/images/exchange/digital-gift.png', 'requires_recipient' => false]);
+            ->assertJsonFragment(['code' => 'digital_gift', 'denominations' => range(1000, 10000, 500), 'min_points' => 1000, 'logo' => '/images/exchange/digital-gift.png', 'requires_recipient' => false]);
     }
 
     public function test_range_denominations_expand_to_every_step(): void
     {
-        // 既定値: 銀行振込は1,000〜30,000円の1,000円単位、デジタルギフトは500〜10,000円の500円単位（2026-12-17 クライアント）
+        // 既定値: 銀行振込は1,000〜30,000円の1,000円単位、デジタルギフトは1,000〜10,000円の500円単位（2026-12-22 クライアント）
         $config = file_get_contents(config_path('poifo.php'));
         $this->assertStringContainsString("'1000-30000/1000'", $config);
-        $this->assertStringContainsString("'500-10000/500'", $config);
+        $this->assertStringContainsString("'1000-10000/500'", $config);
 
         $bank = ExchangeMethod::fromConfig('dg_bank', array_merge(config('poifo.exchange_methods.dg_bank'), ['denominations' => '4000-30000/1000']));
         $this->assertSame(range(4000, 30000, 1000), $bank->denominations);
@@ -114,7 +114,12 @@ class DigitalGiftExchangeTest extends TestCase
         $this->actingAs($user)->asApiHost()->postJson('/v1/me/withdrawals', ['points' => 1200, 'method' => 'digital_gift'])
             ->assertStatus(422)
             ->assertJsonValidationErrors('points')
-            ->assertJsonFragment(['points' => ['500P〜10,000P の 500P 単位で申請してください。']]);
+            ->assertJsonFragment(['points' => ['1,000P〜10,000P の 500P 単位で申請してください。']]);
+
+        // 最低は1,000円（500円は選べない）
+        $this->actingAs($user)->asApiHost()->postJson('/v1/me/withdrawals', ['points' => 500, 'method' => 'digital_gift'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('points');
 
         $this->actingAs($user)->asApiHost()->postJson('/v1/me/withdrawals', ['points' => 10500, 'method' => 'digital_gift'])
             ->assertStatus(422)
@@ -280,7 +285,7 @@ class DigitalGiftExchangeTest extends TestCase
             ->expectsOutputToContain('DIGITAL_GIFT_PURCHASE_ID_DIGITAL_GIFT='.self::PURCHASE)
             ->assertSuccessful();
 
-        Http::assertSent(fn (Request $r) => $r['prices'] === range(500, 10000, 500)
+        Http::assertSent(fn (Request $r) => $r['prices'] === range(1000, 10000, 500)
             && in_array('amazon', $r['brands'], true)
             && in_array('allbank', $r['brands'], true)
             && ! in_array('paypal', $r['brands'], true)
