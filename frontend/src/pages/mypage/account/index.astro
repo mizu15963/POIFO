@@ -38,12 +38,8 @@ import BaseLayout from '../../../layouts/BaseLayout.astro';
             </form>
             <label class="email-optin"><input type="checkbox" id="email-notice" disabled /><span>成果のお知らせをメールで受け取る</span></label>
             <label class="email-optin"><input type="checkbox" id="email-optin" disabled /><span>お得な情報をメールで受け取る</span></label>
-            <small>ポイント交換の受付・振込の連絡や、重要なお知らせに使います。成果のお知らせは、ポイントが判定中・確定・否認になったときに届きます。ログインはLINEのままです。</small>
+            <small>ポイント交換の受付やギフトの受け取りのご案内、重要なお知らせに使います。成果のお知らせは、ポイントが判定中・確定・否認になったときに届きます。ログインはLINEのままです。</small>
           </dd>
-        </div>
-        <div>
-          <dt>振込先口座</dt>
-          <dd><span id="bank">読み込み中…</span><a class="more-link account-list__link" href="/mypage/bank/">登録・変更する</a></dd>
         </div>
         <div id="line-friend" hidden>
           <dt>公式LINE</dt>
@@ -58,7 +54,7 @@ import BaseLayout from '../../../layouts/BaseLayout.astro';
 </BaseLayout>
 
 <script>
-  import { ApiError, fetchBankAccount, registerEmail, resendEmailVerification, saveEmailSettings, type EmailState } from '../../../lib/api';
+  import { ApiError, registerEmail, resendEmailVerification, saveEmailSettings, type EmailState } from '../../../lib/api';
   import { formatDate, safeUrl } from '../../../lib/format';
   import { whenMe } from '../../../lib/session';
 
@@ -80,10 +76,6 @@ import BaseLayout from '../../../layouts/BaseLayout.astro';
       row.hidden = false;
     }
     renderEmail(me);
-    const bank = document.getElementById('bank')!;
-    fetchBankAccount()
-      .then((b) => (bank.textContent = b ? `${b.bank_name ?? ''} ${b.account_type_label} ${b.account_number_masked}` : '未登録'))
-      .catch(() => (bank.textContent = '読み込めませんでした'));
   });
 
   // メールアドレス（機能仕様 3.5）。確認済み・確認待ち・未登録で出し分ける

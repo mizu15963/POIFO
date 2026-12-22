@@ -42,7 +42,7 @@ export const CONTACT_CATEGORIES: ContactCategory[] = [
   },
   {
     code: 'exchange',
-    label: 'ポイント交換（換金）について',
+    label: 'ポイント交換について',
     login: true,
     fields: [
       { key: 'requested_on', label: '申請日', required: true, type: 'date' },
