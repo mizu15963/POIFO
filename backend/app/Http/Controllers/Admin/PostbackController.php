@@ -64,14 +64,24 @@ class PostbackController extends Controller
             ->when($date, fn ($q) => $q->whereBetween('created_at', [$date->copy()->startOfDay(), $date->copy()->endOfDay()]))
             ->latest('id')->paginate(50)->withQueryString();
 
+        // 通知の会員IDから会員の表示名を出す（2026-12-23 yamada さん）
+        $uids = collect($logs->items())->map(fn (PostbackLog $l) => $l->memberUid())->filter()->unique()->values();
+        $members = User::whereIn('uid', $uids)->get(['id', 'uid', 'display_name'])->keyBy('uid');
+
         return view('admin.postbacks.index', [
+            'members' => $members,
             'logs' => $logs, 'provider' => $provider, 'providers' => self::PROVIDERS, 'result' => $result, 'cvId' => $cvId, 'date' => $date, 'labels' => self::RESULT_LABELS,
         ]);
     }
 
     public function show(PostbackLog $log): View
     {
-        return view('admin.postbacks.show', ['log' => $log, 'labels' => self::RESULT_LABELS]);
+        $uid = $log->memberUid();
+
+        return view('admin.postbacks.show', [
+            'log' => $log, 'labels' => self::RESULT_LABELS,
+            'member' => $uid !== null ? User::firstWhere('uid', $uid) : null,
+        ]);
     }
 
     public function held(): View

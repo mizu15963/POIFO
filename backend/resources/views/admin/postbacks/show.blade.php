@@ -4,7 +4,8 @@
 <h1>成果通知 #{{ $log->id }}</h1>
 <div class="card">
     <p>受信 {{ $log->created_at?->format('Y/n/j H:i:s') }} ／ {{ $log->method }} ／ 送信元 IP {{ $log->ip_address }}<br>
-    結果: {{ $labels[$log->result] ?? $log->result }} ／ 署名: {{ $log->hash_valid ? '一致' : '不一致または未確認' }} ／ 応答: {{ $log->response_code ?? '-' }}</p>
+    結果: {{ $labels[$log->result] ?? $log->result }} ／ 署名: @if ($log->provider === \App\Services\AdTrack\KickbackHandler::PROVIDER)なし（AD.TRACK は署名を付けない）@else{{ $log->hash_valid ? '一致' : '不一致または未確認' }}@endif ／ 応答: {{ $log->response_code ?? '-' }}</p>
+    @if ($log->memberUid())<p>会員ID: @if ($member)<a href="{{ route('admin.members.show', $member) }}">{{ $log->memberUid() }}</a>（{{ $member->display_name ?: '表示名なし' }}）@else{{ $log->memberUid() }} <span class="muted">（該当する会員なし）</span>@endif</p>@endif
     @if ($log->error)<p class="errors">{{ $log->error }}</p>@endif
     @if ($log->method === \App\Models\PostbackLog::METHOD_REPROCESS)<p class="muted">管理画面から再処理した結果です（ASP への応答はしていません）。</p>@endif
 </div>

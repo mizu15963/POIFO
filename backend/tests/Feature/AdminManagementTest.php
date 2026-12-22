@@ -150,6 +150,19 @@ class AdminManagementTest extends TestCase
         $this->admin()->post("/members/{$withdrawn->id}/points", ['points' => 100, 'reason' => 'x'])->assertSessionHasErrors('member');
     }
 
+    public function test_postback_logs_show_member_display_name_with_a_link(): void
+    {
+        $user = User::factory()->create(['display_name' => 'テスト太郎']);
+        $log = PostbackLog::create(['provider' => 'adtrack', 'method' => 'GET', 'params' => ['suid' => $user->uid, 'cv_id' => 'cv-m1'], 'cv_id' => 'cv-m1', 'result' => 'credited']);
+        PostbackLog::create(['method' => 'GET', 'params' => ['user_id' => 'unknown-uid', 'cv_id' => 'cv-m2'], 'cv_id' => 'cv-m2', 'result' => 'unknown_user']);
+
+        $memberUrl = "/members/{$user->id}\"";
+        $this->admin()->get('/postbacks')->assertOk()
+            ->assertSee('テスト太郎')->assertSee($memberUrl, false)->assertSee('該当する会員なし');
+        $this->admin()->get("/postbacks/{$log->id}")->assertOk()
+            ->assertSee('テスト太郎')->assertSee($memberUrl, false)->assertSee('AD.TRACK は署名を付けない');
+    }
+
     public function test_postback_logs_hide_the_hash_and_held_conversions_can_be_released(): void
     {
         $log = PostbackLog::create(['method' => 'GET', 'params' => ['cv_id' => 'cv-9', 'hash' => 'secret-hash-value'], 'cv_id' => 'cv-9', 'result' => 'held']);

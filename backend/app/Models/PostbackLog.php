@@ -22,6 +22,14 @@ class PostbackLog extends Model
         return ['params' => 'array', 'hash_valid' => 'boolean', 'reprocessed_at' => 'datetime'];
     }
 
+    /** 通知に入っていた会員ID（users.uid）。GF Rewards は user_id、AD.TRACK は suid */
+    public function memberUid(): ?string
+    {
+        $uid = $this->params['user_id'] ?? $this->params['suid'] ?? null;
+
+        return is_scalar($uid) && (string) $uid !== '' ? (string) $uid : null;
+    }
+
     /** 「処理失敗」で、まだ管理画面から再処理していないか */
     public function canReprocess(): bool
     {

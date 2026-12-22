@@ -31,7 +31,7 @@
 @include('admin.partials.pager', ['paginator' => $logs])
 <div class="table-wrap">
     <table>
-        <thead><tr><th>ID</th><th>受信日時</th><th>ASP</th><th>結果</th><th>cv_id</th><th>会員ID（通知）</th><th>送信元 IP</th><th>応答</th></tr></thead>
+        <thead><tr><th>ID</th><th>受信日時</th><th>ASP</th><th>結果</th><th>cv_id</th><th>会員（通知の会員ID）</th><th>送信元 IP</th><th>応答</th></tr></thead>
         <tbody>
         @forelse ($logs as $log)
             <tr class="{{ in_array($log->result, ['invalid_hash', 'invalid_path', 'ip_denied', 'error', 'held', 'unknown_user', 'status_conflict', 'invalid_params'], true) ? 'warn' : '' }}">
@@ -40,7 +40,7 @@
                 <td>{{ $providers[$log->provider] ?? $log->provider }}</td>
                 <td>{{ $labels[$log->result] ?? $log->result }}@if ($log->canReprocess()) <span class="muted">（未再処理）</span>@elseif ($log->result === 'error') <span class="muted">（再処理済み）</span>@endif @if ($log->method === \App\Models\PostbackLog::METHOD_REPROCESS)<span class="muted">（再処理）</span>@endif</td>
                 <td>{{ $log->cv_id }}</td>
-                <td class="muted">{{ $log->params['user_id'] ?? $log->params['suid'] ?? '' }}</td>
+                <td>@php($member = $members[$log->memberUid()] ?? null)@if ($member)<a href="{{ route('admin.members.show', $member) }}">{{ $log->memberUid() }}</a><br>{{ $member->display_name ?: '（表示名なし）' }}@elseif ($log->memberUid())<span class="muted">{{ $log->memberUid() }}<br>（該当する会員なし）</span>@endif</td>
                 <td class="muted">{{ $log->ip_address }}</td>
                 <td>{{ $log->response_code ?? '-' }}</td>
             </tr>
