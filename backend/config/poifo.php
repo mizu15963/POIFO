@@ -221,9 +221,9 @@ return [
             'logo' => env('POIFO_EXCHANGE_DIGITAL_GIFT_LOGO') ?: '/images/exchange/digital-gift.png',
             'status' => env('POIFO_EXCHANGE_DIGITAL_GIFT_STATUS') ?: (env('DIGITAL_GIFT_PURCHASE_ID_DIGITAL_GIFT') ? 'open' : 'hidden'),
             'sort' => 2,
-            // 500円単位で10,000円まで（2026-12-17 クライアント）。「500-10000/500」は 500 から 10000 まで 500 刻みの20件
-            'denominations' => env('POIFO_EXCHANGE_DIGITAL_GIFT_DENOMINATIONS', '500-10000/500'),
-            'min_points' => 500,
+            // 1,000〜10,000円の500円単位（最低1,000円は2026-12-22 クライアント、刻み・上限は2026-12-17）。「1000-10000/500」は 1000 から 10000 まで 500 刻みの19件
+            'denominations' => env('POIFO_EXCHANGE_DIGITAL_GIFT_DENOMINATIONS', '1000-10000/500'),
+            'min_points' => 1000,
             'step_points' => 1,
             'max_points' => null,
             'yen_per_point' => 1,
