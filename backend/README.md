@@ -73,14 +73,14 @@ GF Rewards ─ https://api.<domain>/postback/<秘密の文字列>/gf-rewards（�
 
 上から順に確かめ、どこかで通らなければポイントを確定しない。
 
-受け口は ASP ごと。AD.TRACK（`/postback/<秘密の文字列>/adtrack/{auto|pending|approved|rejected}`、機能仕様 6.6）と、
+受け口は ASP ごと。AD.TRACK（`/postback/<秘密の文字列>/adtrack/{auto|pending|approved|rejected}`、機能仕様 6.6）、afb（`/postback/<afb 用の秘密の文字列>/afb`、機能仕様 6.7）と、
 提携終了した GF Rewards（`/postback/<秘密の文字列>/gf-rewards`。IP 許可リストを空にして全て拒否）。
 
 1. CloudFront（API 用の Function）: 受け口ごとの許可 IP（GitHub Secret `POSTBACK_SOURCE_CIDRS`）以外は 404 でアプリに届かせない。ここで止めた分は受信ログに残らない（未設定なら素通しで、3 だけになる）。WAF は全体のレート制限とコアルールだけ
-2. URL の秘密の文字列（`POIFO_POSTBACK_PATH_TOKEN`）。違えば 404。値はアプリの `.env` だけに置き、ASP に URL ごと伝える
-3. 送信元 IP（受け口ごと。`POIFO_ADTRACK_ALLOWED_IPS`・`POIFO_GF_REWARDS_ALLOWED_IPS`、CIDR 可）。IP は CloudFront Function が付ける `x-poifo-viewer-ip` から取る（`X-Forwarded-For` の先頭は偽装できるので使わない）。
+2. URL の秘密の文字列（`POIFO_POSTBACK_PATH_TOKEN`、afb は `POIFO_AFB_POSTBACK_PATH_TOKEN`）。違えば 404。値はアプリの `.env` だけに置き、ASP に URL ごと伝える
+3. 送信元 IP（受け口ごと。`POIFO_ADTRACK_ALLOWED_IPS`・`POIFO_AFB_ALLOWED_IPS`・`POIFO_GF_REWARDS_ALLOWED_IPS`、CIDR 可）。IP は CloudFront Function が付ける `x-poifo-viewer-ip` から取る（`X-Forwarded-For` の先頭は偽装できるので使わない）。
    本番で許可リストが空なら全て拒否する
-4. GF Rewards は `hash`（HMAC-SHA256）。AD.TRACK は署名がないので、必須項目と形式（欠けたら 400）
+4. GF Rewards は `hash`（HMAC-SHA256）。AD.TRACK・afb は署名がないので、必須項目と形式（欠けたら 400）
 5. 案件情報との突き合わせ（AD.TRACK は `sad`＝ポイフォの案件ID・`xad`＝広告ID・報酬額・1件の上限。機能仕様 6.6）。会員・案件・成果地点が見つからない、定額案件でポイント数が違う、定率案件で上限を超える場合は
    **保留**（`conversions.hold_reason`）にして、承認の通知が来ても判定中のままにする（ASP には `0`）。一度保留にしたら自動では解除しない
 
@@ -195,6 +195,9 @@ LINE を通さずに会員としてログインする。`POIFO_DEBUG_LOGIN_ENABL
 | `GF_OFFERWALL_CONTENT_ID` | オファーウォールのコンテンツID（GF Rewards が発行する「本番用」）。空のあいだはオファーウォールへの転送 `https://api.<domain>/go/offerwall` が 404 |
 | `POIFO_INCENTIVE_RATE_LIST` / `POIFO_INCENTIVE_RATE_OFFERWALL` | GF Rewards 側のインセンティブ率（%、既定 `60` / `80`）。オファーウォール経由の成果を案件APIの額と突き合わせる比に使う。GF 側を変えたら合わせる |
 | `POIFO_POSTBACK_PATH_TOKEN` | 成果通知の URL に入れる推測されにくい文字列（例: `openssl rand -hex 24` の出力）。AD.TRACK には `https://api.<domain>/postback/<この値>/adtrack/auto` など4本を伝える（機能仕様 6.6） |
+| `POIFO_AFB_POSTBACK_PATH_TOKEN` | afb の成果通知の URL に入れる文字列（afb 専用に新しく作る）。`https://api.<domain>/postback/<この値>/afb` を afb に伝える（機能仕様 6.7）。空なら受け付けない |
+| `POIFO_AFB_ALLOWED_IPS` | afb の送信元 IP（カンマ区切り。通常の通知と再送の両方。値は ASP 資料を参照し、リポジトリには書かない） |
+| `POIFO_AFB_INCENTIVE_RATE` / `POIFO_AFB_MAX_POINTS` | afb のインセンティブ率（%、既定 `60`）と1件の付与の上限（既定 `10000`） |
 | `POIFO_ADTRACK_ALLOWED_IPS` | AD.TRACK の送信元 IP（カンマ区切り。値は ASP 資料を参照し、リポジトリには書かない） |
 | `POIFO_GF_REWARDS_ALLOWED_IPS` | GF Rewards の送信元 IP。提携終了のため空（本番では全て拒否）。以前の `POIFO_POSTBACK_ALLOWED_IPS` は使わない |
 | `POIFO_ADTRACK_INCENTIVE_RATE` / `POIFO_ADTRACK_MAX_POINTS` | AD.TRACK のインセンティブ率（%、既定 `60`）と1件の付与の上限（既定 `10000`）。率を変えたら `php artisan campaigns:recalculate-points` |

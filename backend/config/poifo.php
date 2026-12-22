@@ -39,6 +39,11 @@ return [
                 'path_token' => (string) env('POIFO_POSTBACK_PATH_TOKEN', ''),
                 'allowed_ips' => array_values(array_filter(array_map('trim', explode(',', (string) env('POIFO_ADTRACK_ALLOWED_IPS', ''))))),
             ],
+            // afb は通常の通知と再送で送信元 IP が違う。両方を入れる
+            'afb' => [
+                'path_token' => (string) env('POIFO_AFB_POSTBACK_PATH_TOKEN', ''),
+                'allowed_ips' => array_values(array_filter(array_map('trim', explode(',', (string) env('POIFO_AFB_ALLOWED_IPS', ''))))),
+            ],
         ],
         // 1分間にこの件数を超えて届いたら管理者に知らせる
         'burst_per_minute' => (int) env('POIFO_POSTBACK_BURST_PER_MINUTE', 30),
@@ -81,7 +86,7 @@ return [
     /*
      * 管理画面で登録する案件の ASP（機能仕様 4.9・5.4）。キーは campaigns.provider の値で、変えない。
      * - incentive_rate: インセンティブ率（%）。報酬額（AD.TRACK はキックバックの price）に掛けて、切り捨てたものを付与ポイントにする
-     * - link_params: /go/ で計測リンクに付けるもの（adtrack = suid・sad、none = 付けない）
+     * - link_params: /go/ で計測リンクに付けるもの（adtrack = suid・sad、afb = paid、none = 付けない）
      * GF Rewards（gf_rewards）は案件連携 API で取り込むので、ここには入れない
      */
     'providers' => [
@@ -90,6 +95,13 @@ return [
             // 仮の値（機能仕様 14章 #30）。変えたら php artisan campaigns:recalculate-points で案件のポイントを計算し直す
             'incentive_rate' => (float) env('POIFO_ADTRACK_INCENTIVE_RATE', 60),
             'link_params' => 'adtrack',
+            'requires_external_id' => true,
+        ],
+        'afb' => [
+            'name' => 'afb',
+            // 仮の値（機能仕様 14章 #37）。変えたら php artisan campaigns:recalculate-points
+            'incentive_rate' => (float) env('POIFO_AFB_INCENTIVE_RATE', 60),
+            'link_params' => 'afb',
             'requires_external_id' => true,
         ],
         'own' => [
@@ -105,6 +117,12 @@ return [
     'adtrack' => [
         // 1件の付与の上限。超えたら保留（amount_over_cap）。仮の値（機能仕様 14章 #32）。0 なら確かめない
         'max_points_per_conversion' => (int) env('POIFO_ADTRACK_MAX_POINTS', 10000),
+    ],
+
+    // afb のリアルタイムポストバック（機能仕様 6.7）
+    'afb' => [
+        // 1件の付与の上限。超えたら保留（amount_over_cap）。仮の値（機能仕様 14章 #37）。0 なら確かめない
+        'max_points_per_conversion' => (int) env('POIFO_AFB_MAX_POINTS', 10000),
     ],
 
     'gf_rewards' => [

@@ -5,13 +5,15 @@ namespace App\Http\Controllers;
 use App\Models\PostbackLog;
 use App\Services\AdTrack\KickbackHandler;
 use App\Services\AdTrack\KickbackReceiver;
+use App\Services\Afb\PostbackHandler as AfbPostbackHandler;
+use App\Services\Afb\PostbackReceiver as AfbPostbackReceiver;
 use App\Services\GfRewards\PostbackReceiver;
 use App\Support\ClientIp;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
 /**
- * ASP の成果通知を受ける。GF Rewards（GET クエリ、または POST の JSON。2026-12-04 提携終了）と AD.TRACK（adTrack）。
+ * ASP の成果通知を受ける。GF Rewards（GET クエリ、または POST の JSON。2026-12-04 提携終了）・AD.TRACK（adTrack）・afb（afb）。
  *
  * GF Rewards:
  *
@@ -64,6 +66,33 @@ class PostbackController extends Controller
 
         $outcome = $receiver->receive($log, $params);
 
+        return self::plainResponse($outcome);
+    }
+
+    /**
+     * afb のリアルタイムポストバック（成果通知）を受ける（GET クエリ。機能仕様 6.7）。
+     *
+     * 通知の種類は judge（0 未承認／1 承認／9 非承認）。
+     * 200 = 受け付けた（重複・会員不明・保留も含む）、400 = 必須項目の欠け・形式不正、500 = 処理の失敗（再送を申し込んでいれば翌日から午前2時に最大3回）。
+     * パス・送信元 IP の違いは VerifyPostbackSource が 404 を返す。
+     */
+    public function afb(Request $request, AfbPostbackReceiver $receiver): Response
+    {
+        $params = array_map(fn ($v) => is_scalar($v) || $v === null ? $v : json_encode($v), $request->query());
+        // 受け取った時刻はこちらで足す値なので、クエリで送られてきても使わない
+        unset($params[AfbPostbackReceiver::RECEIVED_AT_PARAM]);
+
+        $log = new PostbackLog([
+            'provider' => AfbPostbackHandler::PROVIDER,
+            'method' => $request->method(),
+            'ip_address' => ClientIp::forLog($request),
+        ]);
+
+        return self::plainResponse($receiver->receive($log, $params));
+    }
+
+    private static function plainResponse(?array $outcome): Response
+    {
         [$body, $status] = match (true) {
             $outcome === null => ['error', 500],
             $outcome['result'] === 'invalid_params' => ['bad request', 400],

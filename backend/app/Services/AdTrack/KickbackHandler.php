@@ -8,6 +8,8 @@ use App\Models\User;
 use App\Services\Campaigns\ManualCampaigns;
 use App\Services\Conversions\CampaignMatcher;
 use App\Services\Conversions\ConversionLedger;
+use App\Services\Conversions\RewardCheck;
+use App\Services\Conversions\RewardPostbackReceiver;
 use Carbon\CarbonImmutable;
 
 /**
@@ -22,8 +24,8 @@ class KickbackHandler implements CampaignMatcher
 {
     public const PROVIDER = 'adtrack';
 
-    /** 受け取った時刻（KickbackReceiver が足す）。日時のない通知の代わりに使う */
-    public const RECEIVED_AT_PARAM = '_received_at';
+    /** 受け取った時刻（RewardPostbackReceiver が足す）。日時のない通知の代わりに使う */
+    public const RECEIVED_AT_PARAM = RewardPostbackReceiver::RECEIVED_AT_PARAM;
 
     /** URL の末尾 → 成果の状態と、その通知の日時の項目（なければ受け取った時刻） */
     public const KINDS = [
@@ -143,30 +145,7 @@ class KickbackHandler implements CampaignMatcher
             return ['unknown_campaign', null];
         }
 
-        $price = ManualCampaigns::toHundredths($params['price'] ?? null) ?? 0;
-        $expected = null;
-
-        if ($campaign->revenue_type === 'fixed_rate') {
-            // 定率: price が 購入額 × 登録した率 を超えないこと（購入額がない通知は確かめられない）
-            $retail = ManualCampaigns::toHundredths($params['retail'] ?? null);
-            $rate = ManualCampaigns::toHundredths($campaign->reward_rate) ?? 0; // 0.01% 単位
-            if ($retail !== null && $price * 10000 > $retail * $rate) {
-                return ['amount_over_limit', null];
-            }
-        } else {
-            // 定額: price が登録した報酬額と同じこと
-            $expected = (int) $campaign->max_points;
-            if ($price !== (ManualCampaigns::toHundredths($campaign->reward_amount) ?? -1)) {
-                return ['amount_mismatch', $expected];
-            }
-        }
-
-        $cap = (int) config('poifo.adtrack.max_points_per_conversion');
-        if ($cap > 0 && $points > $cap) {
-            return ['amount_over_cap', $expected];
-        }
-
-        return [null, $expected];
+        return RewardCheck::check($campaign, $params['price'] ?? null, $params['retail'] ?? null, $points, (int) config('poifo.adtrack.max_points_per_conversion'));
     }
 
     private static function campaignOf(array $params): ?Campaign

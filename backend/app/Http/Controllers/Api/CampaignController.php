@@ -10,6 +10,7 @@ use App\Models\Conversion;
 use App\Models\Favorite;
 use App\Models\MaintenanceSchedule;
 use App\Models\User;
+use App\Services\Afb\PostbackHandler as AfbPostbackHandler;
 use App\Services\Campaigns\ManualCampaigns;
 use App\Support\ClientIp;
 use Illuminate\Http\JsonResponse;
@@ -151,12 +152,14 @@ class CampaignController extends Controller
      * 計測リンクに ASP ごとのパラメータを付ける（機能仕様 4.4）。
      * - GF Rewards: user_id=<uid>、media_session_1=list（成果通知でそのまま返る。入口の印。機能仕様 4.8）
      * - AD.TRACK: suid=<uid>（会員）、sad=<ポイフォの案件ID>（案件）。どちらもキックバックでそのまま返る（機能仕様 6.6）
+     * - afb: paid=<uid><ポイフォの案件ID>（自由に使える値が1つだけなので、つなげて入れる。機能仕様 6.7）
      * - 自社: 何も付けない
      */
     public static function trackingUrl(Campaign $campaign, User $user): string
     {
         $params = match (config("poifo.providers.{$campaign->provider}.link_params")) {
             'adtrack' => ['suid' => $user->uid, 'sad' => (string) $campaign->id],
+            'afb' => ['paid' => AfbPostbackHandler::paidFor($campaign, $user)],
             'none' => [],
             default => ['user_id' => $user->uid, 'media_session_1' => Conversion::ENTRY_LIST],
         };

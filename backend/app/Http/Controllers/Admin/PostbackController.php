@@ -9,6 +9,8 @@ use App\Models\User;
 use App\Services\Admin\AuditLogger;
 use App\Services\AdTrack\KickbackHandler;
 use App\Services\AdTrack\KickbackReceiver;
+use App\Services\Afb\PostbackHandler as AfbPostbackHandler;
+use App\Services\Afb\PostbackReceiver as AfbPostbackReceiver;
 use App\Services\Conversions\ConversionLedger;
 use App\Services\GfRewards\PostbackReceiver;
 use Illuminate\Http\RedirectResponse;
@@ -44,6 +46,7 @@ class PostbackController extends Controller
     /** 受信ログの ASP（受け口） */
     public const PROVIDERS = [
         'adtrack' => 'AD.TRACK',
+        'afb' => 'afb',
         'gf_rewards' => 'GF Rewards',
     ];
 
@@ -107,8 +110,12 @@ class PostbackController extends Controller
             'method' => PostbackLog::METHOD_REPROCESS,
             'ip_address' => $log->ip_address,
         ]);
-        // ASP ごとの受信の流れ（GF Rewards は署名の確認から、AD.TRACK は必須項目の確認から）を通し直す
-        $receiver = $log->provider === KickbackHandler::PROVIDER ? app(KickbackReceiver::class) : app(PostbackReceiver::class);
+        // ASP ごとの受信の流れ（GF Rewards は署名の確認から、AD.TRACK・afb は必須項目の確認から）を通し直す
+        $receiver = app(match ($log->provider) {
+            KickbackHandler::PROVIDER => KickbackReceiver::class,
+            AfbPostbackHandler::PROVIDER => AfbPostbackReceiver::class,
+            default => PostbackReceiver::class,
+        });
         $outcome = $receiver->receive($newLog, $log->params ?? []);
         $log->forceFill(['reprocess_log_id' => $newLog->id])->save();
 

@@ -19,11 +19,11 @@
             @endif
         </div>
         <div>
-            <label for="external_id">広告ID（AD.TRACK は必須。計測リンクの _article の値。自社は空でよい）</label>
+            <label for="external_id">広告ID（AD.TRACK・afb は必須。AD.TRACK は計測リンクの _article の値、afb は成果通知の adid の値。自社は空でよい）</label>
             <input id="external_id" type="text" name="external_id" maxlength="64" value="{{ old('external_id', $data['external_id']) }}">
         </div>
     </div>
-    <label for="click_url">計測リンク（必須。AD.TRACK はセレスからもらったリンクをそのまま貼る。会員の ID などは遷移のときに自動で付けます）</label>
+    <label for="click_url">計測リンク（必須。AD.TRACK・afb は ASP のリンクをそのまま貼る。afb は管理画面の広告原稿の href の URL。会員の ID などは遷移のときに自動で付けます）</label>
     <input id="click_url" type="url" name="click_url" maxlength="2048" required value="{{ old('click_url', $data['click_url']) }}">
     <label for="name">案件名（必須）</label>
     <input id="name" type="text" name="name" maxlength="255" required value="{{ old('name', $data['name']) }}">

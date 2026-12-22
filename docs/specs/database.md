@@ -144,7 +144,7 @@ GF Rewards の案件は案件連携 API から取り込み（2026-12-17 に定�
 | カラム | 型 | NULL | 既定 | 説明 |
 |---|---|---|---|---|
 | `id` | BIGINT UNSIGNED | | | 主キー（サイトの案件ID） |
-| `provider` | VARCHAR(32) | | `gf_rewards` | ASP: `gf_rewards`／`adtrack`／`own`（自社）／`dummy`（動作確認用） |
+| `provider` | VARCHAR(32) | | `gf_rewards` | ASP: `gf_rewards`／`adtrack`／`afb`／`own`（自社）／`dummy`（動作確認用） |
 | `external_id` | VARCHAR(64) | ○ | | ASP の案件ID（AD.TRACK は広告ID `_article`）。自社案件は NULL 可 |
 | `name` | VARCHAR(255) | | | 案件名 |
 | `description` | TEXT | ○ | | 案件の説明 |
@@ -154,7 +154,7 @@ GF Rewards の案件は案件連携 API から取り込み（2026-12-17 に定�
 | `platform` | VARCHAR(16) | ○ | | 対象端末: `ios`／`android`／`web`／`others` |
 | `user_platforms` | JSON | ○ | | 利用できる端末の一覧 |
 | `icon_url` | VARCHAR(1024) | ○ | | アイコン画像 |
-| `click_url` | VARCHAR(2048) | | | 計測リンク（遷移時に ASP ごとのパラメータを付ける。GF は `user_id=<uid>`、AD.TRACK は `suid=<uid>&sad=<id>`） |
+| `click_url` | VARCHAR(2048) | | | 計測リンク（遷移時に ASP ごとのパラメータを付ける。GF は `user_id=<uid>`、AD.TRACK は `suid=<uid>&sad=<id>`、afb は `paid=<uid><id>`） |
 | `revenue_type` | VARCHAR(32) | ○ | | `fixed_amount`（定額）／`fixed_rate`（定率） |
 | `max_points` | INT UNSIGNED | ○ | | 成果地点のうち最大のポイント（定額案件のみ）。AD.TRACK・自社は報酬額 × インセンティブ率 |
 | `reward_amount` | DECIMAL(12,2) | ○ | | AD.TRACK・自社の定額の報酬額（円、税抜。自社は付けるポイント）。会員には見せない |
@@ -194,7 +194,7 @@ GF Rewards の案件は案件連携 API から取り込み（2026-12-17 に定�
 | カラム | 型 | NULL | 既定 | 説明 |
 |---|---|---|---|---|
 | `id` | BIGINT UNSIGNED | | | 主キー |
-| `provider` | VARCHAR(32) | | `gf_rewards` | ASP（受け口）: `gf_rewards`／`adtrack` |
+| `provider` | VARCHAR(32) | | `gf_rewards` | ASP（受け口）: `gf_rewards`／`adtrack`／`afb` |
 | `method` | VARCHAR(8) | | | `GET`／`POST`（管理画面からの再処理は `ADMIN`） |
 | `ip_address` | VARCHAR(45) | ○ | | 送信元 IP |
 | `params` | JSON | | | 受け取ったパラメータ。AD.TRACK は URL の末尾（`auto`／`pending`／`approved`／`rejected`）を `_kind` として足す |
@@ -217,21 +217,21 @@ GF Rewards の案件は案件連携 API から取り込み（2026-12-17 に定�
 | カラム | 型 | NULL | 既定 | 説明 |
 |---|---|---|---|---|
 | `id` | BIGINT UNSIGNED | | | 主キー |
-| `provider` | VARCHAR(32) | | `gf_rewards` | ASP: `gf_rewards`／`adtrack` |
+| `provider` | VARCHAR(32) | | `gf_rewards` | ASP: `gf_rewards`／`adtrack`／`afb` |
 | `cv_id` | VARCHAR(128) | | | ASP の成果ID |
 | `user_id` | BIGINT UNSIGNED | ○ | | 会員（→ `users`）。会員が見つからないときは NULL（管理者が会員を指定して付けることがある。機能仕様 6.5） |
 | `external_user_id` | VARCHAR(128) | | | 通知に入っていた会員ID（`uid`） |
 | `entry` | VARCHAR(16) | | `list` | 入口（機能仕様 4.8。最初の通知で決める）: `list`（案件一覧）／`ow`（オファーウォール）。通知の `media_session_1` から決める |
-| `external_campaign_id` | VARCHAR(64) | ○ | | 通知に入っていた案件ID（AD.TRACK は広告ID `xad`） |
+| `external_campaign_id` | VARCHAR(64) | ○ | | 通知に入っていた案件ID（AD.TRACK は広告ID `xad`、afb は `adid`） |
 | `campaign_name` | VARCHAR(255) | ○ | | 案件名 |
 | `cv_action_id` | VARCHAR(64) | ○ | | 成果地点ID |
 | `cv_action_name` | VARCHAR(255) | ○ | | 成果地点名 |
 | `status` | VARCHAR(16) | | | `pending`（未承認）／`approved`（承認）／`rejected`（否認） |
 | `hold_reason` | VARCHAR(32) | ○ | | 保留の理由（NULL なら保留していない）: `unknown_user`／`unknown_campaign`／`unknown_action`／`amount_mismatch`／`amount_over_limit`／`amount_over_cap`（AD.TRACK の1件の上限超え） |
 | `held_at` | TIMESTAMP | ○ | | 保留にした日時 |
-| `points` | INT UNSIGNED | | | 通知のポイント（承認で付与する数）。AD.TRACK は `price` × インセンティブ率 |
+| `points` | INT UNSIGNED | | | 通知のポイント（承認で付与する数）。AD.TRACK・afb は `price` × インセンティブ率 |
 | `expected_points` | INT UNSIGNED | ○ | | 取り込み済みの案件情報でのポイント（定額案件の突き合わせ用。オファーウォール経由は率の比で直した値） |
-| `net_cost` | DECIMAL(12,2) | ○ | | 自社への報酬額（AD.TRACK は `price`） |
+| `net_cost` | DECIMAL(12,2) | ○ | | 自社への報酬額（AD.TRACK・afb は `price`） |
 | `cv_at` | TIMESTAMP | ○ | | 成果の発生日時 |
 | `authenticated_at` | TIMESTAMP | ○ | | 承認・否認された日時 |
 | `last_payload` | JSON | | | 最後に受けた通知の内容 |

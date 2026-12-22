@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\AdTrack\KickbackHandler;
+use App\Services\Afb\PostbackHandler as AfbPostbackHandler;
 use App\Services\GfRewards\PostbackHandler;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -42,9 +43,11 @@ class PostbackLog extends Model
 
         return $logs->reject(function (self $log) use ($conversions) {
             $conversion = $conversions[$log->provider.':'.$log->cv_id] ?? null;
-            $status = $log->provider === KickbackHandler::PROVIDER
-                ? KickbackHandler::statusOf($log->params ?? [])
-                : PostbackHandler::statusOf($log->params ?? []);
+            $status = match ($log->provider) {
+                KickbackHandler::PROVIDER => KickbackHandler::statusOf($log->params ?? []),
+                AfbPostbackHandler::PROVIDER => AfbPostbackHandler::statusOf($log->params ?? []),
+                default => PostbackHandler::statusOf($log->params ?? []),
+            };
 
             return $conversion && $status !== null
                 && ($conversion->status === $status
