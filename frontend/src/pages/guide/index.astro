@@ -12,7 +12,7 @@ const svg = (body: string, size = 44) =>
 const ICON = {
   search: svg('<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/>'),
   clipboard: svg('<rect x="5" y="4.5" width="14" height="16.5" rx="2"/><path d="M9 4.5V3h6v1.5"/><path d="m8 10.5 1.3 1.3 2.2-2.3M13.5 10.5H16M8 16l1.3 1.3 2.2-2.3M13.5 16H16"/>'),
-  bank: svg('<path d="M3 10 12 4l9 6"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8"/><path d="M3 20h18"/>'),
+  gift: svg('<rect x="3.5" y="8.5" width="17" height="4" rx="1"/><path d="M5 12.5V20h14v-7.5M12 8.5V20"/><path d="M12 8.5C10.5 5 7 4.5 7 6.8 7 8.5 12 8.5 12 8.5zM12 8.5c1.5-3.5 5-4 5-1.7 0 1.7-5 1.7-5 1.7z"/>'),
   chat: svg('<path d="M12 4c4.7 0 8.5 3 8.5 6.8s-3.8 6.8-8.5 6.8c-.9 0-1.8-.1-2.6-.3L5 19.5l1-3.6C4.5 14.6 3.5 12.8 3.5 10.8 3.5 7 7.3 4 12 4z"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01"/>'),
   calendar: svg('<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M8 13.5h.01M12 13.5h.01M16 13.5h.01M8 17h.01M12 17h.01M16 17h.01"/>'),
   company: svg('<rect x="5" y="3.5" width="14" height="17" rx="1"/><path d="M9 7.5h2M13 7.5h2M9 11h2M13 11h2M9 14.5h2M13 14.5h2M10.5 20.5v-3h3v3"/>', 48),
@@ -22,7 +22,7 @@ const ICON = {
 const steps = [
   { no: '01', title: '案件を選ぶ', text: '案件詳細で獲得条件を確認します。', icon: ICON.search },
   { no: '02', title: '案件を達成する', text: 'ポイフォ経由でサービスを利用します。', icon: ICON.clipboard },
-  { no: '03', title: '承認されたらポイントGET！', text: '確定したポイントは現金に交換できます。', icon: null },
+  { no: '03', title: '承認されたらポイントGET！', text: '確定したポイントはデジタルギフト®に交換できます。', icon: null },
 ];
 
 // 状態名はマイページの通帳と同じ（判定中・確定・否認）
@@ -118,8 +118,8 @@ const statuses = [
 
       <h2 id="exchange" class="section__title">ポイントの交換方法</h2>
       <div class="guide-box guide-row">
-        <span class="guide-row__icon" set:html={ICON.bank} />
-        <p class="guide-row__body">振込先口座を登録し、マイページから銀行振込を申請します。</p>
+        <span class="guide-row__icon" set:html={ICON.gift} />
+        <p class="guide-row__body">マイページの「ポイント交換」から交換額を選んで申請します。審査のあと、メールとマイページの交換履歴に届くURLから、銀行振込や各種ポイントなどの受け取り先を選べます。ポイフォに口座を登録する必要はありません。</p>
       </div>
 
       <h2 id="support" class="section__title">担当サポートの利用方法</h2>

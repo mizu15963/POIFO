@@ -33,7 +33,7 @@ import PointCard from '../../components/PointCard.astro';
         <li id="line-friend" hidden><a href="#" rel="noopener">公式LINEで担当スタッフに相談する</a></li>
         <li><a href="/mypage/favorites/">お気に入り</a></li>
         <li><a href="/mypage/referral/">友達紹介（紹介コード・紹介報酬）</a></li>
-        <li><a href="/mypage/account/">登録情報（振込先口座・退会）</a></li>
+        <li><a href="/mypage/account/">登録情報（メールアドレス・退会）</a></li>
       </ul>
       <button id="logout" class="btn btn--outline btn--block" type="button">ログアウト</button>
     </div>
@@ -53,7 +53,7 @@ import PointCard from '../../components/PointCard.astro';
 
   // 状態は色だけでなく文字でも示す
   const pointStatus = { pending: '判定中', confirmed: '確定', rejected: '否認' } as const;
-  // 会員には「却下」を「お振込みできませんでした（ポイント返却）」として見せる
+  // 手作業の銀行振込（bank_transfer、いまは非表示）の申請用。会員には「却下」を「お振込みできませんでした（ポイント返却）」として見せる
   const exchangeStatus: Record<WithdrawalItem['status'], string> = {
     requested: '審査中',
     approved: '振込準備中',

@@ -29,16 +29,6 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
           <p class="welcome-field__note">ポイント交換の連絡などに使います。ログインはこれまでどおりLINEです。</p>
         </div>
 
-        <fieldset class="welcome-field" data-email-part>
-          <legend class="welcome-field__head">
-            <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 9.5 12 4l9 5.5Z"></path><path d="M5.5 10v7M10 10v7M14 10v7M18.5 10v7M3 20h18"></path></svg>
-            <span>振込先口座</span>
-            <span class="badge badge--optional">任意</span>
-          </legend>
-          <p class="welcome-field__text">ポイント交換を申請するときに必要です。あとから登録できます。</p>
-          <label class="welcome-radio"><input type="radio" name="bank" value="skip" checked /><span>今はスキップする</span></label>
-          <label class="welcome-radio"><input type="radio" name="bank" value="now" /><span>続けて口座を登録する</span></label>
-        </fieldset>
 
         <div class="welcome-agree">
           <label class="welcome-check">
@@ -128,8 +118,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
       }
       if (!emailNeeded) return location.replace(back ?? '/');
       await registerEmail(email);
-      const bankNow = (form.elements.namedItem('bank') as RadioNodeList).value === 'now';
-      location.href = bankNow ? `/mypage/bank/?next=${encodeURIComponent(done)}` : done;
+      location.href = done;
     } catch (err) {
       button.disabled = false;
       if (err instanceof ApiError && err.status === 422 && err.errors.email?.length) {
@@ -235,19 +224,6 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
     margin: 6px 0 0;
     font-size: 0.8rem;
     color: var(--color-muted);
-  }
-  .welcome-radio {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 8px 0;
-    cursor: pointer;
-  }
-  .welcome-radio input {
-    width: 22px;
-    height: 22px;
-    margin: 0;
-    accent-color: var(--color-brand-strong);
   }
   .welcome-check {
     display: flex;
