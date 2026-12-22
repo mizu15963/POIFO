@@ -162,6 +162,11 @@ composer dev                # http://localhost:8000
 - ログインが必要な API は、同じブラウザで先に会員としてログイン（LINE ログインかデバッグ用ログイン）しておけば Cookie で通る。POST/PUT は先に api. の `/sanctum/csrf-cookie` を開き、
   発行された `XSRF-TOKEN` Cookie の値（URL デコードしたもの）を Try It の `X-XSRF-TOKEN` 欄に入れる
 
+### 仕様 wiki
+
+管理画面のメニュー「仕様 wiki」（`/wiki`）で、`docs/specs/` の文書を章ごとに見る・検索する（`App\Services\Wiki\SpecWiki`）。ローカルではリポジトリの `docs/specs/` を直接読み、本番ではデプロイのときに `resources/specs/` に同梱したものを読む。
+文書を足すときは `SpecWiki::DOCUMENTS` に加える。文書の間のリンク切れは `SpecWikiTest` で確かめる。
+
 ### デバッグ用ログイン（開発期間中だけ）
 
 LINE を通さずに会員としてログインする。`POIFO_DEBUG_LOGIN_ENABLED=true` のときだけ使える（false なら 404）。
