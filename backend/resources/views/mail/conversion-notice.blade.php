@@ -20,7 +20,7 @@
 {!! $actionName !!}
 @endif
 
-@if ($points > 0)
+@if ($points > 0 || $status !== 'rejected')
 ■ ポイント
 {{ number_format($points) }}P
 

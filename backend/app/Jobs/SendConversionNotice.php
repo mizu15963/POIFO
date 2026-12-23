@@ -69,7 +69,7 @@ class SendConversionNotice implements ShouldQueue
     }
 
     /**
-     * 送る条件（機能仕様 6.4）: 保留でない・0ポイントでない（判定中・確定を知らせた成果の否認は、否認の通知が0ポイントでも送る）・まだその状態を送っていない・
+     * 送る条件（機能仕様 6.4）: 保留でない・まだその状態を送っていない・
      * 会員が有効（退会・停止中は送らない）で、確認済みのアドレスがあり、受け取りの設定がオン。
      */
     public static function shouldNotify(Conversion $conversion): bool
@@ -77,21 +77,10 @@ class SendConversionNotice implements ShouldQueue
         $user = $conversion->user;
 
         return ! $conversion->isHeld()
-            && ((int) $conversion->points > 0 || self::isRejectionOfNotifiedConversion($conversion))
             && $conversion->notified_status !== $conversion->status
             && $user instanceof User
             && $user->isActive()
             && $user->hasVerifiedEmail()
             && (bool) $user->email_conversion_notice;
-    }
-
-    /**
-     * 判定中・確定をすでに知らせた成果の否認か。ASP によっては否認の通知の額が0で届くので、
-     * ポイント数だけで決めると「判定中のメールは来たのに否認のメールが来ない」ことになる（2026-12-24 yamada さん）。
-     */
-    private static function isRejectionOfNotifiedConversion(Conversion $conversion): bool
-    {
-        return $conversion->status === Conversion::STATUS_REJECTED
-            && in_array($conversion->notified_status, [Conversion::STATUS_PENDING, Conversion::STATUS_APPROVED], true);
     }
 }
