@@ -13,6 +13,7 @@ use App\Services\Exchange\ExchangeMethods;
 use App\Services\GfRewards\CampaignSynchronizer;
 use App\Services\Monitoring\Heartbeat;
 use App\Services\Points\PointExpiry;
+use App\Services\Release\ReleaseReset;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Str;
@@ -205,3 +206,43 @@ Artisan::command('digital-gift:issue-pending', function () {
 })->purpose('発行できていないデジタルギフトの申請を発行のキューに入れ直す');
 
 Schedule::command('digital-gift:issue-pending')->everyThirtyMinutes()->withoutOverlapping()->onOneServer();
+
+// 公開前に、テストで入ったデータを消す（docs/server/README.md「公開前の DB リセット」）。
+// 何も付けなければ件数を出すだけ。消すのは、.env の POIFO_RELEASE_RESET_ENABLED=true・--execute・「RESET」の入力がそろったときだけ
+Artisan::command('release:reset-data {--execute : 実際に消す（付けなければ件数を出すだけ）}', function (ReleaseReset $reset) {
+    $rows = fn (array $counts) => array_map(null, array_keys($counts), array_values($counts));
+
+    $this->info('DELETE');
+    $this->table(['table', 'rows'], $rows($reset->counts(ReleaseReset::DELETE)));
+    $this->info('KEEP');
+    $this->table(['table', 'rows'], $rows($reset->counts(ReleaseReset::KEEP)));
+
+    if ($unknown = $reset->unknownTables()) {
+        $this->error('STOP: unknown tables: '.implode(', ', $unknown));
+
+        return 1;
+    }
+
+    if (! $this->option('execute')) {
+        $this->info('DRY RUN: nothing was deleted.');
+
+        return 0;
+    }
+
+    if (! config('poifo.release_reset_enabled')) {
+        $this->error('STOP: POIFO_RELEASE_RESET_ENABLED is not true.');
+
+        return 1;
+    }
+
+    if ($this->ask('Type RESET to delete') !== 'RESET') {
+        $this->error('CANCELED: nothing was deleted.');
+
+        return 1;
+    }
+
+    $deleted = $reset->run();
+    $this->info('DONE: '.array_sum($deleted).' rows deleted.');
+
+    return 0;
+})->purpose('公開前に、テストで入った会員・成果・案件などのデータを消す');

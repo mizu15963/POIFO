@@ -67,6 +67,9 @@ return [
     // デバッグ用ログイン（/auth/debug/login）を出すか。開発の確認中だけ true にする。本番は必ず false
     'debug_login_enabled' => (bool) env('POIFO_DEBUG_LOGIN_ENABLED', false),
 
+    // 公開前の DB リセット（release:reset-data --execute）を許すか。使うときだけ true にし、終わったら必ず false に戻す
+    'release_reset_enabled' => (bool) env('POIFO_RELEASE_RESET_ENABLED', false),
+
     // フロント（Astro 静的サイト）の URL。ログイン後のリダイレクト先などに使う
     'front_url' => rtrim(env('POIFO_FRONT_URL', 'http://localhost:4321'), '/'),
 

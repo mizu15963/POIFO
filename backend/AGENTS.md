@@ -9,7 +9,7 @@ API（`api.<domain>`）・ASP のポストバック受信（`api.<domain>/postba
 - **このリポジトリは public。** 秘密の値（APIキー、LINE のチャネルシークレット、DB パスワード、ASP の送信元 IP、AWS アカウントID）をコード・テスト・ドキュメント・コミットメッセージに書かない。値は `.env`（コミットしない）と GitHub Secrets に置き、`.env.example` には空欄か例だけを書く。
 - **ASP（GF Rewards）の資料は社外秘。** 原本や文面をリポジトリに貼らない。実装に必要な要点は [../docs/partners/gf-rewards/README.md](../docs/partners/gf-rewards/README.md) にある範囲で書く。
 - **ポイントは台帳（`point_transactions`）で管理する。** 残高の列を作って直接増減しない。付与・取消・換金はすべて台帳の行の追加・状態変更で表す。残高は `status = confirmed` の合計、判定中は `pending` の合計。
-- **会員の行は消さない。** 退会は `status = withdrawn`。LINE のユーザーIDは不正対策（再入会防止）のため退会後も残す。
+- **会員の行は消さない。** 退会は `status = withdrawn`。LINE のユーザーIDは不正対策（再入会防止）のため退会後も残す。例外は公開前の `release:reset-data`（`ReleaseReset`）だけ。テーブルを足したら、消す・残すのどちらかの一覧に入れる。
 - **ASP に渡す会員IDは `users.uid`（ULID）。** LINE のユーザーID や連番の `id` を外部に出さない。
 - **口座番号は暗号化キャスト（`encrypted`）で保存する。** 同一口座の検知は `BankAccount::fingerprint()` で行い、平文で比較・ログ出力しない。
 - **管理画面のルートは `routes/admin.php` だけに置く。** `viewer.host:admin` が付いたグループ以外に管理機能を足さない。管理者の操作（ポイント調整・換金承認・会員停止など）は `admin_audit_logs` に記録する。
