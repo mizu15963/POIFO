@@ -122,6 +122,28 @@ class ConversionNoticeTest extends TestCase
         });
     }
 
+    public function test_rejection_with_zero_points_is_sent_when_pending_was_notified(): void
+    {
+        $user = User::factory()->create();
+        $this->send($this->params($user))->assertOk();
+        // 否認の通知の額が0で届いても、判定中を知らせた成果なら否認も知らせる（ポイントの行は出さない）
+        $this->send($this->params($user, ['cv_status' => 2, 'incentive_amount' => 0]))->assertOk();
+
+        $this->assertCount(2, $this->sentNotices());
+        Mail::assertSent(ConversionNoticeMail::class, function (ConversionNoticeMail $mail) {
+            if ($mail->status !== 'rejected') {
+                return false;
+            }
+            $mail->assertDontSeeInText("■ ポイント\n");
+
+            return true;
+        });
+
+        // 何も知らせていない0ポイントの否認は送らない
+        $this->send($this->params($user, ['cv_id' => 'cv-zero-reject', 'cv_action_id' => 'gfr000', 'cv_status' => 2, 'incentive_amount' => 0]))->assertOk();
+        $this->assertCount(2, $this->sentNotices());
+    }
+
     public function test_no_notice_for_zero_points_held_unverified_opted_out_or_suspended(): void
     {
         // 0ポイントの成果地点
