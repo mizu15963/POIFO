@@ -173,6 +173,22 @@ sudo /usr/local/bin/poifo-db-backup      # 1回試す。ログは /var/log/poifo
 - `poifo-backup-writer` は置くことしかできない（読めない・消せない）。サーバが乗っ取られてもバックアップは消されない
 - 戻すとき: 管理者で S3 からダウンロード → `openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass file:backup.pass -in <ファイル> | gunzip > dump.sql` → `mysql` で流し込む
 
+## 公開前の DB リセット
+
+テストで入ったデータを、公開の直前に1回だけ消す。**公開後は使わない。**
+
+- 消す: 会員、成果、成果通知の受信ログ、ポイント、ポイント交換の申請、案件（特集の印・お気に入り・クリックを含む）、イベントと参加、お知らせ、紹介報酬、メンテナンス予定、操作ログ、セッション、キュー、キャッシュ
+- 残す: 管理ユーザ（二要素認証も）、カテゴリと対応表、友達紹介のランクと設定
+- S3 に置いたイベント画像は消えない
+
+1. 必要な案件は、先に管理画面から CSV で書き出しておく（取り込み直すときは「ポイフォ案件ID」の列を空にする）
+2. Lightsail のコンソールで DB の手動スナップショットを取る
+3. 件数だけを確かめる（何も消えない）: `sudo -u www-data php /var/www/poifo/current/artisan release:reset-data`
+4. `/var/www/poifo/shared/.env` に `POIFO_RELEASE_RESET_ENABLED=true` を入れ、`sudo -u www-data php /var/www/poifo/current/artisan config:cache`
+5. 消す: `sudo -u www-data php /var/www/poifo/current/artisan release:reset-data --execute`。`RESET` と入力すると消える。`DONE` と出れば完了（途中で失敗したら何も消えない）
+6. `.env` を `POIFO_RELEASE_RESET_ENABLED=false` に戻し、もう一度 `config:cache`
+7. 管理画面にログインし直し（全員ログアウトになる）、案件・イベント・お知らせを登録する
+
 ## ログ（CloudWatch Logs）
 
 サーバのログを CloudWatch Logs（東京）にもためる。サーバが壊れても、入れ替えても、後から調べられる。サーバのローカルのログもこれまで通り残る。
