@@ -69,7 +69,7 @@ class SendConversionNotice implements ShouldQueue
     }
 
     /**
-     * 送る条件（機能仕様 6.4）: 保留でない・0ポイントでない・まだその状態を送っていない・
+     * 送る条件（機能仕様 6.4）: 保留でない・まだその状態を送っていない・
      * 会員が有効（退会・停止中は送らない）で、確認済みのアドレスがあり、受け取りの設定がオン。
      */
     public static function shouldNotify(Conversion $conversion): bool
@@ -77,7 +77,6 @@ class SendConversionNotice implements ShouldQueue
         $user = $conversion->user;
 
         return ! $conversion->isHeld()
-            && (int) $conversion->points > 0
             && $conversion->notified_status !== $conversion->status
             && $user instanceof User
             && $user->isActive()

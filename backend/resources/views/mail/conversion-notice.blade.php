@@ -20,9 +20,11 @@
 {!! $actionName !!}
 @endif
 
+@if ($points > 0 || $status !== 'rejected')
 ■ ポイント
 {{ number_format($points) }}P
 
+@endif
 ■ 状態
 {{ $statusLabel }}
 @if ($occurredAt)

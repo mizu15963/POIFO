@@ -122,11 +122,33 @@ class ConversionNoticeTest extends TestCase
         });
     }
 
-    public function test_no_notice_for_zero_points_held_unverified_opted_out_or_suspended(): void
+    public function test_zero_point_conversions_and_rejections_are_sent(): void
     {
-        // 0ポイントの成果地点
         $user = User::factory()->create();
+        $this->send($this->params($user))->assertOk();
+        // 否認の通知の額が0で届いても、判定中を知らせた成果なら否認も知らせる（ポイントの行は出さない）
+        $this->send($this->params($user, ['cv_status' => 2, 'incentive_amount' => 0]))->assertOk();
+
+        $this->assertCount(2, $this->sentNotices());
+        Mail::assertSent(ConversionNoticeMail::class, function (ConversionNoticeMail $mail) {
+            if ($mail->status !== 'rejected') {
+                return false;
+            }
+            $mail->assertDontSeeInText("■ ポイント\n");
+
+            return true;
+        });
+
+        // 0ポイントの成果も送る（2026-12-24 yamada さん）
         $this->send($this->params($user, ['cv_id' => 'cv-zero', 'cv_action_id' => 'gfr000', 'incentive_amount' => 0]))->assertOk();
+        $this->assertCount(3, $this->sentNotices());
+        Mail::assertSent(ConversionNoticeMail::class, fn (ConversionNoticeMail $mail) => $mail->status === 'pending' && $mail->points === 0
+            && str_contains($mail->render(), "■ ポイント\n0P"));
+    }
+
+    public function test_no_notice_for_held_unverified_opted_out_or_suspended(): void
+    {
+        $user = User::factory()->create();
 
         // 保留（案件情報とポイント数が合わない）
         $this->send($this->params($user, ['cv_id' => 'cv-held', 'incentive_amount' => 999]))->assertOk();
