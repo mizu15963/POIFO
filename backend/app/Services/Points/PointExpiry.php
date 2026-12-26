@@ -5,6 +5,7 @@ namespace App\Services\Points;
 use App\Models\AdminAuditLog;
 use App\Models\PointTransaction;
 use App\Models\User;
+use App\Services\Members\MemberNoticeService;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 
@@ -29,7 +30,7 @@ class PointExpiry
         PointTransaction::TYPE_ADJUSTMENT,
     ];
 
-    public function __construct(private PointBalance $balance) {}
+    public function __construct(private PointBalance $balance, private MemberNoticeService $notices) {}
 
     /**
      * 台帳の行が確定したら、会員の最終獲得日時を進める（PointTransaction の saved イベントから呼ぶ）。
@@ -102,6 +103,8 @@ class PointExpiry
                 'description' => 'ポイントの有効期限切れ（'.$expireOn?->format('Y/m/d').'まで）',
                 'confirmed_at' => now(),
             ]);
+
+            $this->notices->pointsExpired($transaction);
 
             // 管理画面の操作ログでも分かるようにする（自動の処理なので管理者は空）
             AdminAuditLog::create([

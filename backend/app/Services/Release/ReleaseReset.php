@@ -27,6 +27,7 @@ class ReleaseReset
         'campaign_tags',
         'campaigns',
         'news',
+        'member_notices',
         'email_verifications',
         'user_active_days',
         'users',

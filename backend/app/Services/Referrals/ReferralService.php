@@ -9,6 +9,7 @@ use App\Models\ReferralRank;
 use App\Models\ReferralReward;
 use App\Models\ReferralSetting;
 use App\Models\User;
+use App\Services\Members\MemberNoticeService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -29,6 +30,8 @@ class ReferralService
     private const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
     private const CODE_LENGTH = 8;
+
+    public function __construct(private MemberNoticeService $notices) {}
 
     public static function isValidCodeFormat(?string $code): bool
     {
@@ -249,6 +252,11 @@ class ReferralService
             'point_transaction_id' => $transaction->id,
         ])->save();
 
+        // 判定中は知らせず、確定したときだけ知らせる（ここに来るのは確定前の報酬だけなので1回になる）
+        if ($status === PointTransaction::STATUS_CONFIRMED && $points > 0) {
+            $this->notices->referralRewarded($transaction);
+        }
+
         if ($source->status === PointTransaction::STATUS_CONFIRMED) {
             $this->grantInitialBonusIfReached($referrer, $referee);
         }
@@ -304,6 +312,13 @@ class ReferralService
             'points' => $settings->initial_bonus_points,
             'point_transaction_id' => $transaction->id,
         ]);
+        $this->notices->referralRewarded($transaction);
+
+        // 有効な紹介が1人増えたので、ランクが変わっていれば上がっている
+        $newRank = $this->rankFor($referrer);
+        if ($newRank['code'] !== $rank['code']) {
+            $this->notices->rankUp($referrer->id, $newRank['name'], $newRank['rate_bps']);
+        }
     }
 
     /**
@@ -357,7 +372,16 @@ class ReferralService
             $rate = (string) ($bps / 100);
         }
 
-        $user->forceFill(['referral_partner_rate' => $rate])->save();
+        DB::transaction(function () use ($user, $rate) {
+            $becomesPartner = $user->referral_partner_rate === null && $rate !== null;
+            $user->forceFill(['referral_partner_rate' => $rate])->save();
+
+            // 率の変更・解除は、契約の話なので運営から個別に伝える
+            if ($becomesPartner) {
+                $rank = $this->rankFor($user);
+                $this->notices->rankUp($user->id, $rank['name'], $rank['rate_bps']);
+            }
+        });
     }
 
     /**

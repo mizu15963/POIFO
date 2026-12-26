@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\ExchangeMethodController;
 use App\Http\Controllers\Api\FavoriteController;
 use App\Http\Controllers\Api\MaintenanceController;
 use App\Http\Controllers\Api\MeController;
+use App\Http\Controllers\Api\MemberNoticeController;
 use App\Http\Controllers\Api\NewsController;
 use App\Http\Controllers\Api\ReferralController;
 use App\Http\Controllers\Api\WithdrawalController;
@@ -53,6 +54,10 @@ Route::prefix('v1')->middleware('throttle:member-api')->group(function () {
         Route::put('/me/email/settings', [EmailController::class, 'settings'])->middleware('throttle:favorite-update');
         // お知らせ一覧を開いた日時（未読の数を0にする）
         Route::post('/me/news/seen', [NewsController::class, 'seen']);
+        // 自分宛ての個別のお知らせ（機能仕様 11.1.1）
+        Route::get('/me/notices', [MemberNoticeController::class, 'index']);
+        Route::post('/me/notices/seen', [MemberNoticeController::class, 'seen']);
+        Route::get('/me/notices/{notice}', [MemberNoticeController::class, 'show'])->whereNumber('notice');
 
         // 友達紹介（docs/specs/functional-spec.md 15章）
         Route::get('/me/referral', [ReferralController::class, 'show']);

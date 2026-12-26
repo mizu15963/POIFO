@@ -201,12 +201,13 @@ const links: { href: string; label: string; show?: 'member' }[] = [
     if (!me) return;
     document.getElementById('header-name')!.textContent = me.display_name ?? '会員';
     document.getElementById('header-points')!.textContent = formatPoints(me.points.available);
-    // お知らせの未読の数（お知らせ一覧を開くと0になる）
+    // お知らせの未読の数（全員向けと自分宛ての合計。お知らせ一覧でそれぞれのタブを開くと減る）
+    const unread = me.unread_news_count + (me.unread_notice_count ?? 0);
     const badge = document.getElementById('header-news-badge')!;
-    if (me.unread_news_count > 0 && !location.pathname.startsWith('/news/')) {
-      badge.textContent = me.unread_news_count > 99 ? '99+' : String(me.unread_news_count);
+    if (unread > 0 && !location.pathname.startsWith('/news/')) {
+      badge.textContent = unread > 99 ? '99+' : String(unread);
       badge.hidden = false;
-      badge.parentElement!.setAttribute('aria-label', `お知らせ（未読 ${me.unread_news_count}件）`);
+      badge.parentElement!.setAttribute('aria-label', `お知らせ（未読 ${unread}件）`);
     }
     setPointCardValue(document.getElementById('menu-points')!, me.points.available);
     setPointCardSide(document.getElementById('menu-pending')!, me.points.pending);

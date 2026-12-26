@@ -29,7 +29,7 @@
 | `/mypage/withdraw/` | ポイント交換＝交換先の一覧（要ログイン） |
 | `/mypage/withdraw/detail/?method=` | 交換先の詳細・申請（要ログイン） |
 | `/mypage/favorites/` | お気に入りの案件（要ログイン） |
-| `/news/` `/news/detail/?id=` | お知らせ一覧・詳細 |
+| `/news/` `/news/detail/?id=`（自分宛ては `?notice=`） | お知らせ一覧・詳細 |
 | `/mypage/leave/` | 退会（要ログイン。手続き中の換金申請があるとできない） |
 | `/support/` `/guide/` | 担当サポート・はじめての方へ |
 | `/terms/` `/privacy/` `/company/` `/contact/` | 準備中ページ |

@@ -1,5 +1,5 @@
 // API のデータからカードの HTML を作る（ブラウザ側で使う）。値は必ず escapeHtml / safeUrl を通す
-import type { CampaignSummary, EventSummary, NewsSummary } from './api';
+import type { CampaignSummary, EventSummary, NewsSummary, NoticeSummary } from './api';
 import { favoriteButton } from './favorite';
 import { escapeHtml, formatDate, formatDateTime, formatMonthDay, formatPoints, formatTime, safeUrl } from './format';
 import { mascotImg, type MascotPose } from './mascot';
@@ -138,6 +138,15 @@ export const newsRow = (n: NewsSummary) => `
   <li>
     <a class="news-row" href="/news/detail/?id=${n.id}">
       <span class="news-row__date">${n.published_at ? escapeHtml(formatDate(n.published_at)) : ''}${n.is_important ? '<span class="badge badge--important">重要</span>' : ''}</span>
+      <span class="news-row__title">${escapeHtml(n.title)}</span>
+    </a>
+  </li>`;
+
+/** 自分宛てのお知らせの1行（日付・新着の印・タイトル） */
+export const noticeRow = (n: NoticeSummary) => `
+  <li>
+    <a class="news-row" href="/news/detail/?notice=${n.id}">
+      <span class="news-row__date">${escapeHtml(formatDate(n.created_at))}${n.is_unread ? '<span class="badge badge--important">新着</span>' : ''}</span>
       <span class="news-row__title">${escapeHtml(n.title)}</span>
     </a>
   </li>`;

@@ -8,6 +8,7 @@ use App\Models\PointTransaction;
 use App\Models\User;
 use App\Models\WithdrawalRequest;
 use App\Services\Exchange\ExchangeMethods;
+use App\Services\Members\MemberNoticeService;
 use App\Services\Points\PointBalance;
 use Illuminate\Support\Facades\DB;
 
@@ -23,7 +24,7 @@ use Illuminate\Support\Facades\DB;
  */
 class WithdrawalService
 {
-    public function __construct(private PointBalance $balance, private ExchangeMethods $methods) {}
+    public function __construct(private PointBalance $balance, private ExchangeMethods $methods, private MemberNoticeService $notices) {}
 
     /** 会員の交換申請（会員向け画面・API から使う） */
     public function request(User $user, int $points, string $method): WithdrawalRequest
@@ -117,6 +118,7 @@ class WithdrawalService
                 'admin_id' => $admin->id,
                 'confirmed_at' => now(),
             ]);
+            $this->notices->withdrawalRejected($r);
         });
     }
 

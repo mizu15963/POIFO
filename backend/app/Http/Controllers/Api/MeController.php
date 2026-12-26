@@ -19,7 +19,8 @@ class MeController extends Controller
     /**
      * ログイン中の会員の情報。
      *
-     * uid は会員ID（問い合わせのときに伝えてもらう）。unread_news_count はお知らせの未読の数（ヘッダーのバッジ）。
+     * uid は会員ID（問い合わせのときに伝えてもらう）。unread_news_count は全員向けのお知らせ、
+     * unread_notice_count は自分宛ての個別のお知らせの未読の数（ヘッダーのバッジは両方の合計）。
      * email_registered が false の会員はメールアドレスが未登録（初回登録 S27 へ案内し、案件に進ませない。機能仕様 3.5）。
      * terms_agreed が false の会員は、いまの版の利用規約に同意していない（同じく S27 へ案内する）。
      * points_expire_on はポイントの有効期限の日（最後に確定ポイントを獲得した日から180日。利用可能ポイントが0なら null）。
@@ -39,6 +40,7 @@ class MeController extends Controller
                 'points_expire_on' => $points['available'] > 0 ? $user->pointsExpireOn()?->toDateString() : null,
                 'terms_agreed' => $user->hasAgreedCurrentTerms(),
                 'unread_news_count' => $user->unreadNewsCount(),
+                'unread_notice_count' => $user->unreadNoticeCount(),
                 'line_friend_url' => config('poifo.line.official_friend_url'),
             ] + EmailController::present($user),
         ]);

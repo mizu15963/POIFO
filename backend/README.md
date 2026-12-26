@@ -37,6 +37,8 @@ GF Rewards ─ https://api.<domain>/postback/<秘密の文字列>/gf-rewards（�
 | `GET /v1/me/points` | api. | 会員 | ポイント履歴 |
 | `GET /v1/me/clicks` | api. | 会員 | 案件の利用履歴（直近90日） |
 | `POST /v1/me/news/seen` | api. | 会員 | お知らせ一覧を開いた（未読の数を0にする） |
+| `GET /v1/me/notices` / `GET /v1/me/notices/{id}` | api. | 会員 | 自分宛ての個別のお知らせの一覧・詳細 |
+| `POST /v1/me/notices/seen` | api. | 会員 | 個別のお知らせを既読にする（`up_to_id` まで） |
 | `GET /v1/me/favorites`、`PUT/DELETE /v1/me/favorites/{campaign}` | api. | 会員 | お気に入りの一覧・登録・解除（1人200件まで） |
 | `POST /v1/logout` | api. | 会員 | ログアウト |
 | `POST /v1/me/leave` | api. | 会員 | 退会（`agree` が必要。手続き中の換金申請があるとできない） |
@@ -49,6 +51,7 @@ GF Rewards ─ https://api.<domain>/postback/<秘密の文字列>/gf-rewards（�
 | `/members` | admin. | 管理者 | 会員の検索・詳細・停止／再開・ポイントの手動調整 |
 | `/campaigns` | admin. | 管理者 | 案件の表示設定（非表示・おすすめ・並び順）、お気に入り数 |
 | `/news` | admin. | 管理者 | お知らせの登録・編集・削除（下書きのみ） |
+| `/member-notices` | admin. | 管理者 | 個別のお知らせの送信・一覧・取り消し |
 | `/events` | admin. | 管理者 | イベントの登録・編集、参加者一覧（参加済み／不参加を付けて参加ポイントを付与）・CSV |
 | `/postbacks` / `/conversions/held` | admin. | 管理者 | 成果通知の受信ログ、保留した成果の確認・解除 |
 | `GET /up` | どちらも | — | ヘルスチェック |

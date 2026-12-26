@@ -113,6 +113,7 @@
             ['カテゴリ', 'admin.campaign-categories.index', 'admin.campaign-categories.*'],
             ['イベント', 'admin.events.index', 'admin.events.*'],
             ['お知らせ', 'admin.news.index', 'admin.news.*'],
+            ['個別お知らせ', 'admin.member-notices.index', 'admin.member-notices.*'],
         ],
         '運用' => [
             ['メンテナンス予定', 'admin.maintenance.edit', 'admin.maintenance.*'],

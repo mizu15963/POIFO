@@ -6,6 +6,7 @@ use App\Jobs\IssueDigitalGift;
 use App\Mail\AdminAlert;
 use App\Mail\GiftIssuedMail;
 use App\Models\Admin;
+use App\Models\MemberNotice;
 use App\Models\PointTransaction;
 use App\Models\User;
 use App\Models\WithdrawalRequest;
@@ -168,6 +169,11 @@ class DigitalGiftExchangeTest extends TestCase
             && $r['price'] === 1000
             && $r->header('x-realpay-gift-api-request-id')[0] === $request->gift_request_id);
         Mail::assertQueued(GiftIssuedMail::class, fn (GiftIssuedMail $m) => $m->hasTo($request->user->email) && $m->giftUrl === self::giftJson()['url']);
+
+        // サイトの個別のお知らせ（機能仕様 11.1.1）。受け取り用URLは書かず、交換履歴へ案内する
+        $notice = $request->user->notices()->sole();
+        $this->assertSame(MemberNotice::KIND_GIFT_ISSUED, $notice->kind);
+        $this->assertStringNotContainsString('http', $notice->body);
 
         // 交換履歴に受け取り用URLが出る（本人だけ）
         $this->actingAs($request->user)->asApiHost()->getJson('/v1/me/withdrawals')

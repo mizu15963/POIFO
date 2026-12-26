@@ -146,6 +146,17 @@ class User extends Authenticatable
         return News::visible()->when($since, fn ($q) => $q->where('published_at', '>', $since))->count();
     }
 
+    /** 自分宛ての個別のお知らせの未読の数（機能仕様 11.1.1） */
+    public function unreadNoticeCount(): int
+    {
+        return $this->notices()->whereNull('read_at')->count();
+    }
+
+    public function notices(): HasMany
+    {
+        return $this->hasMany(MemberNotice::class);
+    }
+
     /** 紹介元（登録のときだけ入れ、あとで変えない） */
     public function referrer(): BelongsTo
     {

@@ -15,9 +15,9 @@
         </div>
         <div><button type="submit" class="btn-outline">表示</button></div>
     </form>
-    <p class="muted">会員サイトには「公開」で、公開日時を過ぎて公開終了日時の前のものだけ出ます。「重要」にした公開中のお知らせは、新しい1件がトップとマイページの上に出ます。</p>
+    <p class="muted">会員サイトには「公開」で、公開日時を過ぎて公開終了日時の前のものだけ出ます。「重要」にした公開中のお知らせは、新しい1件がトップとマイページの上に出ます。ここで登録するお知らせは全員に出ます。</p>
 </div>
-<p><a class="btn" href="{{ route('admin.news.create') }}">お知らせを登録する</a></p>
+<p><a class="btn" href="{{ route('admin.news.create') }}">お知らせを登録する</a> <a class="btn btn-outline" href="{{ route('admin.member-notices.create') }}">個別に送る</a></p>
 @include('admin.partials.pager', ['paginator' => $news])
 <div class="table-wrap">
     <table>

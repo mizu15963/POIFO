@@ -7,6 +7,7 @@ use App\Models\Event;
 use App\Models\EventParticipant;
 use App\Models\PointTransaction;
 use App\Models\User;
+use App\Services\Members\MemberNoticeService;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -20,6 +21,8 @@ use Illuminate\Support\Facades\DB;
  */
 class EventParticipationService
 {
+    public function __construct(private MemberNoticeService $notices) {}
+
     public function join(Event $event, User $user): EventParticipant
     {
         return DB::transaction(function () use ($event, $user) {
@@ -121,7 +124,7 @@ class EventParticipationService
 
             $event = $participant->event;
             if ($attended && $event->reward_points > 0 && $participant->user->status !== User::STATUS_WITHDRAWN) {
-                PointTransaction::create([
+                $transaction = PointTransaction::create([
                     'user_id' => $participant->user_id,
                     'type' => PointTransaction::TYPE_EVENT_REWARD,
                     'status' => PointTransaction::STATUS_CONFIRMED,
@@ -131,6 +134,7 @@ class EventParticipationService
                     'admin_id' => $admin->id,
                     'confirmed_at' => now(),
                 ]);
+                $this->notices->eventRewarded($transaction, $event->title);
             }
 
             return true;

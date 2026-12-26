@@ -18,7 +18,7 @@ class MemberService
 {
     public const MAX_ADJUSTMENT = 100000;
 
-    public function __construct(private PointBalance $balance) {}
+    public function __construct(private PointBalance $balance, private MemberNoticeService $notices) {}
 
     public function suspend(User $user, string $reason): void
     {
@@ -46,14 +46,14 @@ class MemberService
         });
     }
 
-    /** 管理者によるポイントの付与（正）・減算（負）。すぐに確定する */
-    public function adjustPoints(User $user, Admin $admin, int $points, string $reason): PointTransaction
+    /** 管理者によるポイントの付与（正）・減算（負）。すぐに確定する。$notify なら会員に個別のお知らせを送る */
+    public function adjustPoints(User $user, Admin $admin, int $points, string $reason, bool $notify = true): PointTransaction
     {
         if ($points === 0 || abs($points) > self::MAX_ADJUSTMENT) {
             throw new MemberException('調整できるのは ±1〜'.number_format(self::MAX_ADJUSTMENT).' ポイントです。');
         }
 
-        return DB::transaction(function () use ($user, $admin, $points, $reason) {
+        return DB::transaction(function () use ($user, $admin, $points, $reason, $notify) {
             // 換金申請と同時に減算しても残高がマイナスにならないよう、会員の行をロックしてから残高を見る
             $user = User::query()->lockForUpdate()->findOrFail($user->id);
 
@@ -64,7 +64,7 @@ class MemberService
                 throw new MemberException('利用可能ポイントがマイナスになるため減算できません。');
             }
 
-            return PointTransaction::create([
+            $transaction = PointTransaction::create([
                 'user_id' => $user->id,
                 'type' => PointTransaction::TYPE_ADJUSTMENT,
                 'status' => PointTransaction::STATUS_CONFIRMED,
@@ -73,6 +73,11 @@ class MemberService
                 'admin_id' => $admin->id,
                 'confirmed_at' => now(),
             ]);
+            if ($notify) {
+                $this->notices->pointsAdjusted($transaction);
+            }
+
+            return $transaction;
         });
     }
 
