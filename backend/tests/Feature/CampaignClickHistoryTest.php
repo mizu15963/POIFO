@@ -8,7 +8,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-// 案件の利用履歴（マイページの通帳のタブ。docs/specs/functional-spec.md 3.3）と、登録情報に使う /v1/me の項目
+// 案件の利用履歴（マイページのポイント履歴のタブ。docs/specs/functional-spec.md 3.3）と、登録情報に使う /v1/me の項目
 class CampaignClickHistoryTest extends TestCase
 {
     use RefreshDatabase;
