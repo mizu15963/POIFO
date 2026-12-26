@@ -9,7 +9,7 @@
 | [terraform/](terraform/) | AWS 環境（Terraform） | [docs/infra/README.md](docs/infra/README.md) |
 | [docs/](docs/) | 仕様書・連携資料の要点・ブランド資産 | [docs/README.md](docs/README.md) |
 
-frontend/ と backend/ はそれぞれ直下の `AGENTS.md`（Claude Code は `CLAUDE.md` から読み込む）に作業ルールがあります。作業するディレクトリのルールに従ってください。
+frontend/ と backend/ はそれぞれ直下の `AGENTS.md`（Claude Code は `CLAUDE.md` から読み込む）に作業ルールがあります。作業するディレクトリのルールに従ってください。決め事をしたら、同じ PR で文書に書き込みます（各 `AGENTS.md`「決め事を書き込む」）。
 
 > このリポジトリは **public** です。APIキー・パスワード・ASP の送信元 IP・AWS アカウントID などの秘密の値はコミットせず、`.env`（コミットしない）や GitHub Secrets に置きます。
 

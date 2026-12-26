@@ -1,5 +1,5 @@
 ---
-// マイページ＝ポイント通帳（docs/specs/screen-spec.md S09）。明細・交換履歴・案件の利用履歴をタブで切り替える
+// マイページ（docs/specs/screen-spec.md S09）。明細・交換履歴・案件の利用履歴をタブで切り替える
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import PointCard from '../../components/PointCard.astro';
 ---
@@ -17,8 +17,8 @@ import PointCard from '../../components/PointCard.astro';
       <p class="balance__note">判定中のポイントは、広告主の承認後に利用可能になります。</p>
       <a class="btn btn--block" href="/mypage/withdraw/">ポイント交換へ</a>
 
-      <h2 class="section__title passbook__title">ポイント通帳</h2>
-      <div class="passbook-tabs" role="tablist" aria-label="ポイント通帳">
+      <h2 class="section__title passbook__title">ポイント履歴</h2>
+      <div class="passbook-tabs" role="tablist" aria-label="ポイント履歴">
         <button type="button" role="tab" id="tab-history" data-tab="history" aria-controls="panel" aria-selected="true">明細</button>
         <button type="button" role="tab" id="tab-exchanges" data-tab="exchanges" aria-controls="panel" aria-selected="false">交換履歴</button>
         <button type="button" role="tab" id="tab-clicks" data-tab="clicks" aria-controls="panel" aria-selected="false">案件の利用履歴</button>

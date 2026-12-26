@@ -43,7 +43,7 @@ Route::prefix('v1')->middleware('throttle:member-api')->group(function () {
     Route::middleware(['auth:sanctum', EnsureMemberIsActive::class, RecordMemberActivity::class])->group(function () {
         Route::get('/me', [MeController::class, 'show']);
         Route::get('/me/points', [MeController::class, 'pointHistory']);
-        // 案件の利用履歴（マイページの通帳のタブ。docs/specs/functional-spec.md 3.3）
+        // 案件の利用履歴（マイページのポイント履歴のタブ。docs/specs/functional-spec.md 3.3）
         Route::get('/me/clicks', [MeController::class, 'clicks']);
         // メールアドレスの登録・確認メールの再送・受け取り設定（docs/specs/functional-spec.md 3.5）。
         // 確認メールの送信回数（1時間3回）は、実際に送るときだけ数える（EmailVerificationService）
