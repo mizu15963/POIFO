@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\AdTrack\KickbackHandler;
 use App\Services\Afb\PostbackHandler as AfbPostbackHandler;
 use App\Services\GfRewards\PostbackHandler;
+use App\Services\Members\MemberNoticeService;
 use App\Services\Referrals\ReferralService;
 use Illuminate\Support\Facades\DB;
 
@@ -31,7 +32,7 @@ class ConversionLedger
         'afb' => AfbPostbackHandler::class,
     ];
 
-    public function __construct(private ReferralService $referrals) {}
+    public function __construct(private ReferralService $referrals, private MemberNoticeService $notices) {}
 
     /**
      * 通知1件を成果と台帳に反映する。
@@ -261,12 +262,15 @@ class ConversionLedger
     }
 
     /**
-     * 会員への成果のお知らせメール（機能仕様 6.4）をキューに入れる。台帳の記録がコミットされてから動かし、
+     * 会員に成果の状態を知らせる。サイトの個別のお知らせ（機能仕様 11.1.1）は台帳と同じトランザクションで残し、
+     * 成果のお知らせメール（6.4）はキューに入れる。台帳の記録がコミットされてから動かし、
      * メールの失敗で ASP への応答や台帳を変えない。送るかどうか（保留・0ポイント・送信済みなど）はジョブが決める。
      * 成果の状態を変える処理を足したら、これを通す。
      */
     public function queueNotice(Conversion $conversion): void
     {
+        $this->notices->conversionChanged($conversion);
+
         if (SendConversionNotice::shouldNotify($conversion)) {
             SendConversionNotice::dispatch($conversion->id)->afterCommit();
         }

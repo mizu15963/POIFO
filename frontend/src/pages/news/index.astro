@@ -1,5 +1,6 @@
 ---
-// お知らせ一覧（docs/specs/screen-spec.md S22）。ログインしなくても見られる
+// お知らせ一覧（docs/specs/screen-spec.md S22）。ログインしなくても見られる。
+// ログイン中は「あなた宛て」（個別のお知らせ）と「全員へのお知らせ」をタブで切り替える
 import BaseLayout from '../../layouts/BaseLayout.astro';
 ---
 
@@ -7,42 +8,157 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
   <section class="section">
     <div class="container">
       <h1 class="section__title">お知らせ</h1>
-      <ul id="news" class="news-list" aria-live="polite"><li class="loading">読み込み中…</li></ul>
-      <p><button id="more" class="btn btn--outline" type="button" hidden>もっと見る</button></p>
+      <div id="news-tabs" class="news-tabs" role="tablist" aria-label="お知らせ" hidden>
+        <button type="button" role="tab" id="tab-me" data-tab="me" aria-controls="panel" aria-selected="false">あなた宛て<span class="news-tabs__count" hidden></span></button>
+        <button type="button" role="tab" id="tab-all" data-tab="all" aria-controls="panel" aria-selected="true">全員へのお知らせ<span class="news-tabs__count" hidden></span></button>
+      </div>
+      <div id="panel">
+        <ul id="news" class="news-list" aria-live="polite"><li class="loading">読み込み中…</li></ul>
+        <p><button id="more" class="btn btn--outline" type="button" hidden>もっと見る</button></p>
+      </div>
     </div>
   </section>
 </BaseLayout>
 
 <script>
-  import { fetchNews, markNewsSeen } from '../../lib/api';
-  import { emptyState, loadError, newsRow } from '../../lib/render';
+  import { fetchNews, fetchNotices, markNewsSeen, markNoticesSeen } from '../../lib/api';
+  import { emptyState, loadError, newsRow, noticeRow } from '../../lib/render';
   import { whenMe } from '../../lib/session';
 
+  type Tab = 'me' | 'all';
   const list = document.getElementById('news')!;
   const more = document.getElementById('more') as HTMLButtonElement;
+  const tabs = document.getElementById('news-tabs')!;
+  const panel = document.getElementById('panel')!;
+  const tabButtons = tabs.querySelectorAll<HTMLButtonElement>('[data-tab]');
+
+  const unread: Record<Tab, number> = { me: 0, all: 0 };
+  let loggedIn = false;
+  let tab: Tab = 'all';
   let page = 1;
+  // タブを素早く切り替えたとき、前のタブの結果で上書きしないための番号
+  let seq = 0;
+
+  function setUnread(t: Tab, count: number) {
+    unread[t] = count;
+    const el = tabs.querySelector<HTMLElement>(`[data-tab="${t}"] .news-tabs__count`)!;
+    el.textContent = count > 99 ? '99+' : String(count);
+    el.setAttribute('aria-label', `未読 ${count}件`);
+    el.hidden = count === 0;
+  }
 
   async function load() {
+    const mine = ++seq;
+    const current = tab;
     try {
-      const res = await fetchNews({ page });
-      if (page === 1) list.innerHTML = res.data.length ? '' : emptyState('お知らせはありません。', 'cheer', 'li');
-      list.insertAdjacentHTML('beforeend', res.data.map(newsRow).join(''));
-      more.hidden = res.meta.current_page >= res.meta.last_page;
+      let html: string;
+      let meta: { current_page: number; last_page: number };
+      let newestId = 0;
+      if (current === 'me') {
+        const res = await fetchNotices(page);
+        html = res.data.map(noticeRow).join('');
+        meta = res.meta;
+        newestId = res.data[0]?.id ?? 0;
+      } else {
+        const res = await fetchNews({ page });
+        html = res.data.map(newsRow).join('');
+        meta = res.meta;
+      }
+      if (mine !== seq) return;
+      if (page === 1) list.innerHTML = html ? '' : emptyState(current === 'me' ? 'あなた宛てのお知らせはありません。' : 'お知らせはありません。', 'cheer', 'li');
+      list.insertAdjacentHTML('beforeend', html);
+      more.hidden = meta.current_page >= meta.last_page;
+      if (page === 1) markSeen(current, newestId);
     } catch {
+      if (mine !== seq) return;
       list.innerHTML = loadError('お知らせを読み込めませんでした。時間をおいて再度お試しください。', 'li');
+      more.hidden = true;
     }
   }
+
+  // ログイン中は、タブを開いたらそのタブの未読を0にする（もう片方のタブの未読は残す）
+  function markSeen(t: Tab, newestId: number) {
+    if (!loggedIn || unread[t] === 0) return;
+    const done = t === 'me' ? (newestId ? markNoticesSeen(newestId) : null) : markNewsSeen().then(() => 0);
+    done?.then((count) => setUnread(t, count)).catch(() => undefined);
+  }
+
+  function show(next: Tab, updateUrl: boolean) {
+    tab = next;
+    page = 1;
+    tabButtons.forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === next)));
+    panel.setAttribute('aria-labelledby', `tab-${next}`);
+    list.innerHTML = '<li class="loading">読み込み中…</li>';
+    more.hidden = true;
+    if (updateUrl) {
+      const url = new URL(location.href);
+      url.searchParams.set('tab', next);
+      history.replaceState(null, '', url);
+    }
+    load();
+  }
+
+  tabButtons.forEach((b) => b.addEventListener('click', () => show(b.dataset.tab as Tab, true)));
   more.addEventListener('click', () => {
     page += 1;
     load();
   });
-  load();
 
-  // ログイン中は、一覧を開いたら未読の数を0にする（ヘッダーのバッジも消す）
   whenMe().then((me) => {
-    if (!me || me.unread_news_count === 0) return;
-    markNewsSeen()
-      .then(() => document.querySelectorAll<HTMLElement>('[data-news-badge]').forEach((b) => (b.hidden = true)))
-      .catch(() => undefined);
+    // 未ログインは全員向けだけ（タブは出さない）
+    if (!me) {
+      load();
+      return;
+    }
+    loggedIn = true;
+    setUnread('me', me.unread_notice_count ?? 0);
+    setUnread('all', me.unread_news_count);
+    tabs.hidden = false;
+    panel.setAttribute('role', 'tabpanel');
+    // 指定がなければ、自分宛てに未読があるときだけ「あなた宛て」から見せる
+    const requested = new URLSearchParams(location.search).get('tab');
+    show(requested === 'me' || requested === 'all' ? requested : unread.me > 0 ? 'me' : 'all', false);
   });
 </script>
+
+<style>
+  .news-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-bottom: 8px;
+  }
+  .news-tabs[hidden] {
+    display: none;
+  }
+  .news-tabs button {
+    padding: 10px 4px;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    background: none;
+    font: inherit;
+    font-size: 0.9rem;
+    color: var(--color-muted);
+    cursor: pointer;
+  }
+  .news-tabs button[aria-selected='true'] {
+    border-bottom-color: var(--color-brand);
+    color: var(--color-text);
+    font-weight: 700;
+  }
+  /* 未読の数。ヘッダーのバッジと同じ色（オレンジに濃い文字） */
+  .news-tabs__count {
+    display: inline-block;
+    min-width: 18px;
+    margin-left: 6px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: var(--color-accent);
+    color: var(--color-text);
+    font-size: 0.7rem;
+    font-weight: 700;
+    line-height: 18px;
+  }
+  .news-tabs__count[hidden] {
+    display: none;
+  }
+</style>

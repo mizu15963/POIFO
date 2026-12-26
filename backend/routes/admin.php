@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\HomeController;
 use App\Http\Controllers\Admin\KpiController;
 use App\Http\Controllers\Admin\MaintenanceController;
 use App\Http\Controllers\Admin\MemberController;
+use App\Http\Controllers\Admin\MemberNoticeController;
 use App\Http\Controllers\Admin\NewsController;
 use App\Http\Controllers\Admin\PostbackController;
 use App\Http\Controllers\Admin\ReferralController;
@@ -76,6 +77,12 @@ Route::name('admin.')->group(function () {
 
         // お知らせ（docs/specs/functional-spec.md 11.1）
         Route::resource('news', NewsController::class)->except(['show'])->parameters(['news' => 'news']);
+
+        // 会員1人ずつに宛てた個別のお知らせ（機能仕様 11.1.1）
+        Route::get('/member-notices', [MemberNoticeController::class, 'index'])->name('member-notices.index');
+        Route::get('/member-notices/create', [MemberNoticeController::class, 'create'])->name('member-notices.create');
+        Route::post('/member-notices', [MemberNoticeController::class, 'store'])->name('member-notices.store');
+        Route::delete('/member-notices/{notice}', [MemberNoticeController::class, 'destroy'])->name('member-notices.destroy');
 
         // メンテナンスの予定（サイト上部の告知と、直前の案件の停止。機能仕様 9.5）
         Route::get('/maintenance', [MaintenanceController::class, 'edit'])->name('maintenance.edit');

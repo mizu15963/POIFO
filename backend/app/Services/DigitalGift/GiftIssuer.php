@@ -6,6 +6,7 @@ use App\Mail\GiftIssuedMail;
 use App\Models\WithdrawalRequest;
 use App\Services\Alerts\AdminAlerter;
 use App\Services\Exchange\ExchangeMethod;
+use App\Services\Members\MemberNoticeService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
@@ -32,7 +33,7 @@ class GiftIssuer
 
     public const SKIPPED = 'skipped';
 
-    public function __construct(private DigitalGiftClient $client, private AdminAlerter $alerter) {}
+    public function __construct(private DigitalGiftClient $client, private AdminAlerter $alerter, private MemberNoticeService $notices) {}
 
     public function issue(int $withdrawalId): string
     {
@@ -145,6 +146,7 @@ class GiftIssuer
                 'gift_error_at' => null,
             ])->save();
             $r->setRawAttributes($locked->getAttributes(), true);
+            $this->notices->giftIssued($locked);
 
             return true;
         });

@@ -78,6 +78,7 @@ API 仕様書（`/docs/api`、Scramble）は管理画面（admin.）の中に置
 - 受信したリクエストは結果にかかわらず `postback_logs` に残す。
 - 10秒でタイムアウトされるので、重い処理（通知送信など）は同期で行わずキューに回す。
 - 会員への成果のお知らせメール（機能仕様 6.4）は `SendConversionNotice` ジョブだけで送る（コミット後にキュー）。二度送らないための `conversions.notified_status` はこのジョブだけが書く。成果の状態を変える処理（保留の解除など）を足したら、`ConversionLedger::queueNotice()` を通す。
+- 会員本人の操作以外でポイント・状態を変える処理を足したら、同じトランザクションの中で `MemberNoticeService` の個別のお知らせも送る（機能仕様 11.1.1）。`member_notices` の行はここだけで作り、必ず本人（`user_id`）で絞って返す。紹介した友達の名前・案件や、運営内のメモ（却下の理由など）を本文に入れない。
 - 管理画面で登録する案件（AD.TRACK・自社。機能仕様 4.9）は `ManualCampaigns`（1件ずつ）・`CampaignCsv`（CSV）だけで作る・変える。会員に見せるポイントは報酬額 × インセンティブ率で `max_points`・`conversion_actions` に入れ、表示設定（非表示・おすすめ・特集の印・並び順・紹介報酬）は変えない。インセンティブ率は案件ごとの `campaigns.incentive_rate`、空なら ASP 共通（`config/poifo.php` の `providers`）。
 
 ## 換金と管理画面の決まりごと

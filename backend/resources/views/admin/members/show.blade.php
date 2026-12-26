@@ -34,6 +34,7 @@
             <input id="points" type="number" name="points" required value="{{ old('points') }}">
             <label for="reason">理由（会員のポイント履歴にも表示されます）</label>
             <input id="reason" type="text" name="reason" maxlength="255" required value="{{ old('reason') }}">
+            <label style="font-weight:400"><input type="hidden" name="notify" value="0"><input type="checkbox" name="notify" value="1" @checked(old('notify', '1') === '1')> 会員に個別お知らせを送る（ポイントと理由）</label>
             <p><button type="submit" onclick="return confirm('ポイントを調整します。すぐに確定します。よろしいですか？')">調整する</button></p>
         </form>
     </div>
@@ -115,6 +116,24 @@
         @endif
     </div>
 </div>
+
+<h2>個別お知らせ（新しい順・10件まで）</h2>
+<p>@if ($member->status !== 'withdrawn')<a class="btn btn-outline" href="{{ route('admin.member-notices.create', ['uid' => $member->uid]) }}">この会員にお知らせを送る</a> @endif<a href="{{ route('admin.member-notices.index', ['uid' => $member->uid]) }}">すべて見る</a></p>
+<div class="table-wrap" style="margin-bottom:16px"><table>
+    <thead><tr><th>日時</th><th>種類</th><th>タイトル</th><th>既読</th></tr></thead>
+    <tbody>
+    @forelse ($notices as $n)
+        <tr>
+            <td>{{ $n->created_at?->format('Y/n/j H:i') }}</td>
+            <td>{{ \App\Models\MemberNotice::KIND_LABELS[$n->kind] ?? $n->kind }}</td>
+            <td>{{ $n->title }}</td>
+            <td>{{ $n->read_at?->format('n/j H:i') ?? '未読' }}</td>
+        </tr>
+    @empty
+        <tr><td colspan="4" class="muted">個別お知らせはありません。</td></tr>
+    @endforelse
+    </tbody>
+</table></div>
 
 <h2>ポイント履歴（新しい順・50件まで）</h2>
 <div class="table-wrap"><table>

@@ -1,5 +1,5 @@
 ---
-// お知らせ詳細（docs/specs/screen-spec.md S23）。/news/detail/?id=123
+// お知らせ詳細（docs/specs/screen-spec.md S23）。全員向けは /news/detail/?id=123、自分宛ては /news/detail/?notice=123（ログインが必要）
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 ---
 
@@ -9,18 +9,45 @@ import BaseLayout from '../../../layouts/BaseLayout.astro';
       <p class="loading">読み込み中…</p>
     </div>
     <div class="container">
-      <a class="more-link" href="/news/">お知らせ一覧に戻る</a>
+      <a id="back" class="more-link" href="/news/">お知らせ一覧に戻る</a>
     </div>
   </section>
 </BaseLayout>
 
 <script>
-  import { ApiError, fetchNewsDetail } from '../../../lib/api';
+  import { ApiError, fetchNewsDetail, fetchNoticeDetail } from '../../../lib/api';
   import { escapeHtml, formatDate, linkify } from '../../../lib/format';
+  import { NOTICE_LINKS } from '../../../lib/notice';
   import { emptyState, loadError } from '../../../lib/render';
 
   const root = document.getElementById('news')!;
-  const id = new URLSearchParams(location.search).get('id');
+  const params = new URLSearchParams(location.search);
+  const id = params.get('id');
+  const noticeId = params.get('notice');
+
+  async function renderNotice(noticeId: string) {
+    (document.getElementById('back') as HTMLAnchorElement).href = '/news/?tab=me';
+    try {
+      const n = await fetchNoticeDetail(noticeId);
+      const link = NOTICE_LINKS[n.kind];
+      document.title = `${n.title}｜お知らせ｜ポイフォ`;
+      root.innerHTML = `
+        <article class="news-article">
+          <p class="news-article__date">${escapeHtml(formatDate(n.created_at))}<span class="badge">あなた宛て</span></p>
+          <h1 class="news-article__title">${escapeHtml(n.title)}</h1>
+          <div class="prose news-article__body">${linkify(n.body)}</div>
+          ${link ? `<p><a class="btn btn--outline" href="${link.href}">${link.label}</a></p>` : ''}
+        </article>`;
+    } catch (e) {
+      const status = e instanceof ApiError ? e.status : 0;
+      root.innerHTML =
+        status === 401
+          ? `${emptyState('このお知らせを見るにはログインしてください。', 'guide')}<p><a class="btn" href="/login/">ログインへ</a></p>`
+          : status === 404
+            ? emptyState('お知らせが見つかりません。', 'sorry')
+            : loadError('お知らせを読み込めませんでした。時間をおいて再度お試しください。');
+    }
+  }
 
   async function render() {
     if (!id) {
@@ -40,7 +67,8 @@ import BaseLayout from '../../../layouts/BaseLayout.astro';
       root.innerHTML = e instanceof ApiError && e.status === 404 ? emptyState('お知らせが見つかりません。', 'sorry') : loadError('お知らせを読み込めませんでした。時間をおいて再度お試しください。');
     }
   }
-  render();
+  if (noticeId) renderNotice(noticeId);
+  else render();
 </script>
 
 <style>

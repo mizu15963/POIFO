@@ -24,11 +24,12 @@
 | 11 | `events` | イベント | 8.1 |
 | 12 | `event_participants` | イベントの参加 | 8.2 |
 | 13 | `favorites` | お気に入り | 4.5 |
-| 14 | `news` | お知らせ | 11.1 |
+| 14 | `news` | お知らせ（全員向け） | 11.1 |
 | 15 | `campaign_tags` | 案件の特集の印 | 4.3 |
 | 16 | `campaign_categories` | カテゴリ（名前・メニューのボタンの表示名・並び・出すか） | 4.7 |
 | 17 | `user_active_days` | 会員がサイトを使った日（KPI の利用者数） | 9.3 |
 | 18 | `campaign_category_mappings` | ASP のカテゴリ名とポイフォのカテゴリの対応表（案件一覧 API から取り込む ASP） | 4.7 |
+| 19 | `member_notices` | 個別のお知らせ（会員1人宛て） | 11.1.1 |
 | — | `campaign_category_settings` | 前のカテゴリの表示設定。2026-12-20 から使っていない（中身は `campaign_categories` に移した）。次のリリースで消す | — |
 | — | `sessions` `cache` `cache_locks` `jobs` `job_batches` `failed_jobs` | Laravel の仕組み用（セッション・キャッシュ・ロック・キュー）。API サーバを増やせるよう、すべて DB に置く | — |
 
@@ -55,6 +56,8 @@ erDiagram
     campaign_categories ||--o{ campaigns : "カテゴリ"
     campaign_categories ||--o{ campaign_category_mappings : "対応先"
     admins ||--o{ news : "登録"
+    users ||--o{ member_notices : "個別のお知らせ"
+    admins ||--o{ member_notices : "手で送信"
     admins ||--o{ point_transactions : "手動調整"
 ```
 
@@ -473,6 +476,23 @@ GF Rewards の案件は案件連携 API から取り込み（2026-12-17 に定�
 | `campaign_category_id` | BIGINT UNSIGNED | ○ | | 対応先のカテゴリ（→ `campaign_categories`）。NULL は未対応。カテゴリを消すと NULL に戻る |
 
 インデックス: `provider` + `external_name`（一意）
+
+### 4.21 `member_notices`（個別のお知らせ）
+
+機能仕様 11.1.1。会員1人に宛てたお知らせ。全員向けの `news` に混ぜると、絞り込みの漏れで他人に見えるおそれがあるので分けている。
+
+| カラム | 型 | NULL | 既定 | 説明 |
+|---|---|---|---|---|
+| `id` | BIGINT UNSIGNED | | | 主キー（一覧の並びにも使う） |
+| `user_id` | BIGINT UNSIGNED | | | 宛先の会員（→ `users`） |
+| `kind` | VARCHAR(32) | | | 種類。`message`（管理画面から送信）／`points_adjusted`／`conversion`／`referral_reward`／`rank_up`／`event_reward`／`points_expired`／`gift_issued`／`withdrawal_rejected` |
+| `title` | VARCHAR(255) | | | タイトル（100文字まで） |
+| `body` | TEXT | | | 本文（プレーンテキスト） |
+| `read_at` | TIMESTAMP | ○ | | 既読にした日時（一覧の「あなた宛て」を開いたとき）。NULL なら未読 |
+| `created_by` | BIGINT UNSIGNED | ○ | | 送った管理者・ポイントを調整した管理者（→ `admins`）。自動なら NULL |
+| `created_at` / `updated_at` | TIMESTAMP | ○ | | |
+
+インデックス: `user_id` + `read_at`
 
 ## 5. 気づいた点
 

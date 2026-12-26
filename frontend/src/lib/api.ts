@@ -16,8 +16,10 @@ export type Me = {
   points_expire_on: string | null;
   /** いまの版の利用規約に同意しているか。false なら初回登録（/welcome/）で同意してもらう */
   terms_agreed: boolean;
-  /** お知らせの未読の数（ヘッダーのバッジ） */
+  /** 全員向けのお知らせの未読の数。ヘッダーのバッジは unread_notice_count との合計 */
   unread_news_count: number;
+  /** 自分宛ての個別のお知らせの未読の数 */
+  unread_notice_count: number;
   line_friend_url: string | null;
 } & EmailState;
 
@@ -64,6 +66,9 @@ export type FavoriteItem = CampaignSummary & {
 
 export type NewsSummary = { id: number; title: string; is_important: boolean; published_at: string | null };
 export type NewsDetail = NewsSummary & { body: string };
+/** 自分宛ての個別のお知らせ（機能仕様 11.1.1）。kind は行き先のリンクを決めるのに使う（src/lib/notice.ts） */
+export type NoticeSummary = { id: number; kind: string; title: string; is_unread: boolean; created_at: string };
+export type NoticeDetail = NoticeSummary & { body: string };
 
 export type ClickItem = {
   id: number;
@@ -359,6 +364,16 @@ export const fetchNewsDetail = async (id: string) => (await request<{ data: News
 /** お知らせ一覧を開いたことを記録する（未読の数を0にする） */
 export async function markNewsSeen(): Promise<void> {
   await request('/v1/me/news/seen', await withCsrf({ method: 'POST' }));
+}
+
+export const fetchNotices = (page = 1) => request<Paged<NoticeSummary>>(`/v1/me/notices?page=${page}`);
+
+export const fetchNoticeDetail = async (id: string) => (await request<{ data: NoticeDetail }>(`/v1/me/notices/${encodeURIComponent(id)}`)).data;
+
+/** 自分宛てのお知らせを、一覧で見えていた一番新しいもの（upToId）まで既読にする。残りの未読の数を返す */
+export async function markNoticesSeen(upToId: number): Promise<number> {
+  const init = await withCsrf({ method: 'POST', body: JSON.stringify({ up_to_id: upToId }), headers: { 'Content-Type': 'application/json' } });
+  return (await request<{ data: { unread_notice_count: number } }>('/v1/me/notices/seen', init)).data.unread_notice_count;
 }
 
 export type ReferralInfo = {

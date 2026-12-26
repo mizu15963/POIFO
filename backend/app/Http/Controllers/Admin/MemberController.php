@@ -50,6 +50,7 @@ class MemberController extends Controller
             'member' => $member,
             'balance' => $balance->for($member),
             'transactions' => $member->pointTransactions()->latest('id')->limit(50)->get(),
+            'notices' => $member->notices()->latest('id')->limit(10)->get(),
             'withdrawals' => $member->withdrawalRequests()->latest('id')->limit(20)->get(),
             'conversions' => $member->conversions()->latest('id')->limit(30)->get(),
             'participations' => $member->eventParticipations()->with('event')->latest('id')->limit(20)->get(),
@@ -74,12 +75,15 @@ class MemberController extends Controller
         $data = $request->validate([
             'points' => ['required', 'integer', 'not_in:0', 'between:-'.MemberService::MAX_ADJUSTMENT.','.MemberService::MAX_ADJUSTMENT],
             'reason' => ['required', 'string', 'max:255'],
+            'notify' => ['boolean'],
         ], [], ['points' => 'ポイント', 'reason' => '理由']);
 
+        // 送らないのは、チェックを外したときだけ
+        $data['notify'] = $request->boolean('notify', true);
         $admin = Auth::guard('admin')->user();
 
         return $this->run(
-            fn () => $this->members->adjustPoints($member, $admin, (int) $data['points'], $data['reason']),
+            fn () => $this->members->adjustPoints($member, $admin, (int) $data['points'], $data['reason'], $data['notify']),
             'points.adjust', $member, $data, number_format($data['points']).' ポイントを調整しました。',
         );
     }
