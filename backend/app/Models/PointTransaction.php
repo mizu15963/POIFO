@@ -23,6 +23,9 @@ class PointTransaction extends Model
 
     public const TYPE_EVENT_REWARD = 'event_reward';
 
+    /** サイト内で達成が分かる自社案件（機能仕様 4.10） */
+    public const TYPE_OWN_CAMPAIGN = 'own_campaign';
+
     /** 紹介した友達の案件の成果から付く紹介報酬（機能仕様 15.3） */
     public const TYPE_REFERRAL = 'referral';
 
@@ -36,6 +39,7 @@ class PointTransaction extends Model
         self::TYPE_WITHDRAWAL_REFUND => '換金の取り消し（返却）',
         self::TYPE_EXPIRY => '失効',
         self::TYPE_EVENT_REWARD => 'イベント参加',
+        self::TYPE_OWN_CAMPAIGN => '案件の達成',
         self::TYPE_REFERRAL => '紹介報酬',
         self::TYPE_REFERRAL_INITIAL => '紹介の初回特典',
     ];

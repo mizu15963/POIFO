@@ -25,6 +25,7 @@ class PointExpiry
     public const EXTENDING_TYPES = [
         PointTransaction::TYPE_CONVERSION,
         PointTransaction::TYPE_EVENT_REWARD,
+        PointTransaction::TYPE_OWN_CAMPAIGN,
         PointTransaction::TYPE_REFERRAL,
         PointTransaction::TYPE_REFERRAL_INITIAL,
         PointTransaction::TYPE_ADJUSTMENT,

@@ -89,6 +89,7 @@ class EmailController extends Controller
      * 確認メールのリンクのトークンでメールアドレスを確認する（S21 の確認ページから呼ぶ）。
      *
      * メールアプリの中のブラウザで開かれることが多いので、ログインしていなくても確認できる。
+     * メール登録の案件が掲載中なら、はじめての確認でポイントを付け、points_awarded に付けたポイントを返す（付かなければ 0）。
      * 失敗したときは token のエラーで「リンクが無効です」「リンクの有効期限が切れています」などを返す。
      */
     public function verify(Request $request): JsonResponse
@@ -96,12 +97,12 @@ class EmailController extends Controller
         $data = $request->validate(['token' => ['required', 'string', 'max:128']]);
 
         try {
-            $this->emails->verify($data['token']);
+            $reward = $this->emails->verify($data['token']);
         } catch (EmailVerificationException $e) {
             throw ValidationException::withMessages([$e->field => $e->getMessage()]);
         }
 
-        return response()->json(['data' => ['verified' => true]]);
+        return response()->json(['data' => ['verified' => true, 'points_awarded' => (int) ($reward?->points ?? 0)]]);
     }
 
     /**

@@ -71,6 +71,15 @@
             <input id="incentive_rate" type="text" name="incentive_rate" inputmode="decimal" value="{{ old('incentive_rate', $data['incentive_rate']) }}" placeholder="例: 70">
         </div>
         <div>
+            <label for="auto_reward">自動付与（自社の定額の案件だけ）</label>
+            <select id="auto_reward" name="auto_reward">
+                <option value="">なし</option>
+                @foreach (\App\Services\Campaigns\OwnCampaignRewards::TRIGGERS as $value => $label)
+                    <option value="{{ $value }}" @selected(old('auto_reward', $data['auto_reward']) === $value)>{{ $label }}</option>
+                @endforeach
+            </select>
+        </div>
+        <div>
             <label for="external_status">掲載状態</label>
             <select id="external_status" name="external_status">
                 @foreach (\App\Services\Campaigns\ManualCampaigns::STATUSES as $value => $label)
@@ -92,6 +101,7 @@
     @else
         <p class="muted">会員に見せるポイントは「報酬額 × インセンティブ率」で計算します（1P 未満は切り捨て）。報酬額は会員には見せません。</p>
     @endif
+    <p class="muted">自動付与を「メールアドレスの確認」にすると、この案件が掲載中の間だけ、メールアドレスをはじめて確認した会員に自動でポイントが付きます（1人1回）。停止・非表示・期間外の間は付きません。計測リンクには登録情報のページ（{{ config('poifo.front_url') }}/mypage/account/）を入れてください。</p>
     <p class="muted">削除はできません。止めるときは掲載状態を「停止」にしてください。非表示・おすすめ・特集の印・並び順は案件一覧で変えます。</p>
     <p><button type="submit">保存</button> <a class="btn btn-outline" href="{{ route('admin.campaigns.index') }}">戻る</a></p>
 </form>

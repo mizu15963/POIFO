@@ -46,6 +46,7 @@ class KpiReport
         PointTransaction::TYPE_REFERRAL,
         PointTransaction::TYPE_REFERRAL_INITIAL,
         PointTransaction::TYPE_EVENT_REWARD,
+        PointTransaction::TYPE_OWN_CAMPAIGN,
     ];
 
     /** 人数（日別を足しても月の値にならないもの）。月の合計行は出さず、月別の表で数える */

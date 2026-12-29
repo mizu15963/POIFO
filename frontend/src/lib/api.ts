@@ -104,6 +104,10 @@ export type ExchangeMethod = {
 };
 
 export type CampaignDetail = Omit<CampaignSummary, 'actions'> & {
+  /** サイト内で達成すると自動でポイントが付く自社案件の種類（機能仕様 4.10）。ふつうの案件は null */
+  auto_reward: 'email_verification' | null;
+  /** ログイン中の会員がもう達成していて、ポイントが付かないか */
+  is_completed: boolean;
   description: string | null;
   conversion_condition: string | null;
   actions: { name: string | null; description: string | null; points: number | null; points_rate: number | null; approve_days: number | null }[];
@@ -323,9 +327,11 @@ export async function saveEmailSettings(settings: { marketing_opt_in?: boolean; 
 }
 
 /** 確認メールのリンクのトークンで確認する（ログインしていなくてよい。422 なら errors.token にメッセージ） */
-export async function verifyEmail(token: string): Promise<void> {
+/** 確認できたら、メール登録の案件で付いたポイントを返す（付かなければ 0。機能仕様 4.10） */
+export async function verifyEmail(token: string): Promise<number> {
   const init = await withCsrf({ method: 'POST', body: JSON.stringify({ token }), headers: { 'Content-Type': 'application/json' } });
-  await request('/v1/email/verify', init);
+  const res = await request<{ data: { points_awarded: number } }>('/v1/email/verify', init);
+  return res.data.points_awarded;
 }
 
 export async function logout(): Promise<void> {

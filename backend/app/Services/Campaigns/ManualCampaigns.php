@@ -127,6 +127,8 @@ class ManualCampaigns
                 }],
             // 案件ごとのインセンティブ率（%）。空なら ASP 共通の率
             'incentive_rate' => ['nullable', 'regex:/^\d{1,3}(\.\d{1,2})?$/'],
+            // サイト内で達成したら自動でポイントを付ける自社案件（機能仕様 4.10）
+            'auto_reward' => ['nullable', Rule::in(array_keys(OwnCampaignRewards::TRIGGERS))],
             'external_status' => ['required', Rule::in(array_keys(self::STATUSES))],
             'starts_at' => ['nullable', 'date'],
             'ends_at' => ['nullable', 'date', 'after:starts_at'],
@@ -138,7 +140,7 @@ class ManualCampaigns
         return [
             'provider' => 'ASP', 'external_id' => '広告ID', 'click_url' => '計測リンク', 'name' => '案件名',
             'description' => '説明', 'conversion_condition' => '成果条件', 'category' => 'カテゴリ', 'platform' => '対象端末',
-            'icon_url' => 'アイコンURL', 'revenue_type' => '報酬の種類', 'reward' => '報酬額', 'incentive_rate' => 'インセンティブ率', 'external_status' => '掲載状態',
+            'icon_url' => 'アイコンURL', 'revenue_type' => '報酬の種類', 'reward' => '報酬額', 'incentive_rate' => 'インセンティブ率', 'auto_reward' => '自動付与', 'external_status' => '掲載状態',
             'starts_at' => '掲載開始', 'ends_at' => '掲載終了',
         ];
     }
@@ -162,6 +164,13 @@ class ManualCampaigns
             }
             if (($input['incentive_rate'] ?? null) !== null && ($input['incentive_rate'] ?? '') !== '' && (self::toHundredths($input['incentive_rate']) ?? 0) > 10000) {
                 $v->errors()->add('incentive_rate', 'インセンティブ率は100%までです。');
+            }
+            if (($input['auto_reward'] ?? '') !== '' && $input['auto_reward'] !== null) {
+                if (($input['provider'] ?? null) !== 'own' || ($input['revenue_type'] ?? null) !== 'fixed_amount') {
+                    $v->errors()->add('auto_reward', '自動付与は、自社の定額の案件だけで使えます。');
+                } elseif (self::pointsFor('own', $input['reward'] ?? '', $input['incentive_rate'] ?? null) < 1) {
+                    $v->errors()->add('reward', '自動付与の案件は、会員に付くポイントが1P以上になるようにしてください。');
+                }
             }
         });
 
@@ -204,13 +213,14 @@ class ManualCampaigns
             'reward_amount' => $fixed ? $reward : null,
             'reward_rate' => $fixed ? null : $reward,
             'incentive_rate' => $campaignRate,
+            'auto_reward' => $data['auto_reward'] ?? null,
             'max_points' => $points,
             'external_status' => $data['external_status'],
             'starts_at' => self::date($data['starts_at'] ?? null),
             'ends_at' => self::date($data['ends_at'] ?? null),
             'conversion_actions' => [[
                 'conversion_action_id' => self::ACTION_ID,
-                'name' => '成果条件の達成',
+                'name' => OwnCampaignRewards::TRIGGERS[$data['auto_reward'] ?? ''] ?? '成果条件の達成',
                 'description' => null,
                 'incentive' => ['unit_name' => 'ポイント', 'amount' => $points, 'rate' => $memberRate],
                 'approve_conversion_limit_days' => null,
@@ -259,6 +269,7 @@ class ManualCampaigns
             'revenue_type' => $c->revenue_type ?? 'fixed_amount',
             'reward' => $reward !== null ? self::trimDecimal((string) $reward) : '',
             'incentive_rate' => $c->incentive_rate !== null ? self::trimDecimal((string) $c->incentive_rate) : null,
+            'auto_reward' => $c->auto_reward,
             'external_status' => $c->external_status === 'started' ? 'started' : 'paused',
             'starts_at' => $c->starts_at?->format('Y-m-d H:i'),
             'ends_at' => $c->ends_at?->format('Y-m-d H:i'),

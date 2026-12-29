@@ -24,6 +24,8 @@ class MemberNotice extends Model
 
     public const KIND_EVENT_REWARD = 'event_reward';
 
+    public const KIND_CAMPAIGN_REWARD = 'campaign_reward';
+
     public const KIND_POINTS_EXPIRED = 'points_expired';
 
     public const KIND_GIFT_ISSUED = 'gift_issued';
@@ -38,6 +40,7 @@ class MemberNotice extends Model
         self::KIND_REFERRAL_REWARD => '紹介報酬',
         self::KIND_RANK_UP => '紹介ランク',
         self::KIND_EVENT_REWARD => 'イベント参加',
+        self::KIND_CAMPAIGN_REWARD => '自社案件の達成',
         self::KIND_POINTS_EXPIRED => 'ポイント失効',
         self::KIND_GIFT_ISSUED => 'ギフト発行',
         self::KIND_WITHDRAWAL_REJECTED => 'ポイント返却',

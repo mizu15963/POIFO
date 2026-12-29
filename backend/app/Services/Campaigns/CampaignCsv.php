@@ -32,10 +32,11 @@ class CampaignCsv
         '掲載状態' => 'external_status',
         '掲載開始' => 'starts_at',
         '掲載終了' => 'ends_at',
+        '自動付与' => 'auto_reward',
     ];
 
-    /** なくてもよい列（インセンティブ率は 2026-12-20 に足したので、前の形の CSV も読めるように） */
-    public const OPTIONAL_COLUMNS = ['ポイフォ案件ID', 'インセンティブ率'];
+    /** なくてもよい列（インセンティブ率は 2026-12-20、自動付与は 2026-12-29 に足したので、前の形の CSV も読めるように） */
+    public const OPTIONAL_COLUMNS = ['ポイフォ案件ID', 'インセンティブ率', '自動付与'];
 
     /** 前の見出し → 今の見出し（「会員への率」は 2026-12-20 に「インセンティブ率」へ改名。書き出し済みの CSV も読めるように） */
     public const HEADER_ALIASES = ['会員への率' => 'インセンティブ率'];
@@ -156,6 +157,7 @@ class CampaignCsv
                         ManualCampaigns::STATUSES[$d['external_status']],
                         $d['starts_at'],
                         $d['ends_at'],
+                        OwnCampaignRewards::TRIGGERS[$d['auto_reward'] ?? ''] ?? null,
                     ], escape: '');
                 });
             fclose($out);
@@ -169,8 +171,11 @@ class CampaignCsv
         $input['provider'] = self::providerCode($input['provider']);
         $input['revenue_type'] = array_search($input['revenue_type'], ManualCampaigns::REVENUE_TYPES, true) ?: $input['revenue_type'];
         $input['external_status'] = array_search($input['external_status'], ManualCampaigns::STATUSES, true) ?: $input['external_status'];
+        if (array_key_exists('auto_reward', $input)) {
+            $input['auto_reward'] = array_search($input['auto_reward'], OwnCampaignRewards::TRIGGERS, true) ?: $input['auto_reward'];
+        }
         $input['platform'] = $input['platform'] !== '' ? strtolower($input['platform']) : null;
-        foreach (['description', 'conversion_condition', 'icon_url', 'starts_at', 'ends_at', 'external_id', 'incentive_rate'] as $optional) {
+        foreach (['description', 'conversion_condition', 'icon_url', 'starts_at', 'ends_at', 'external_id', 'incentive_rate', 'auto_reward'] as $optional) {
             if (array_key_exists($optional, $input) && $input[$optional] === '') {
                 $input[$optional] = null;
             }
@@ -196,6 +201,11 @@ class CampaignCsv
         // インセンティブ率の列がない（前の形の）CSV では、今の案件の率を変えない
         if (! array_key_exists('incentive_rate', $input)) {
             $input['incentive_rate'] = $campaign ? ManualCampaigns::dataOf($campaign)['incentive_rate'] : null;
+        }
+
+        // 自動付与の列がない CSV でも同じ（知らないうちに付与が止まらないように）
+        if (! array_key_exists('auto_reward', $input)) {
+            $input['auto_reward'] = $campaign?->auto_reward;
         }
 
         [$data, $validationErrors] = ManualCampaigns::validate($input, $campaign);

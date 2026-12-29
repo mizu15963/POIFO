@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Campaigns\OwnCampaignRewards;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -50,6 +51,14 @@ class Campaign extends Model
             ->where('is_hidden', false)
             ->where(fn (Builder $q) => $q->whereNull('starts_at')->orWhere('starts_at', '<=', now()))
             ->where(fn (Builder $q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()));
+    }
+
+    /** もう達成していてポイントが付かない案件を除く（メールアドレスを確認済みの会員には、メール登録の案件を出さない。機能仕様 4.10） */
+    public function scopeNotCompletedBy(Builder $query, ?User $user): Builder
+    {
+        return $user?->hasVerifiedEmail()
+            ? $query->where(fn (Builder $q) => $q->whereNull('auto_reward')->orWhere('auto_reward', '!=', OwnCampaignRewards::EMAIL_VERIFICATION))
+            : $query;
     }
 
     /** ポイフォのカテゴリ（機能仕様 4.7）。category 列は ASP が付けたカテゴリ名なので名前を分けている */
