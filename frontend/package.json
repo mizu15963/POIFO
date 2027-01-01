@@ -9,8 +9,8 @@
     "check": "astro check"
   },
   "dependencies": {
-    "@fontsource/m-plus-rounded-1c": "^5.3.1",
-    "astro": "^7.5.1"
+    "@fontsource/m-plus-rounded-1c": "^6.0.1",
+    "astro": "^7.5.4"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
