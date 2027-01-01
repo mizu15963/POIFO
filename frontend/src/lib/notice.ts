@@ -3,6 +3,7 @@ export const NOTICE_LINKS: Record<string, { href: string; label: string }> = {
   points_adjusted: { href: '/mypage/', label: 'マイページを見る' },
   conversion: { href: '/mypage/', label: 'マイページを見る' },
   event_reward: { href: '/mypage/', label: 'マイページを見る' },
+  campaign_reward: { href: '/mypage/', label: 'マイページを見る' },
   points_expired: { href: '/mypage/', label: 'マイページを見る' },
   referral_reward: { href: '/mypage/referral/', label: '友達紹介を見る' },
   rank_up: { href: '/mypage/referral/', label: '友達紹介を見る' },

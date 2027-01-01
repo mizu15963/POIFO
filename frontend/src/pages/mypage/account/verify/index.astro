@@ -12,6 +12,8 @@ import Mascot from '../../../../components/Mascot.astro';
       <div id="verified" class="done" hidden>
         <Mascot pose="cheer" width={120} class="state-mascot" />
         <p class="done__title">メールアドレスを確認しました</p>
+        <!-- メール登録の案件が掲載中で、ポイントが付いたときだけ出す（機能仕様 4.10） -->
+        <p class="verify__points" id="awarded" hidden></p>
         <p class="lead">ポイント交換の申請ができるようになりました。</p>
         <a class="btn btn--block" href="/mypage/">マイページへ</a>
       </div>
@@ -29,6 +31,7 @@ import Mascot from '../../../../components/Mascot.astro';
 
 <script>
   import { ApiError, verifyEmail } from '../../../../lib/api';
+  import { formatPoints } from '../../../../lib/format';
 
   const token = new URLSearchParams(location.search).get('token') ?? '';
   const show = (id: 'verified' | 'failed', title?: string) => {
@@ -43,7 +46,14 @@ import Mascot from '../../../../components/Mascot.astro';
     // トークンをアドレスバーや履歴に残さない
     history.replaceState(null, '', location.pathname);
     verifyEmail(token)
-      .then(() => show('verified'))
+      .then((points) => {
+        if (points > 0) {
+          const awarded = document.getElementById('awarded')!;
+          awarded.textContent = `${formatPoints(points)}を獲得しました！`;
+          awarded.hidden = false;
+        }
+        show('verified');
+      })
       .catch((err) => {
         const message = err instanceof ApiError && err.status === 422 ? err.errors.token?.[0] : undefined;
         show('failed', message ? message.replace(/。$/, '') : '確認できませんでした');
@@ -54,6 +64,12 @@ import Mascot from '../../../../components/Mascot.astro';
 <style>
   .verify {
     text-align: center;
+  }
+  .verify__points {
+    margin: 0 0 8px;
+    font-weight: 700;
+    font-size: 1.3rem;
+    color: var(--color-accent-strong);
   }
   .done__title {
     margin: 0 0 8px;

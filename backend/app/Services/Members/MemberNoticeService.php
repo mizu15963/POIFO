@@ -111,6 +111,18 @@ class MemberNoticeService
         );
     }
 
+    /** サイト内で達成が分かる自社案件（機能仕様 4.10）。達成と同時に確定で付く */
+    public function ownCampaignRewarded(PointTransaction $t): void
+    {
+        $points = number_format($t->points).'P';
+        $this->create(
+            $t->user_id,
+            MemberNotice::KIND_CAMPAIGN_REWARD,
+            "{$points}を獲得しました",
+            "「{$t->description}」の達成で{$points}を付与しました。\nポイント交換に使えます。",
+        );
+    }
+
     public function pointsExpired(PointTransaction $t): void
     {
         $points = number_format(abs($t->points)).'P';

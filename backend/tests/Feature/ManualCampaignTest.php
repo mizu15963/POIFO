@@ -213,7 +213,7 @@ class ManualCampaignTest extends TestCase
 
         $csv = $this->admin()->get('/campaigns/export')->assertOk()->streamedContent();
 
-        $this->assertStringStartsWith("\xEF\xBB\xBF".str_replace('報酬額,', '報酬額,インセンティブ率,', trim(self::HEADER)), $csv);
+        $this->assertStringStartsWith("\xEF\xBB\xBF".str_replace('報酬額,', '報酬額,インセンティブ率,', trim(self::HEADER)).',自動付与', $csv);
         $this->assertStringContainsString("{$c->id},adtrack,art1,", $csv);
         $this->assertStringContainsString(',定額,1500.5,,掲載中,', $csv);
         $this->assertStringNotContainsString('gfr1', $csv);

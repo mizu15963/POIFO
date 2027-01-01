@@ -163,6 +163,7 @@ GF Rewards の案件は案件連携 API から取り込み（2026-12-17 に定�
 | `reward_amount` | DECIMAL(12,2) | ○ | | AD.TRACK・自社の定額の報酬額（円、税抜。自社は付けるポイント）。会員には見せない |
 | `reward_rate` | DECIMAL(5,2) | ○ | | AD.TRACK・自社の定率の報酬率（%）。会員には見せない |
 | `incentive_rate` | DECIMAL(5,2) | ○ | | 案件ごとのインセンティブ率（%）。NULL なら ASP 共通の率（機能仕様 5.4。2026-12-20） |
+| `auto_reward` | VARCHAR(32) | ○ | | 自社案件で、サイト内で達成したら自動でポイントを付ける種類: `email_verification`（メールアドレスの確認）。NULL ならなし（機能仕様 4.10。2026-12-29） |
 | `external_status` | VARCHAR(32) | ○ | | ASP 側の状態: `not_started`／`started`／`paused`／`removed`。AD.TRACK・自社は管理画面の掲載状態（`started` 掲載中／`paused` 停止） |
 | `starts_at` | TIMESTAMP | ○ | | 掲載開始 |
 | `ends_at` | TIMESTAMP | ○ | | 掲載終了 |
@@ -252,17 +253,18 @@ GF Rewards の案件は案件連携 API から取り込み（2026-12-17 に定�
 |---|---|---|---|---|
 | `id` | BIGINT UNSIGNED | | | 主キー |
 | `user_id` | BIGINT UNSIGNED | | | 会員（→ `users`） |
-| `type` | VARCHAR(32) | | | 種類: `conversion`（案件の成果）／`adjustment`（運営による調整）／`withdrawal`（換金）／`withdrawal_refund`（換金の取り消し・返却）／`event_reward`（イベント参加）／`referral`（紹介報酬）／`referral_initial`（紹介の初回特典）／`expiry`（失効） |
+| `type` | VARCHAR(32) | | | 種類: `conversion`（案件の成果）／`adjustment`（運営による調整）／`withdrawal`（換金）／`withdrawal_refund`（換金の取り消し・返却）／`event_reward`（イベント参加）／`own_campaign`（自社案件の達成）／`referral`（紹介報酬）／`referral_initial`（紹介の初回特典）／`expiry`（失効） |
 | `status` | VARCHAR(16) | | | `pending`（判定中）／`confirmed`（確定）／`rejected`（否認） |
 | `points` | INT | | | ポイント。付与は正、換金・失効は負 |
 | `description` | VARCHAR(255) | ○ | | 履歴に出す説明（案件名、調整の理由、「ポイント交換（銀行振込）」など） |
 | `conversion_id` | BIGINT UNSIGNED | ○ | | 成果（→ `conversions`）。一意（成果1件につき1行） |
 | `withdrawal_request_id` | BIGINT UNSIGNED | ○ | | 換金申請（`withdrawal_requests` の id。外部キーは張っていない） |
 | `event_participant_id` | BIGINT UNSIGNED | ○ | | イベントの参加（→ `event_participants`）。一意（参加ポイントは1回だけ） |
+| `reward_key` | VARCHAR(64) | ○ | | 自社案件の達成を1人1回にするキー（`email_verification:<会員の id>`）。一意（機能仕様 4.10） |
 | `admin_id` | BIGINT UNSIGNED | ○ | | 手動調整した管理者（→ `admins`） |
 | `confirmed_at` | TIMESTAMP | ○ | | 確定した日時 |
 
-インデックス: `user_id` + `status`、`conversion_id`（一意）、`event_participant_id`（一意）、`withdrawal_request_id`
+インデックス: `user_id` + `status`、`conversion_id`（一意）、`event_participant_id`（一意）、`reward_key`（一意）、`withdrawal_request_id`
 
 ### 4.9 `bank_accounts`（振込先口座、2026-12-22 削除）
 
@@ -485,7 +487,7 @@ GF Rewards の案件は案件連携 API から取り込み（2026-12-17 に定�
 |---|---|---|---|---|
 | `id` | BIGINT UNSIGNED | | | 主キー（一覧の並びにも使う） |
 | `user_id` | BIGINT UNSIGNED | | | 宛先の会員（→ `users`） |
-| `kind` | VARCHAR(32) | | | 種類。`message`（管理画面から送信）／`points_adjusted`／`conversion`／`referral_reward`／`rank_up`／`event_reward`／`points_expired`／`gift_issued`／`withdrawal_rejected` |
+| `kind` | VARCHAR(32) | | | 種類。`message`（管理画面から送信）／`points_adjusted`／`conversion`／`referral_reward`／`rank_up`／`event_reward`／`campaign_reward`／`points_expired`／`gift_issued`／`withdrawal_rejected` |
 | `title` | VARCHAR(255) | | | タイトル（100文字まで） |
 | `body` | TEXT | | | 本文（プレーンテキスト） |
 | `read_at` | TIMESTAMP | ○ | | 既読にした日時（一覧の「あなた宛て」を開いたとき）。NULL なら未読 |

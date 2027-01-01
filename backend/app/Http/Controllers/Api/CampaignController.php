@@ -12,6 +12,7 @@ use App\Models\MaintenanceSchedule;
 use App\Models\User;
 use App\Services\Afb\PostbackHandler as AfbPostbackHandler;
 use App\Services\Campaigns\ManualCampaigns;
+use App\Services\Campaigns\OwnCampaignRewards;
 use App\Support\ClientIp;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -39,7 +40,8 @@ class CampaignController extends Controller
             'sort' => ['nullable', 'string', Rule::in(['points'])],
         ]);
 
-        $query = Campaign::listed()->with('campaignCategory');
+        $member = self::member($request);
+        $query = Campaign::listed()->notCompletedBy($member)->with('campaignCategory');
         if ($request->query('sort') === 'points') {
             // MySQL・SQLite とも NULL は昇順で先に来るので、NULL かどうかで先に並べて定率を最後にする
             $query->orderByRaw('max_points IS NULL')->orderByDesc('max_points');
@@ -60,7 +62,7 @@ class CampaignController extends Controller
         }
 
         $page = $query->paginate(min((int) $request->query('per_page', 20), 50));
-        $favoriteIds = self::favoriteIdsOf(self::member($request), collect($page->items())->pluck('id')->all());
+        $favoriteIds = self::favoriteIdsOf($member, collect($page->items())->pluck('id')->all());
 
         return response()->json([
             'data' => collect($page->items())->map(fn (Campaign $c) => self::summary($c) + ['is_favorite' => isset($favoriteIds[$c->id])]),
@@ -72,9 +74,9 @@ class CampaignController extends Controller
      * 掲載中の案件があるカテゴリの一覧。name はカテゴリの名前（案件一覧の category= に渡す値）、label はメニューのボタンに出す表示名、in_menu はメニューに出すか（機能仕様 4.7）。
      * 並びは管理画面の並び順（決めたものが先、小さい順）→ 件数の多い順 → 名前順。カテゴリのない（未分類の）案件は数えない。
      */
-    public function categories(): JsonResponse
+    public function categories(Request $request): JsonResponse
     {
-        $counts = Campaign::listed()->whereNotNull('category_id')
+        $counts = Campaign::listed()->notCompletedBy(self::member($request))->whereNotNull('category_id')
             ->selectRaw('category_id, COUNT(*) as count')->groupBy('category_id')
             ->pluck('count', 'category_id');
         $categories = CampaignCategory::whereIn('id', $counts->keys())->get();
@@ -94,16 +96,23 @@ class CampaignController extends Controller
     /**
      * 案件の詳細。ログイン中なら is_favorite（お気に入り登録済みか）を返す。
      *
+     * auto_reward はサイト内で達成すると自動でポイントが付く自社案件の種類（email_verification = メールアドレスの確認。ふつうの案件は null）。
+     * is_completed が true なら、ログイン中の会員はもう達成していてポイントは付かない。
+     *
      * points・points_is_max は一覧と同じ（points_is_max が true のときだけ画面で「最大」を付ける）。
      */
     public function show(Request $request, Campaign $campaign): JsonResponse
     {
         abort_unless(Campaign::listed()->whereKey($campaign->id)->exists(), 404);
-        $favoriteIds = self::favoriteIdsOf(self::member($request), [$campaign->id]);
+        $member = self::member($request);
+        $favoriteIds = self::favoriteIdsOf($member, [$campaign->id]);
 
         // actions は一覧より詳しく（説明付き）返すので、summary の actions を上書きする
         return response()->json(['data' => array_merge(self::summary($campaign), [
             'is_favorite' => isset($favoriteIds[$campaign->id]),
+            /** @var string|null */
+            'auto_reward' => $campaign->auto_reward,
+            'is_completed' => OwnCampaignRewards::isCompleted($campaign, $member),
             'description' => $campaign->description,
             'conversion_condition' => $campaign->conversion_condition,
             'actions' => collect($campaign->conversion_actions ?? [])->map(fn (array $a) => [

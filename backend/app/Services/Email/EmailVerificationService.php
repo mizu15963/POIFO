@@ -4,7 +4,9 @@ namespace App\Services\Email;
 
 use App\Mail\EmailVerificationMail;
 use App\Models\EmailVerification;
+use App\Models\PointTransaction;
 use App\Models\User;
+use App\Services\Campaigns\OwnCampaignRewards;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -27,6 +29,8 @@ class EmailVerificationService
     public const SENDS_PER_HOUR = 3;
 
     private const UNAVAILABLE = 'このメールアドレスは登録できません。';
+
+    public function __construct(private OwnCampaignRewards $rewards) {}
 
     public static function normalize(string $email): string
     {
@@ -78,8 +82,10 @@ class EmailVerificationService
     /**
      * 確認メールのリンクのトークンで確認する。リンクは別のブラウザ（メールアプリ）で開かれることが多いので、
      * ログインは求めない（トークンは推測できない長さにしている）。
+     *
+     * はじめての確認で、メール登録の自社案件が掲載中ならポイントも付ける（機能仕様 4.10）。付けた台帳の行を返す（なければ null）
      */
-    public function verify(string $token): User
+    public function verify(string $token): ?PointTransaction
     {
         $verification = EmailVerification::where('token_hash', hash('sha256', $token))->first();
 
@@ -103,10 +109,12 @@ class EmailVerificationService
                     throw new EmailVerificationException(self::UNAVAILABLE, 'token');
                 }
 
+                // アドレスの変更ではポイントを付けない（変えるたびに付くのを防ぐ）
+                $isFirst = ! $user->hasVerifiedEmail();
                 $user->forceFill(['email' => $verification->email, 'email_verified_at' => now()])->save();
                 EmailVerification::where('user_id', $user->id)->delete();
 
-                return $user;
+                return $isFirst ? $this->rewards->emailVerified($user) : null;
             });
         } catch (UniqueConstraintViolationException) {
             // 別の会員が同じアドレスを同時に確認した
