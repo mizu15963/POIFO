@@ -119,7 +119,7 @@ class CampaignController extends Controller
             'is_favorite' => isset($favoriteIds[$campaign->id]),
             /** @var string|null */
             'auto_reward' => $campaign->auto_reward,
-            'is_invite_only' => $campaign->is_invite_only,
+            'is_invite_only' => (bool) $campaign->is_invite_only,
             'is_completed' => OwnCampaignRewards::isCompleted($campaign, $member),
             'description' => $campaign->description,
             'conversion_condition' => $campaign->conversion_condition,
