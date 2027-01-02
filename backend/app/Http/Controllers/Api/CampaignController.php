@@ -6,14 +6,17 @@ use App\Http\Controllers\Controller;
 use App\Models\Campaign;
 use App\Models\CampaignCategory;
 use App\Models\CampaignClick;
+use App\Models\CampaignInvite;
 use App\Models\Conversion;
 use App\Models\Favorite;
 use App\Models\MaintenanceSchedule;
 use App\Models\User;
 use App\Services\Afb\PostbackHandler as AfbPostbackHandler;
+use App\Services\Campaigns\CampaignInvites;
 use App\Services\Campaigns\ManualCampaigns;
 use App\Services\Campaigns\OwnCampaignRewards;
 use App\Support\ClientIp;
+use Dedoc\Scramble\Attributes\QueryParameter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -99,11 +102,15 @@ class CampaignController extends Controller
      * auto_reward はサイト内で達成すると自動でポイントが付く自社案件の種類（email_verification = メールアドレスの確認。ふつうの案件は null）。
      * is_completed が true なら、ログイン中の会員はもう達成していてポイントは付かない。
      *
+     * is_invite_only が true の案件は一覧に出ず、招待URLの invite=（トークン）がないと 404（機能仕様 4.11）。
+     *
      * points・points_is_max は一覧と同じ（points_is_max が true のときだけ画面で「最大」を付ける）。
      */
+    #[QueryParameter('invite', description: '招待URLのトークン（招待URL限定の案件だけ）', type: 'string')]
     public function show(Request $request, Campaign $campaign): JsonResponse
     {
-        abort_unless(Campaign::listed()->whereKey($campaign->id)->exists(), 404);
+        $invite = CampaignInvites::tokenFrom($request);
+        abort_unless(Campaign::viewable($invite)->whereKey($campaign->id)->exists(), 404);
         $member = self::member($request);
         $favoriteIds = self::favoriteIdsOf($member, [$campaign->id]);
 
@@ -112,6 +119,7 @@ class CampaignController extends Controller
             'is_favorite' => isset($favoriteIds[$campaign->id]),
             /** @var string|null */
             'auto_reward' => $campaign->auto_reward,
+            'is_invite_only' => (bool) $campaign->is_invite_only,
             'is_completed' => OwnCampaignRewards::isCompleted($campaign, $member),
             'description' => $campaign->description,
             'conversion_condition' => $campaign->conversion_condition,
@@ -128,23 +136,25 @@ class CampaignController extends Controller
 
     /**
      * 案件へ遷移する。ASP の計測リンクに自社の会員ID（uid）を付けてリダイレクトする。
-     * ログインしていないとポイントが付かないので、認証必須。
+     * ログインしていないとポイントが付かないので、認証必須。招待URL限定の案件は、詳細と同じく invite= が要る。
      */
+    #[QueryParameter('invite', description: '招待URLのトークン（招待URL限定の案件だけ）', type: 'string')]
     public function click(Request $request, Campaign $campaign): RedirectResponse
     {
-        abort_unless(Campaign::listed()->whereKey($campaign->id)->exists(), 404);
+        $invite = CampaignInvites::tokenFrom($request);
+        abort_unless(Campaign::viewable($invite)->whereKey($campaign->id)->exists(), 404);
 
         $user = $request->user();
         abort_unless($user->isActive(), 403);
 
         // メールアドレスを入れて規約に同意するまで案件に進めない（機能仕様 3.5）。登録後は案件詳細に戻す
         if ($user->needsWelcome()) {
-            return redirect()->away(config('poifo.front_url').'/welcome/?'.http_build_query(['back' => '/campaigns/detail/?id='.$campaign->id]));
+            return redirect()->away(config('poifo.front_url').'/welcome/?'.http_build_query(['back' => CampaignInvite::detailPath($campaign->id, $invite)]));
         }
 
         // メンテナンスの直前は案件に進ませない（途中で止まって成果が付かないのを防ぐ。機能仕様 9.5）。案件詳細に戻すと一時停止の表示が出る
         if (MaintenanceSchedule::campaignsStoppedNow()) {
-            return redirect()->away(config('poifo.front_url').'/campaigns/detail/?id='.$campaign->id);
+            return redirect()->away(config('poifo.front_url').CampaignInvite::detailPath($campaign->id, $invite));
         }
 
         CampaignClick::create([

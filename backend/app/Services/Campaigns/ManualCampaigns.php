@@ -15,7 +15,7 @@ use Illuminate\Validation\Rule;
  * - 会員に見せるポイントは「報酬額 × インセンティブ率」で計算して max_points と conversion_actions に入れる（機能仕様 5.4）。
  *   一覧・詳細の API は GF Rewards の案件と同じ列を見るだけで済む
  * - 成果地点は1つ（AD.TRACK の通知に成果地点の区別がないため）
- * - 運営の表示設定（is_hidden・is_featured・sort_order・特集の印・紹介報酬）はここでは変えない
+ * - 運営の表示設定（is_hidden・is_invite_only・is_featured・sort_order・特集の印・紹介報酬）はここでは変えない
  * - 金額は文字列のまま整数（銭・0.01%単位）にして計算する（浮動小数で計算しない）
  */
 class ManualCampaigns

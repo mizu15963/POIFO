@@ -49,6 +49,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 
 <script>
   import { ApiError, agreeTerms, logout, registerEmail } from '../../lib/api';
+  import { loadCampaignInvite } from '../../lib/campaign-invite';
   import { safeBackPath } from '../../lib/email';
   import { whenMe } from '../../lib/session';
 
@@ -75,7 +76,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
     emailNeeded = !me.email_registered;
     termsNeeded = !me.terms_agreed;
     // どちらも済んでいる人は用がないので戻す
-    if (!emailNeeded && !termsNeeded) return location.replace(back ?? '/');
+    if (!emailNeeded && !termsNeeded) return location.replace(back ?? loadCampaignInvite() ?? '/');
     if (!emailNeeded) {
       // 規約の同意だけを取り直す
       form.querySelectorAll<HTMLElement>('[data-email-part]').forEach((el) => (el.hidden = true));
@@ -116,7 +117,8 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
         await agreeTerms();
         termsNeeded = false;
       }
-      if (!emailNeeded) return location.replace(back ?? '/');
+      // 同意だけの人は S07 を通らないので、招待URLから来ていればここで戻す（機能仕様 4.11）
+      if (!emailNeeded) return location.replace(back ?? loadCampaignInvite() ?? '/');
       await registerEmail(email);
       location.href = done;
     } catch (err) {

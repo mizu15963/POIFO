@@ -18,7 +18,7 @@ use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * 案件の表示設定（非表示・おすすめ・特集の印・並び順）と紹介報酬の設定（対象外・率の上限）（機能仕様 4.3）。
+ * 案件の表示設定（非表示・招待URL限定・おすすめ・特集の印・並び順）と紹介報酬の設定（対象外・率の上限）（機能仕様 4.3）。
  * GF Rewards の案件の中身は取り込むので変えない。AD.TRACK・自社の案件は中身も登録・編集・CSV で変えられる（機能仕様 4.9）。
  */
 class CampaignController extends Controller
@@ -28,6 +28,7 @@ class CampaignController extends Controller
         'stopped' => 'ASP 側で停止・未開始',
         'removed' => '掲載終了',
         'hidden' => '非表示',
+        'invite_only' => '招待URL限定',
     ];
 
     /** CSV の取り込みで、確認の画面から反映までの内容を置くセッションのキー（セッションは DB なので全台で共有） */
@@ -48,18 +49,20 @@ class CampaignController extends Controller
             'stopped' => $query->whereIn('external_status', ['not_started', 'paused']),
             'removed' => $query->where('external_status', 'removed'),
             'hidden' => $query->where('is_hidden', true),
+            'invite_only' => $query->where('is_invite_only', true),
             default => null,
         };
         if ($keyword !== '') {
             $query->where(fn ($q) => $q->where('name', 'like', '%'.addcslashes($keyword, '%_\\').'%')->orWhere('external_id', $keyword));
         }
 
-        $listedIds = Campaign::listed()->pluck('id')->flip();
+        // 値は招待URL限定か（true なら一覧には出ず、招待URLからだけ見られる）
+        $available = Campaign::available()->pluck('is_invite_only', 'id');
 
         return view('admin.campaigns.index', [
             // お気に入り数はおすすめ設定の参考にする（機能仕様 4.5）
             'campaigns' => $query->with(['tags', 'campaignCategory'])->withCount('favorites')->orderByDesc('is_featured')->orderBy('sort_order')->orderByDesc('id')->paginate(50)->withQueryString(),
-            'listedIds' => $listedIds,
+            'available' => $available,
             'filter' => $filter,
             'keyword' => $keyword,
             'filters' => self::FILTERS,
@@ -74,6 +77,7 @@ class CampaignController extends Controller
     {
         $data = $request->validate([
             'is_hidden' => ['boolean'],
+            'is_invite_only' => ['boolean'],
             'is_featured' => ['boolean'],
             'sort_order' => ['required', 'integer', 'between:-9999,9999'],
             'tags' => ['array'],
@@ -85,11 +89,12 @@ class CampaignController extends Controller
         $data['referral_excluded'] = $request->boolean('referral_excluded');
         $data['referral_rate_cap'] = $request->filled('referral_rate_cap') ? $data['referral_rate_cap'] : null;
         $data['is_hidden'] = $request->boolean('is_hidden');
+        $data['is_invite_only'] = $request->boolean('is_invite_only');
         $data['is_featured'] = $request->boolean('is_featured');
         $tags = $data['tags'] ?? [];
         unset($data['tags']);
 
-        $before = $campaign->only(['is_hidden', 'is_featured', 'sort_order', 'referral_excluded', 'referral_rate_cap']) + ['tags' => $campaign->tagKeys()];
+        $before = $campaign->only(['is_hidden', 'is_invite_only', 'is_featured', 'sort_order', 'referral_excluded', 'referral_rate_cap']) + ['tags' => $campaign->tagKeys()];
         DB::transaction(function () use ($campaign, $data, $tags) {
             $campaign->update($data);
             $campaign->syncTags($tags);
@@ -112,8 +117,22 @@ class CampaignController extends Controller
             return back()->withErrors($errors)->withInput();
         }
 
-        $campaign = $this->manual->save(null, $data);
-        $this->audit->log(Auth::guard('admin')->user(), 'campaign.create', 'campaign', $campaign->id, ['after' => $data]);
+        // 登録した瞬間に一覧へ出ないよう、招待URL限定は登録と同時に決められるようにする（あとから変えるのは案件一覧）
+        $inviteOnly = $request->boolean('is_invite_only');
+        $campaign = DB::transaction(function () use ($data, $inviteOnly) {
+            $campaign = $this->manual->save(null, $data);
+            if ($inviteOnly) {
+                $campaign->update(['is_invite_only' => true]);
+            }
+
+            return $campaign;
+        });
+        $this->audit->log(Auth::guard('admin')->user(), 'campaign.create', 'campaign', $campaign->id, ['after' => $data + ['is_invite_only' => $inviteOnly]]);
+
+        if ($inviteOnly) {
+            return redirect()->route('admin.campaigns.invites.index', $campaign)
+                ->with('status', "「{$campaign->name}」を招待URL限定で登録しました（ID {$campaign->id}）。続けて招待URLを発行できます。".self::pointsNote($campaign));
+        }
 
         return redirect()->route('admin.campaigns.index', ['q' => $campaign->external_id ?? $campaign->name])
             ->with('status', "「{$campaign->name}」を登録しました（ID {$campaign->id}）。".self::pointsNote($campaign));

@@ -23,7 +23,8 @@ import { LINE_OFFICIAL_URL } from '../../../lib/config';
         }
       </div>
       <p id="email-sent" class="notice" hidden>確認メールを送りました。メールのリンクを開いてください（ポイント交換の申請に必要です）。</p>
-      <p><a class="btn btn--block" href="/campaigns/">ポイントを貯める</a></p>
+      <p id="invited" hidden><a class="btn btn--block" href="/campaigns/">招待された案件を見る</a></p>
+      <p><a class="btn btn--block" id="to-campaigns" href="/campaigns/">ポイントを貯める</a></p>
       <p><a class="more-link" href="/mypage/">マイページへ</a></p>
     </div>
   </section>
@@ -48,12 +49,23 @@ import { LINE_OFFICIAL_URL } from '../../../lib/config';
 </style>
 
 <script>
+  import { loadCampaignInvite } from '../../../lib/campaign-invite';
   import { clearReferralCode } from '../../../lib/referral';
 
   // 紹介コードは新しく登録するときだけ使うので、ログインが終わったら消す（同じブラウザで別の人が登録したときに付かないように）
   clearReferralCode();
 
   const params = new URLSearchParams(location.search);
+  // 招待URLから来た人は、その案件に戻す。登録したばかりの人には登録完了の案内を見せたいので、ボタンで進んでもらう
+  const invited = loadCampaignInvite();
+  if (invited) {
+    if (params.get('new') !== '1' && params.get('email') !== 'sent') location.replace(invited);
+    const box = document.getElementById('invited')!;
+    box.querySelector('a')!.href = invited;
+    box.hidden = false;
+    document.getElementById('to-campaigns')!.classList.add('btn--outline');
+  }
+
   // 初回登録（S27）でメールアドレスを入れたあと
   if (params.get('email') === 'sent') document.getElementById('email-sent')!.hidden = false;
 

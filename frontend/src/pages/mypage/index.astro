@@ -95,7 +95,7 @@ import PointCard from '../../components/PointCard.astro';
     return `
     <li class="history__item history__item--click">
       <span class="history__date">${escapeHtml(formatDateTime(c.clicked_at))}</span>
-      <span class="history__desc">${c.listed ? `<a href="/campaigns/detail/?id=${c.campaign_id}">${name}</a>` : `${name}<span class="badge badge--muted">掲載終了</span>`}</span>
+      <span class="history__desc">${c.listed ? `<a href="/campaigns/detail/?id=${c.campaign_id}">${name}</a>` : `${name}<span class="badge badge--muted">${c.invite_only ? '招待URL限定' : '掲載終了'}</span>`}</span>
     </li>`;
   };
 

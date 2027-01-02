@@ -96,13 +96,16 @@
             <input id="ends_at" type="datetime-local" name="ends_at" value="{{ old('ends_at', $data['ends_at'] ? str_replace(' ', 'T', $data['ends_at']) : '') }}">
         </div>
     </div>
+    @if (! $campaign->exists)
+        <label style="font-weight:400"><input type="checkbox" name="is_invite_only" value="1" @checked(old('is_invite_only'))> 招待URL限定にする（サイトの一覧に出さず、発行した招待URLからだけ見られる）</label>
+    @endif
     @if ($campaign->exists)
         <p class="muted">会員に見せているポイント: {{ $campaign->max_points !== null ? number_format($campaign->max_points).'P' : '購入額の'.(\App\Http\Controllers\Api\CampaignController::pointsRate($campaign->conversion_actions ?? []) ?? 0).'%' }}（報酬額 × インセンティブ率で計算します）</p>
     @else
         <p class="muted">会員に見せるポイントは「報酬額 × インセンティブ率」で計算します（1P 未満は切り捨て）。報酬額は会員には見せません。</p>
     @endif
-    <p class="muted">自動付与を「メールアドレスの確認」にすると、この案件が掲載中の間だけ、メールアドレスをはじめて確認した会員に自動でポイントが付きます（1人1回）。停止・非表示・期間外の間は付きません。計測リンクには登録情報のページ（{{ config('poifo.front_url') }}/mypage/account/）を入れてください。</p>
-    <p class="muted">削除はできません。止めるときは掲載状態を「停止」にしてください。非表示・おすすめ・特集の印・並び順は案件一覧で変えます。</p>
+    <p class="muted">自動付与を「メールアドレスの確認」にすると、この案件が掲載中の間だけ、メールアドレスをはじめて確認した会員に自動でポイントが付きます（1人1回）。停止・非表示・招待URL限定・期間外の間は付きません。計測リンクには登録情報のページ（{{ config('poifo.front_url') }}/mypage/account/）を入れてください。</p>
+    <p class="muted">削除はできません。止めるときは掲載状態を「停止」にしてください。非表示・招待URL限定・おすすめ・特集の印・並び順は案件一覧で変えます。</p>
     <p><button type="submit">保存</button> <a class="btn btn-outline" href="{{ route('admin.campaigns.index') }}">戻る</a></p>
 </form>
 @endsection

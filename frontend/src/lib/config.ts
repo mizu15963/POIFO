@@ -5,8 +5,9 @@ export const LINE_OFFICIAL_URL = import.meta.env.PUBLIC_LINE_OFFICIAL_URL || '';
 /** LINE ログイン（会員登録も兼ねる）の入口。API 側でセッションを作ってからサイトに戻ってくる */
 export const LINE_LOGIN_URL = `${API_BASE_URL}/auth/line/redirect`;
 
-/** 案件への遷移。API が計測リンクに会員IDを付けてリダイレクトする */
-export const campaignGoUrl = (id: number) => `${API_BASE_URL}/go/${id}`;
+/** 案件への遷移。API が計測リンクに会員IDを付けてリダイレクトする。invite は招待URL限定の案件のトークン（機能仕様 4.11） */
+export const campaignGoUrl = (id: number, invite: string | null = null) =>
+  `${API_BASE_URL}/go/${id}${invite ? `?invite=${encodeURIComponent(invite)}` : ''}`;
 
 /**
  * プレオープン中か（2026-12-12 yamada さん）。true の間は、全ページ上のオレンジのお知らせバー・トップのプレオープン案内・
