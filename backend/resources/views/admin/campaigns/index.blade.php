@@ -49,7 +49,7 @@
         <div><label for="q">案件名・広告ID</label><input id="q" type="text" name="q" value="{{ $keyword }}"></div>
         <div><button type="submit" class="btn-outline">表示</button></div>
     </form>
-    <p class="muted">GF Rewards の案件の中身（名前・ポイント・期間）は取り込んだものなので、表示の仕方だけ変えられます。AD.TRACK・afb・自社の案件は「編集」で中身も変えられます。並びは「おすすめ → 並び順（小さいほど前）→ 新しい順」です。「はじめて向け」「ゲーム案件特集」「みんなで挑戦中」に印を付けると、会員サイトのトップの案件メニューからその一覧に出ます（高還元はポイントの多い順で自動）。「紹介報酬の対象外」にした案件・率の上限（%）を入れた案件は、紹介した人への紹介報酬が付かない・その率までになります（確定済みの報酬は変わりません）。</p>
+    <p class="muted">GF Rewards の案件の中身（名前・ポイント・期間）は取り込んだものなので、表示の仕方だけ変えられます。AD.TRACK・afb・自社の案件は「編集」で中身も変えられます。並びは「おすすめ → 並び順（小さいほど前）→ 新しい順」です。「はじめて向け」「ゲーム案件特集」「みんなで挑戦中」に印を付けると、会員サイトのトップの案件メニューからその一覧に出ます（高還元はポイントの多い順で自動）。「紹介報酬の対象外」にした案件・率の上限（%）を入れた案件は、紹介した人への紹介報酬が付かない・その率までになります（確定済みの報酬は変わりません）。「招待URL限定」にした案件はサイトの一覧に出ず、案件名の下の「招待URL」で発行した URL からだけ見られます。</p>
 </div>
 @include('admin.partials.pager', ['paginator' => $campaigns])
 <div class="table-wrap">
@@ -60,8 +60,8 @@
             <tr>
                 <td>{{ $c->id }}<div class="muted">{{ $c->external_id }}</div></td>
                 <td>{{ $providers[$c->provider] ?? $c->provider }}</td>
-                <td>{{ $c->name }}<div class="muted">{{ $c->campaignCategory?->name ?? '未分類' }}@if ($c->category && $c->category !== $c->campaignCategory?->name)（ASP: {{ $c->category }}）@endif {{ $c->platform }}</div>@if (\App\Services\Campaigns\ManualCampaigns::isManual($c->provider))<a href="{{ route('admin.campaigns.edit', $c) }}">編集</a>@endif @if ($c->auto_reward)<span class="badge">自動付与: {{ \App\Services\Campaigns\OwnCampaignRewards::TRIGGERS[$c->auto_reward] ?? $c->auto_reward }}</span>@endif</td>
-                <td>@if (isset($listedIds[$c->id]))<span class="badge badge-paid">掲載中</span>@else<span class="badge">非掲載</span>@endif</td>
+                <td>{{ $c->name }}<div class="muted">{{ $c->campaignCategory?->name ?? '未分類' }}@if ($c->category && $c->category !== $c->campaignCategory?->name)（ASP: {{ $c->category }}）@endif {{ $c->platform }}</div>@if (\App\Services\Campaigns\ManualCampaigns::isManual($c->provider))<a href="{{ route('admin.campaigns.edit', $c) }}">編集</a>@endif @if ($c->auto_reward)<span class="badge">自動付与: {{ \App\Services\Campaigns\OwnCampaignRewards::TRIGGERS[$c->auto_reward] ?? $c->auto_reward }}</span>@endif @if ($c->is_invite_only)<div><a href="{{ route('admin.campaigns.invites.index', $c) }}">招待URL</a></div>@endif</td>
+                <td>@if (($available[$c->id] ?? null) === false)<span class="badge badge-paid">掲載中</span>@elseif (isset($available[$c->id]))<span class="badge badge-requested">招待URL限定</span>@else<span class="badge">非掲載</span>@endif</td>
                 <td>@if (\App\Services\Campaigns\ManualCampaigns::isManual($c->provider)){{ \App\Services\Campaigns\ManualCampaigns::STATUSES[$c->external_status] ?? $c->external_status }}<div class="muted">更新 {{ $c->updated_at?->format('n/j H:i') }}</div>@else{{ $c->external_status ?? '-' }}<div class="muted">取込 {{ $c->synced_at?->format('n/j H:i') }}</div>@endif</td>
                 <td class="muted">{{ $c->starts_at?->format('Y/n/j') ?? '-' }} 〜 {{ $c->ends_at?->format('Y/n/j') ?? '' }}</td>
                 <td class="num">{{ $c->max_points !== null ? number_format($c->max_points) : '定率' }}@if ($c->reward_amount !== null || $c->reward_rate !== null)<div class="muted">報酬 {{ $c->reward_amount !== null ? number_format((float) $c->reward_amount).'円' : \App\Services\Campaigns\ManualCampaigns::trimDecimal((string) $c->reward_rate).'%' }}@if ($c->incentive_rate !== null) ・率 {{ \App\Services\Campaigns\ManualCampaigns::trimDecimal((string) $c->incentive_rate) }}%@endif</div>@endif</td>
@@ -75,6 +75,7 @@
                             <label style="margin:0;font-weight:400"><input type="checkbox" name="tags[]" value="{{ $key }}" @checked(in_array($key, $cTags, true))> {{ $label }}</label>
                         @endforeach
                         <label style="margin:0;font-weight:400"><input type="checkbox" name="is_hidden" value="1" @checked($c->is_hidden)> 非表示</label>
+                        <label style="margin:0;font-weight:400"><input type="checkbox" name="is_invite_only" value="1" @checked($c->is_invite_only)> 招待URL限定</label>
                         <div style="min-width:80px"><input type="number" name="sort_order" value="{{ $c->sort_order }}" aria-label="並び順" style="width:80px"></div>
                         <label style="margin:0;font-weight:400"><input type="checkbox" name="referral_excluded" value="1" @checked($c->referral_excluded)> 紹介報酬の対象外</label>
                         <div style="min-width:120px"><input type="number" name="referral_rate_cap" value="{{ $c->referral_rate_cap !== null ? rtrim(rtrim((string) $c->referral_rate_cap, '0'), '.') : '' }}" min="0" max="100" step="0.01" aria-label="紹介報酬の率の上限（%）" placeholder="紹介率上限%" style="width:120px"></div>

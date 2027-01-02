@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\AdminUserController;
 use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\CampaignCategoryController;
 use App\Http\Controllers\Admin\CampaignController;
+use App\Http\Controllers\Admin\CampaignInviteController;
 use App\Http\Controllers\Admin\EventController;
 use App\Http\Controllers\Admin\HomeController;
 use App\Http\Controllers\Admin\KpiController;
@@ -58,6 +59,10 @@ Route::name('admin.')->group(function () {
         Route::get('/campaigns/import', [CampaignController::class, 'importForm'])->name('campaigns.import');
         Route::post('/campaigns/import', [CampaignController::class, 'importPreview'])->name('campaigns.import.preview');
         Route::post('/campaigns/import/apply', [CampaignController::class, 'importApply'])->name('campaigns.import.apply');
+        // 招待URL限定の案件の招待URL（機能仕様 4.11）
+        Route::get('/campaigns/{campaign}/invites', [CampaignInviteController::class, 'index'])->name('campaigns.invites.index');
+        Route::post('/campaigns/{campaign}/invites', [CampaignInviteController::class, 'store'])->name('campaigns.invites.store');
+        Route::post('/campaigns/{campaign}/invites/{invite}/revoke', [CampaignInviteController::class, 'revoke'])->name('campaigns.invites.revoke');
         // 動作確認用のダミー案件（機能仕様 4.6、公開前に消す）
         Route::post('/campaigns/dummies', [CampaignController::class, 'storeDummies'])->name('campaigns.dummies.store');
         Route::delete('/campaigns/dummies', [CampaignController::class, 'destroyDummies'])->name('campaigns.dummies.destroy');

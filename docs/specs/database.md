@@ -30,6 +30,7 @@
 | 17 | `user_active_days` | 会員がサイトを使った日（KPI の利用者数） | 9.3 |
 | 18 | `campaign_category_mappings` | ASP のカテゴリ名とポイフォのカテゴリの対応表（案件一覧 API から取り込む ASP） | 4.7 |
 | 19 | `member_notices` | 個別のお知らせ（会員1人宛て） | 11.1.1 |
+| 20 | `campaign_invites` | 招待URL限定の案件の招待URL | 4.11 |
 | — | `campaign_category_settings` | 前のカテゴリの表示設定。2026-12-20 から使っていない（中身は `campaign_categories` に移した）。次のリリースで消す | — |
 | — | `sessions` `cache` `cache_locks` `jobs` `job_batches` `failed_jobs` | Laravel の仕組み用（セッション・キャッシュ・ロック・キュー）。API サーバを増やせるよう、すべて DB に置く | — |
 
@@ -53,6 +54,8 @@ erDiagram
     users ||--o{ favorites : "お気に入り"
     campaigns ||--o{ favorites : ""
     campaigns ||--o{ campaign_tags : "特集の印"
+    campaigns ||--o{ campaign_invites : "招待URL"
+    admins ||--o{ campaign_invites : "発行"
     campaign_categories ||--o{ campaigns : "カテゴリ"
     campaign_categories ||--o{ campaign_category_mappings : "対応先"
     admins ||--o{ news : "登録"
@@ -142,7 +145,7 @@ erDiagram
 
 ### 4.4 `campaigns`（案件）
 
-GF Rewards の案件は案件連携 API から取り込み（2026-12-17 に定期取り込みは停止）、AD.TRACK・自社の案件は管理画面（CSV・手入力）で登録する（機能仕様 4.9）。運営の表示設定（`is_hidden` 以下3つ）は取り込み・登録・CSV で上書きしない。
+GF Rewards の案件は案件連携 API から取り込み（2026-12-17 に定期取り込みは停止）、AD.TRACK・自社の案件は管理画面（CSV・手入力）で登録する（機能仕様 4.9）。運営の表示設定（`is_hidden` 以下4つ）は取り込み・登録・CSV で上書きしない。
 
 | カラム | 型 | NULL | 既定 | 説明 |
 |---|---|---|---|---|
@@ -171,6 +174,7 @@ GF Rewards の案件は案件連携 API から取り込み（2026-12-17 に定�
 | `raw` | JSON | ○ | | ASP から受け取った元のデータ |
 | `synced_at` | TIMESTAMP | ○ | | 最後に取り込んだ日時 |
 | `is_hidden` | TINYINT(1) | | 0 | 運営の設定: 1 ならサイトに出さない |
+| `is_invite_only` | TINYINT(1) | | 0 | 運営の設定: 1 なら一覧に出さず、招待URL（`campaign_invites`）からだけ見られる（機能仕様 4.11。2027-01-02） |
 | `is_featured` | TINYINT(1) | | 0 | 運営の設定: おすすめ |
 | `sort_order` | INT | | 0 | 運営の設定: 並び順（小さいほど前） |
 
@@ -495,6 +499,22 @@ GF Rewards の案件は案件連携 API から取り込み（2026-12-17 に定�
 | `created_at` / `updated_at` | TIMESTAMP | ○ | | |
 
 インデックス: `user_id` + `read_at`
+
+### 4.22 `campaign_invites`（案件の招待URL）
+
+機能仕様 4.11。招待URL限定の案件（`campaigns.is_invite_only`）を開くための URL。管理画面でもう一度表示・コピーできるよう、トークンはそのまま保存する。
+
+| カラム | 型 | NULL | 既定 | 説明 |
+|---|---|---|---|---|
+| `id` | BIGINT UNSIGNED | | | 主キー |
+| `campaign_id` | BIGINT UNSIGNED | | | 案件（→ `campaigns`。消したら一緒に消す） |
+| `token` | VARCHAR(64) | | | URL の `invite=` に入る推測できない文字列（32文字、一意） |
+| `label` | VARCHAR(100) | ○ | | 渡す相手などのメモ（会員には見せない） |
+| `created_by` | BIGINT UNSIGNED | ○ | | 発行した管理者（→ `admins`） |
+| `revoked_at` | TIMESTAMP | ○ | | 停止した日時。NULL なら有効 |
+| `created_at` / `updated_at` | TIMESTAMP | ○ | | |
+
+インデックス: `token`（一意）、`campaign_id`（外部キー）
 
 ## 5. 気づいた点
 

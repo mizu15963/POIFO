@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * 案件。GF Rewards の案件は案件連携 API のキャッシュ、AD.TRACK・自社の案件は管理画面で登録したもの（ManualCampaigns、機能仕様 4.9）。
- * is_hidden / is_featured / sort_order と特集の印（tags）は運営側の設定で、取り込み・登録・CSV では上書きしない。
+ * is_hidden / is_invite_only / is_featured / sort_order と特集の印（tags）は運営側の設定で、取り込み・登録・CSV では上書きしない。
  */
 class Campaign extends Model
 {
@@ -36,6 +36,7 @@ class Campaign extends Model
             'ends_at' => 'datetime',
             'synced_at' => 'datetime',
             'is_hidden' => 'boolean',
+            'is_invite_only' => 'boolean',
             'is_featured' => 'boolean',
             'referral_excluded' => 'boolean',
             'reward_amount' => 'decimal:2',
@@ -44,8 +45,24 @@ class Campaign extends Model
         ];
     }
 
-    /** 会員に見せてよい案件（配信中・非表示でない・期間内） */
+    /** サイトに掲載している案件（一覧に出す）。招待URL限定の案件は含まない */
     public function scopeListed(Builder $query): Builder
+    {
+        return $query->available()->where('is_invite_only', false);
+    }
+
+    /**
+     * 詳細を見て進んでよい案件。招待URL限定の案件は、その案件の止めていない招待URLのトークンがあるときだけ（機能仕様 4.11）。
+     * 1件を開くところ（詳細・/go/）だけで使い、一覧には使わない。
+     */
+    public function scopeViewable(Builder $query, ?string $inviteToken): Builder
+    {
+        return $query->available()->where(fn (Builder $q) => $q->where('is_invite_only', false)
+            ->when($inviteToken !== null, fn (Builder $q) => $q->orWhereHas('invites', fn (Builder $i) => $i->active()->where('token', $inviteToken))));
+    }
+
+    /** 配信中・非表示でない・期間内の案件。招待URL限定の案件も含むので、会員に見せる一覧には listed() を使う */
+    public function scopeAvailable(Builder $query): Builder
     {
         return $query->where('external_status', 'started')
             ->where('is_hidden', false)
@@ -100,6 +117,12 @@ class Campaign extends Model
         $have = $this->tags->pluck('tag')->all();
 
         return array_values(array_filter(array_keys(self::TAGS), fn ($k) => in_array($k, $have, true)));
+    }
+
+    /** 招待URL（招待URL限定の案件。機能仕様 4.11） */
+    public function invites(): HasMany
+    {
+        return $this->hasMany(CampaignInvite::class);
     }
 
     public function favorites(): HasMany

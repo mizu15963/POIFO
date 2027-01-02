@@ -76,6 +76,8 @@ export type ClickItem = {
   campaign_name: string | null;
   icon_url: string | null;
   listed: boolean;
+  /** 招待URLからだけ見られる案件で、まだ利用できるか（listed は false になる） */
+  invite_only: boolean;
   clicked_at: string;
 };
 
@@ -106,6 +108,8 @@ export type ExchangeMethod = {
 export type CampaignDetail = Omit<CampaignSummary, 'actions'> & {
   /** サイト内で達成すると自動でポイントが付く自社案件の種類（機能仕様 4.10）。ふつうの案件は null */
   auto_reward: 'email_verification' | null;
+  /** 招待URLからだけ見られる案件か（機能仕様 4.11） */
+  is_invite_only: boolean;
   /** ログイン中の会員がもう達成していて、ポイントが付かないか */
   is_completed: boolean;
   description: string | null;
@@ -248,7 +252,9 @@ export const fetchCampaigns = (
   return request<Paged<CampaignSummary>>(`/v1/campaigns?${q}`);
 };
 
-export const fetchCampaign = async (id: string) => (await request<{ data: CampaignDetail }>(`/v1/campaigns/${encodeURIComponent(id)}`)).data;
+/** invite: 招待URLのトークン。招待URL限定の案件は、これがないと 404（機能仕様 4.11） */
+export const fetchCampaign = async (id: string, invite: string | null = null) =>
+  (await request<{ data: CampaignDetail }>(`/v1/campaigns/${encodeURIComponent(id)}${invite ? `?invite=${encodeURIComponent(invite)}` : ''}`)).data;
 
 export const fetchEvents = async (params: { upcoming?: boolean; limit?: number } = {}) => {
   const q = new URLSearchParams();

@@ -72,6 +72,7 @@ class MeController extends Controller
      * 案件の利用履歴（「この案件に進む」を押した記録。直近90日、新しい順に20件ずつ）。
      *
      * 成果がつかないときの問い合わせの手がかりにする。掲載が終わった案件は listed が false（案件詳細には進ませない）。
+     * 招待URL限定の案件も listed は false で、まだ利用できるものは invite_only が true（招待URLから開く。機能仕様 4.11）。
      */
     public function clicks(Request $request): JsonResponse
     {
@@ -81,7 +82,7 @@ class MeController extends Controller
             ->with('campaign:id,name,icon_url')
             ->latest('created_at')->latest('id')
             ->paginate(20);
-        $listedIds = Campaign::listed()->whereIn('id', collect($page->items())->pluck('campaign_id'))->pluck('id')->flip();
+        $available = Campaign::available()->whereIn('id', collect($page->items())->pluck('campaign_id'))->pluck('is_invite_only', 'id');
 
         return response()->json([
             'data' => collect($page->items())->map(fn (CampaignClick $c) => [
@@ -89,7 +90,8 @@ class MeController extends Controller
                 'campaign_id' => $c->campaign_id,
                 'campaign_name' => $c->campaign?->name,
                 'icon_url' => $c->campaign?->icon_url,
-                'listed' => isset($listedIds[$c->campaign_id]),
+                'listed' => ($available[$c->campaign_id] ?? null) === false,
+                'invite_only' => ($available[$c->campaign_id] ?? null) === true,
                 'clicked_at' => $c->created_at?->toIso8601String(),
             ]),
             'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage()],

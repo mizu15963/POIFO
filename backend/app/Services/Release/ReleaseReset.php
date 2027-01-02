@@ -25,6 +25,7 @@ class ReleaseReset
         'favorites',
         'campaign_clicks',
         'campaign_tags',
+        'campaign_invites',
         'campaigns',
         'news',
         'member_notices',
